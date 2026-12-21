@@ -68,3 +68,10 @@ Standalone 2D editor → templates/import/export → buyer 2D → inventory/hold
 - Resize handles now follow the rotated rectangle corners; resize coordinates are converted back into local geometry space.
 - Aisle width edits now change the aisle's thickness dimension (geometry.height) while preserving its longitudinal run length.
 - This is code-level geometry work; visual browser QA is still required, especially for touch handles and unusual rotations.
+
+
+## SC-04 follow-up — bulk repeat rows
+- Added a Repeat row inspector action for a selected row, with a bounded copy count (1–20) and configurable vertical spacing.
+- Each generated row receives a new UUID; its cloned seats receive new UUIDs and updated row_id references while preserving seat labels/numbers, category and other row/seat settings.
+- The operation is one undo checkpoint and uses the existing autosave path. It does not yet preview collisions or repeat in arbitrary directions.
+- GitHub Actions run 50853391671 passed PHP lint, JavaScript syntax validation and Composer manifest validation. Browser interaction and WordPress runtime checks remain outstanding.
