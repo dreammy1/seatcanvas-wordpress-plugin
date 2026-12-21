@@ -1,0 +1,8 @@
+{
+  "name": "seatcanvas/wordpress-plugin",
+  "description": "Standalone WordPress seat-chart builder plugin",
+  "type": "wordpress-plugin",
+  "require": { "php": ">=7.4" },
+  "require-dev": { "phpunit/phpunit": "^9.6" },
+  "scripts": { "test": "phpunit -c phpunit.xml.dist" }
+}
