@@ -26,7 +26,7 @@
 | \`floors\` | array | yes | Venue levels. Empty is valid for a newly-created chart. |
 | \`zones\` | array | yes | Named logical areas; each references a floor. |
 | \`sections\` | array | yes | Buyer-visible sections; each references a floor and optionally a zone. |
-| \`objects\` | array | yes | Geometry entities: seats, rows, tables, booths, general-admission areas, aisles, stages, labels, shapes and entrances. |
+| \`objects\` | array | yes | Geometry entities: seats, rows, tables, booths, general-admission areas, aisles, stages, labels, shapes, entrances and wayfinding markers/routes. |
 | \`metadata\` | object | yes | Namespaced editor/import metadata; no customer or transaction data. |
 
 ## Identity and relationships
@@ -49,6 +49,18 @@ Each item in \`objects\` has \`id\`, \`type\` and \`geometry\`. Geometry has num
 - Optional \`floor_id\`, \`zone_id\`, \`section_id\`, \`name\`, \`locked\`, \`visible\`, \`z_index\` and \`style\` are presentation/editor attributes.
 
 All object types share the same ID namespace. A seat ID must remain stable when its geometry or visible number changes.
+
+## SeatCanvas plugin extensions
+
+The optional top-level `pluginExtensions` object keeps rendering and accessibility attributes on the same immutable chart revision without introducing booking or inventory data.
+
+- `focalPoint`: shared `x`, `y`, `z` numeric anchor for seat orientation and future 3D inspection.
+- `sections3D[]`: section UUID plus optional zone UUID, tier (0–3), slope preset (`flat`, `gentle`, `stadium`, `steep`), slope degrees (0–45), front elevation in metres, boundary cut-out descriptors and an optional media override object. The documented preset angles are Flat 0°, Gentle 8°, Stadium 22° and Steep 30°.
+- `seatAttributes[seat_uuid]`: optional type tags (`standard`, `wheelchair`, `companion`, `aisle_transfer`, `limited_view`, `premium`), an aisle flag and an optional view-from-seat URL. The UUID key must resolve to a seat object in the same chart.
+
+Wayfinding is represented by an object of type `wayfinding` with a required `wayfinding_type` (`gate`, `step_free_route`, `exit`, `stairs`, `lift`, `toilet`, `other`). A step-free route requires at least two finite coordinate points in `geometry.points`. Public routing, route accessibility analysis and media storage are separate capabilities; the editor's current markers are chart geometry, not a route solver.
+
+These fields are derived from the uploaded editor/buyer experience plan. Their presence does not establish a completed buyer-side 3D renderer, panoramic media pipeline or live availability service.
 
 ## Category and pricing boundary
 
