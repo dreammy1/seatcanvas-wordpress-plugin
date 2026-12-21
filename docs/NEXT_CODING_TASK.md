@@ -35,7 +35,7 @@ Use `docs/product/editor-designer-panel-requirements.md` and `docs/product/front
 - Bulk category assignment across multi-selection, including propagation to linked row/table seats.
 - Brush/select-similar and remaining group property editing.
 - Category model and category bar are a basic vertical slice; price tiers and buyer-side GA availability/capacity enforcement remain open.
-- Parametric row seat generation supports count, spacing and a simple arc; bulk fill, repeat/mirror/split, cut-outs and advanced curve controls remain open.
+- Parametric row seat generation supports count, spacing and a simple arc; repeat/mirror/split row operations are implemented. Bulk fill, cut-outs and advanced curve controls remain open.
 - Reference plan/PDF tracing, import modal, wayfinding, media hierarchy and accessibility tags.
 - Buyer preview wrapper and editor E2E test suite. The live validation chip is implemented, but its rule coverage still needs expansion against the full canonical PHP validator.
 
