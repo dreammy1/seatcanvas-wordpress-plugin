@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { planPolygonFill, containsPoint, seatFootprintsOverlap, curvedSectionPoints } = require('../../assets/editor/seatcanvas-geometry.js');
+const { planPolygonFill, containsPoint, seatFootprintsOverlap, curvedSectionPoints, normalizedCutoutBounds, pointInSectionCutout, seatFootprintIntersectsCutout, cutoutsValid } = require('../../assets/editor/seatcanvas-geometry.js');
 
 test('fills a rectangular polygon with rows whose seat footprints stay inside the boundary', () => {
   const polygon = [{x:0,y:0},{x:260,y:0},{x:260,y:150},{x:0,y:150}];
@@ -80,4 +80,34 @@ test('rotates curved section boundaries around their center', () => {
   const dx = original.x-center.x, dy=original.y-center.y;
   assert.ok(Math.abs(actual.x-(center.x-dy))<0.001);
   assert.ok(Math.abs(actual.y-(center.y+dx))<0.001);
+});
+
+const cutoutSection = {x:100,y:50,width:400,height:200,rotation:0};
+const validRectCutout = {id:'550e8400-e29b-41d4-a716-446655440105',type:'rect',x:.1,y:.1,width:.2,height:.2};
+const validRoundCutout = {id:'550e8400-e29b-41d4-a716-446655440106',type:'round',x:.7,y:.7,width:.2,height:.2};
+
+test('maps normalized rectangular and round cut-outs into parent section coordinates', () => {
+  const rect = normalizedCutoutBounds(validRectCutout, cutoutSection);
+  assert.deepEqual(rect,{x:140,y:70,width:80,height:40,type:'rect'});
+  assert.equal(pointInSectionCutout(150,80,validRectCutout,cutoutSection),true);
+  assert.equal(pointInSectionCutout(250,150,validRectCutout,cutoutSection),false);
+  assert.equal(pointInSectionCutout(460,210,validRoundCutout,cutoutSection),true);
+  assert.equal(pointInSectionCutout(400,210,validRoundCutout,cutoutSection),false);
+});
+
+test('rejects seat footprints that intersect rectangular or round cut-outs', () => {
+  const rectSeat = {x:145,y:75,width:16,height:16,rotation:0};
+  const safeSeat = {x:250,y:100,width:16,height:16,rotation:0};
+  const roundSeat = {x:450,y:190,width:16,height:16,rotation:0};
+  assert.equal(seatFootprintIntersectsCutout(rectSeat,validRectCutout,cutoutSection),true);
+  assert.equal(seatFootprintIntersectsCutout(safeSeat,validRectCutout,cutoutSection),false);
+  assert.equal(seatFootprintIntersectsCutout(roundSeat,validRoundCutout,cutoutSection),true);
+});
+
+test('validates cut-out UUIDs, bounds, types and non-overlap', () => {
+  assert.equal(cutoutsValid([validRectCutout,validRoundCutout]).ok,true);
+  assert.equal(cutoutsValid([{...validRectCutout,x:.9,width:.2}]).ok,false);
+  assert.equal(cutoutsValid([{...validRectCutout},{...validRoundCutout,x:.2,y:.2,width:.2,height:.2}]).ok,false);
+  assert.equal(cutoutsValid([{...validRectCutout,id:'not-a-uuid'}]).ok,false);
+  assert.equal(cutoutsValid([{...validRectCutout,type:'ellipse'}]).ok,false);
 });
