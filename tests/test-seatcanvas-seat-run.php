@@ -47,6 +47,7 @@ class SeatCanvas_Seat_Run_Test extends WP_UnitTestCase {
 		$this->assertSame( $original[0]['key'], $expanded[0]['key'] );
 		$this->assertSame( $original[3]['key'], $expanded[3]['key'] );
 		$this->assertSame( $original[2]['key'], $reduced[2]['key'] );
+		$this->assertSame( $reduced[2]['key'], $expanded[2]['key'] ); // Derived keys intentionally reuse the ordinal.
 		$this->assertSame( 5, $expanded[5]['ordinal'] );
 	}
 
