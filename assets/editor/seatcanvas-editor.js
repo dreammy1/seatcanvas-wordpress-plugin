@@ -211,32 +211,30 @@ for(let r=0;r<rows;r++)rowLayouts.push({firstSeatCenterX,centerY:firstRowCenterY
 }
 const confirmText='Create '+rows+' rows and '+(rows*seats)+' seats in '+(section.name||'this section')+'?'+(isPolygon?' Every seat footprint will be kept inside the polygon boundary.':'');
 if(!confirm(confirmText))return;
-// Keep generated seats clear of existing seat centers on the same floor. Nothing is
+// Keep generated seat footprints clear of existing seats on the same floor. Nothing is
 // written to the chart until every new seat has passed this check.
 const occupancy=new Map(),cellSize=64;
-const existingSeats=S.doc.objects.filter(o=>o.type==='seat'&&(o.floor_id===targetFloorId||(!o.floor_id&&o.section_id===section.id))).map(o=>{
-const sg=o.geometry||{},sw=Number(sg.width)||16,sh=Number(sg.height)||16,sx=Number(sg.x),sy=Number(sg.y),rotation=(Number(sg.rotation)||0)*Math.PI/180;
-const cosine=Math.abs(Math.cos(rotation)),sine=Math.abs(Math.sin(rotation));
-return Number.isFinite(sx)&&Number.isFinite(sy)?{x:sx+sw/2,y:sy+sh/2,halfWidth:(cosine*sw+sine*sh)/2,halfHeight:(sine*sw+cosine*sh)/2}:null;
-}).filter(Boolean);
-const maxSeatHalf=existingSeats.reduce((max,p)=>Math.max(max,p.halfWidth,p.halfHeight),8);
+const existingSeats=S.doc.objects.filter(o=>o.type==='seat'&&(o.floor_id===targetFloorId||(!o.floor_id&&o.section_id===section.id))).map(o=>({geometry:o.geometry,bounds:polygonGeometry?.seatFootprintBounds(o.geometry)})).filter(p=>p.bounds);
+const maxSeatHalf=existingSeats.reduce((max,p)=>Math.max(max,p.bounds.halfWidth,p.bounds.halfHeight),8);
 const searchCells=Math.max(1,Math.ceil((8+maxSeatHalf)/cellSize)+1);
 const cellKey=(cx,cy)=>Math.floor(cx/cellSize)+','+Math.floor(cy/cellSize);
-const addOccupied=(cx,cy,halfWidth=8,halfHeight=8)=>{const key=cellKey(cx,cy),bucket=occupancy.get(key)||[];bucket.push({x:cx,y:cy,halfWidth,halfHeight});occupancy.set(key,bucket)};
+const addOccupied=(geometry,bounds=polygonGeometry?.seatFootprintBounds(geometry))=>{if(!bounds)return;const key=cellKey(bounds.centerX,bounds.centerY),bucket=occupancy.get(key)||[];bucket.push({geometry,bounds});occupancy.set(key,bucket)};
 const collides=(cx,cy)=>{
-const gx=Math.floor(cx/cellSize),gy=Math.floor(cy/cellSize);
+const candidate={x:cx-8,y:cy-8,width:16,height:16,rotation:0},bounds=polygonGeometry?.seatFootprintBounds(candidate);
+if(!bounds)return true;
+const gx=Math.floor(bounds.centerX/cellSize),gy=Math.floor(bounds.centerY/cellSize);
 for(let ox=-searchCells;ox<=searchCells;ox++)for(let oy=-searchCells;oy<=searchCells;oy++){
 const bucket=occupancy.get((gx+ox)+','+(gy+oy))||[];
-for(const p of bucket){if(Math.abs(p.x-cx)<8+p.halfWidth&&Math.abs(p.y-cy)<8+p.halfHeight)return true}
+for(const p of bucket){if(polygonGeometry.seatFootprintsOverlap(candidate,p.geometry))return true}
 }
 return false;
 };
-existingSeats.forEach(p=>addOccupied(p.x,p.y,p.halfWidth,p.halfHeight));
+existingSeats.forEach(p=>addOccupied(p.geometry,p.bounds));
 for(let r=0;r<rowLayouts.length;r++){
 for(let c=0;c<seats;c++){
 const cx=rowLayouts[r].firstSeatCenterX+c*spacing,cy=rowLayouts[r].centerY;
 if(collides(cx,cy)){notice('Row '+(r+1)+' would overlap an existing seat. No changes were made; move the existing seats or adjust the fill spacing.',true);return}
-addOccupied(cx,cy,8,8);
+addOccupied({x:cx-8,y:cy-8,width:16,height:16,rotation:0});
 }
 }
 const existingRows=S.doc.objects.filter(o=>o.type==='row'&&o.section_id===section.id).length;
