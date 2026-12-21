@@ -55,3 +55,9 @@ Standalone 2D editor → templates/import/export → buyer 2D → inventory/hold
 - Editor now places GA areas (G shortcut), renders capacity labels and exposes capacity/category/entry/party-size inspector fields. Reducing capacity clamps the related configured limits.
 - GA capacity is design-time only; live remaining inventory and temporary holds are explicitly reserved for the inventory/API layer.
 - WordPress runtime and browser tests remain outstanding.
+
+
+## SC-04 follow-up — aisle and entrance geometry
+- Added aisle placement with an editable width that stays synchronized with the object's geometry.
+- Added entrance markers with gate/door/accessible type and public-facing label fields.
+- These are chart geometry/editor tools only; public routing and buyer-side accessibility flows remain later acceptance work.
