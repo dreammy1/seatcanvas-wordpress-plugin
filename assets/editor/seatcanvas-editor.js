@@ -209,7 +209,7 @@ function transformHandleAt(p,o){let best=null,dist=11;transformHandles(o).forEac
 function rotatePoint(pt,cx,cy,a){const x=pt.x-cx,y=pt.y-cy,co=Math.cos(a),si=Math.sin(a);return{x:cx+x*co-y*si,y:cy+x*si+y*co}}
 function applyResize(o,start,handle,p){const g=o.geometry,old=start.geometry,b={x:Number(old.x)||0,y:Number(old.y)||0,width:Number(old.width)||0,height:Number(old.height)||0},q=world(p),cx=b.x+b.width/2,cy=b.y+b.height/2,a=-(Number(old.rotation)||0)*Math.PI/180,local=rotatePoint(q,cx,cy,a),anchor={x:handle.includes('w')?b.x+b.width:b.x,y:handle.includes('n')?b.y+b.height:b.y};let x=handle.includes('w')?Math.min(local.x,anchor.x-16):anchor.x,y=handle.includes('n')?Math.min(local.y,anchor.y-16):anchor.y,w=Math.max(16,Math.abs(anchor.x-local.x)),h=Math.max(16,Math.abs(anchor.y-local.y));if(Array.isArray(old.points)){const pb=transformBounds({geometry:old}),sx=w/Math.max(1,pb.width),sy=h/Math.max(1,pb.height);g.points=old.points.map(pt=>({x:x+(pt.x-pb.x)*sx,y:y+(pt.y-pb.y)*sy}));updatePolygonBounds(o)}else{g.x=x;g.y=y;g.width=w;g.height=h}}
 function applyRotation(o,start,p){if(!o.type&&Array.isArray(o.geometry?.cutouts)&&o.geometry.cutouts.length){notice('Remove section cut-outs before rotating this section.',true);return}const old=start.geometry,b=transformBounds({geometry:old}),cx=b.x+b.width/2,cy=b.y+b.height/2,center=screen({x:cx,y:cy}),a=Math.atan2(p.y-center.y,p.x-center.x),delta=a-start.pointerAngle,base=(Number(old.rotation)||0)*Math.PI/180;const deg=(base+delta)*180/Math.PI;o.geometry.rotation=deg;if(Array.isArray(old.points)){o.geometry.points=old.points.map(pt=>rotatePoint(pt,cx,cy,delta));updatePolygonBounds(o)}}
-function drawTransformHandles(o){if(!o?.geometry)return;const hs=transformHandles(o),p=hs[0],q=hs[1],r=hs[2],t=hs[4];ctx.save();ctx.strokeStyle='#263ed1';ctx.lineWidth=1.5;ctx.setLineDash([]);ctx.beginPath();ctx.moveTo((p.x+q.x)/2,p.y);ctx.lineTo(t.x,t.y+5);ctx.stroke();hs.forEach(h=>{ctx.beginPath();ctx.arc(h.x,h.y,h.id==='rotate'?6:5,0,Math.PI*2);ctx.fillStyle=h.id==='rotate'?'#f59e0b':'#fff';ctx.fill();ctx.strokeStyle='#263ed1';ctx.stroke()});ctx.restore()}
+function drawTransformHandles(o){if(!o?.geometry)return;const hs=transformHandles(o),p=hs[0],q=hs[1],rotate=hs.find(h=>h.id==='rotate');ctx.save();ctx.strokeStyle='#263ed1';ctx.lineWidth=1.5;ctx.setLineDash([]);if(rotate){ctx.beginPath();ctx.moveTo((p.x+q.x)/2,p.y);ctx.lineTo(rotate.x,rotate.y+5);ctx.stroke()}hs.forEach(h=>{ctx.beginPath();ctx.arc(h.x,h.y,h.id==='rotate'?6:5,0,Math.PI*2);ctx.fillStyle=h.id==='rotate'?'#f59e0b':'#fff';ctx.fill();ctx.strokeStyle='#263ed1';ctx.stroke()});ctx.restore()}
 function drawSeatTag(seat,p){
 const types=seatAttributes(seat.id).types||[];
 if(!types.length||types.includes('standard')&&types.length===1)return;
@@ -293,6 +293,8 @@ if(!candidateSlot){notice('No clear default cut-out position remains. Remove or 
 const candidate={id:uuid(),type,x:candidateSlot[0],y:candidateSlot[1],width:size,height:size};
 const checked=polygonGeometry?.cutoutsValid?.([...cutouts,candidate])||{ok:false,error:'Cut-out geometry validation is unavailable.'};
 if(!checked.ok){notice(checked.error,true);return}
+const overlappingSeat=S.doc.objects.find(o=>o.type==='seat'&&o.section_id===section.id&&polygonGeometry?.seatFootprintIntersectsCutout(o.geometry,candidate,g));
+if(overlappingSeat){notice('This empty space would cover an existing seat. Move or delete that seat before adding the cut-out.',true);return}
 checkpoint();g.cutouts=[...cutouts,candidate];dirty();
 };
 return button;
