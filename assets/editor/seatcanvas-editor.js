@@ -612,9 +612,21 @@ const list=document.createElement('div');list.id='sc-command-list';list.classNam
 const footer=document.createElement('p');footer.className='sc-command-footer';footer.textContent='Esc to close · Ctrl+K to search · ? for shortcuts';
 panel.append(header,input,list,footer);overlay.append(panel);
 overlay.addEventListener('click',e=>{if(e.target===overlay)closeCommandDialog()});
-root.append(overlay);return overlay;
+document.body.append(overlay);return overlay;
 }
 function closeCommandDialog(){const overlay=$('sc-command-dialog');if(!overlay)return;overlay.hidden=true;canvas.focus()}
+function renderShortcutHelp(){
+const list=$('sc-command-list');if(!list)return;list.innerHTML='';
+shortcutRows.forEach(item=>{
+const row=document.createElement('div');row.className='sc-shortcut-row'+(item.ready?'':' is-pending');
+const key=document.createElement('kbd');key.textContent=item.key;
+const copy=document.createElement('span');copy.className='sc-shortcut-copy';
+const name=document.createElement('strong');name.textContent=item.name;
+const detail=document.createElement('small');detail.textContent=item.detail;copy.append(name,detail);
+const status=document.createElement('span');status.className='sc-shortcut-status';status.textContent=item.ready?'Available':'Pending';
+row.append(key,copy,status);list.append(row);
+});
+}
 function renderCommandList(query=''){
 const list=$('sc-command-list');if(!list)return;list.innerHTML='';
 const q=String(query||'').trim().toLowerCase();
@@ -635,7 +647,7 @@ function openCommandDialog(mode='help'){
 const overlay=ensureCommandDialog(),panel=overlay.querySelector('.sc-command-panel'),title=$('sc-command-title'),input=$('sc-command-input'),footer=panel.querySelector('.sc-command-footer');
 title.textContent=mode==='search'?'Quick search':'Help & keyboard shortcuts';
 input.hidden=mode!=='search';input.value='';footer.textContent=mode==='search'?'Type to filter editor tools and actions · Esc to close':'Disabled items are shown with the dependency that is still missing · Esc to close';
-renderCommandList('');overlay.hidden=false;
+if(mode==='search')renderCommandList('');else renderShortcutHelp();overlay.hidden=false;
 if(mode==='search')input.focus();else panel.querySelector('button').focus();
 }
 function openHelp(){openCommandDialog('help')}
@@ -645,7 +657,20 @@ $('sc-duplicate').onclick=()=>{const o=selected();if(!o)return;checkpoint();cons
 $('sc-delete').onclick=()=>{const o=selected();if(!o||!confirm('Delete selected item?'))return;checkpoint();if(!o.type){const children=S.doc.objects.filter(x=>x.section_id===o.id),ids=new Set([o.id,...children.map(x=>x.id)]);children.forEach(x=>(x.seat_ids||[]).forEach(id=>ids.add(id)));S.doc.objects=S.doc.objects.filter(x=>!ids.has(x.id));S.doc.sections=S.doc.sections.filter(x=>x.id!==o.id)}else if(o.type==='row'||o.type==='table'){const ids=new Set([o.id,...(o.seat_ids||[])]);S.doc.objects=S.doc.objects.filter(x=>!ids.has(x.id))}else{if(o.type==='seat'){S.doc.objects.filter(x=>x.type==='row').forEach(row=>{row.seat_ids=(row.seat_ids||[]).filter(id=>id!==o.id)})}S.doc.objects=S.doc.objects.filter(x=>x.id!==o.id)}S.selected=null;S.selectedIds=[];dirty()};
 $('sc-chart-title').onchange=()=>{if(S.doc){checkpoint();S.doc.chart.title=$('sc-chart-title').value;dirty()}};document.querySelectorAll('.sc-tool').forEach(b=>b.onclick=()=>tool(b.dataset.tool));$('sc-help-shortcuts').onclick=openHelp;$('sc-quick-search').onclick=openCommandSearch;$('sc-command-input').addEventListener('input',e=>renderCommandList(e.target.value));
 document.addEventListener('keydown',e=>{
-const dialog=$('sc-command-dialog');if(e.key==='Escape'&&dialog&&!dialog.hidden){e.preventDefault();closeCommandDialog();return}
+const dialog=$('sc-command-dialog');
+if(e.key==='Escape'&&dialog&&!dialog.hidden){e.preventDefault();closeCommandDialog();return}
+if(dialog&&!dialog.hidden){
+if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openCommandSearch();return}
+if(e.key==='Tab'){
+const focusable=[...dialog.querySelectorAll('button:not([disabled]),input:not([hidden]),[href],[tabindex]:not([tabindex="-1"])')].filter(el=>el.offsetParent!==null);
+if(focusable.length){
+const first=focusable[0],last=focusable[focusable.length-1];
+if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
+else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+}
+}
+return;
+}
 const typing=e.target.matches('input,textarea,select,[contenteditable="true"]');
 if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openCommandSearch();return}
 if(typing)return;
