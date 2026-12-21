@@ -2,7 +2,7 @@
 
 - Date: 2026-12-21
 - Branch: \`feature/sc-02-chart-schema\`
-- Commit: pending final task commit
+- Commit: 96d0968ad77e67dfcdafcb6e225c5ce7524a955b (report included in this branch head; subsequent report-status commit follows)
 - Pull request: pending
 - Environment: GitHub-hosted source authoring; no WordPress database or browser staging environment attached. PHP/WordPress integration tests have not yet been executed.
 
@@ -31,8 +31,8 @@
 
 | Command or test | Result | Notes |
 |---|---|---|
-| GitHub Actions PHP lint | Pending | Workflow should trigger on push to this feature branch. Record exact run result before claiming pass. |
-| Composer validation | Pending | Included in the existing workflow. |
+| GitHub Actions PHP syntax lint | Pass | Run 50841411941 passed on commit 96d0968ad77e67dfcdafcb6e225c5ce7524a955b: https://github.com/dreammy1/seatcanvas-wordpress-plugin/actions/runs/50841411941. |
+| Composer validation | Pass | Included in run 50841411941; `composer validate --no-check-publish` passed. |
 | PHPUnit | Not run | No configured WordPress PHPUnit test database/environment is connected. |
 | WordPress activation, REST and browser tests | Not run | No staging site was modified. |
 | JSON Schema validator | Not run | No schema-validation CLI/dependency is configured in the repository. |
