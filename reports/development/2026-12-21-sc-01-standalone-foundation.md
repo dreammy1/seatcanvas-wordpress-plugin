@@ -33,8 +33,8 @@
 | Command or test | Result | Notes |
 |---|---|---|
 | Repository instruction/specification review | Pass | Reviewed coding instructions, project-manager instructions, Bengali development plan, SC-01 task and standalone specifications. |
-| PHP syntax lint | Not run | PHP 8.4 CLI is available in the local container, but the GitHub source files could not be fetched into that container because outbound DNS/network access is disabled. |
-| PHPUnit | Not run | No configured WordPress test suite or database was available. |
+| PHP syntax lint | Pass | GitHub Actions run 50837920801 completed successfully on PR head 453b9d25fd6d840290e67e2f2e446231f181537f: https://github.com/dreammy1/seatcanvas-wordpress-plugin/actions/runs/50837920801. |
+| Composer manifest validation | Pass | Included in GitHub Actions run 50837920801; command: composer validate --no-check-publish. |\n| PHPUnit | Not run | No configured WordPress test suite or database was available. |
 | WordPress activation/admin/REST browser tests | Not run | No WordPress staging environment was connected. |
 | LatePoint-absent runtime verification | Not run | No WordPress runtime available; source has no LatePoint dependency. |
 
@@ -45,7 +45,7 @@
 - REST currently exposes authenticated admin chart operations only; buyer-safe public endpoints are later work.
 - Ownership-level role policy and multisite network activation need dedicated review.
 - No inventory, temporary holds, booking, payment or ticketing logic is included.
-- PHP lint, PHPUnit and real WordPress activation must run before approval.
+- PHPUnit and real WordPress activation/REST/admin tests must run before approval.
 
 ## Next suggested task
 
