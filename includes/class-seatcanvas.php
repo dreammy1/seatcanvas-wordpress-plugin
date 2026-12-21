@@ -4,9 +4,7 @@ defined( 'ABSPATH' ) || exit;
 final class Plugin {
 	private static $instance = null;
 	public static function instance() {
-		if ( null === self::$instance ) {
-			self::$instance = new self();
-		}
+		if ( null === self::$instance ) { self::$instance = new self(); }
 		return self::$instance;
 	}
 	public function boot() {
@@ -15,6 +13,8 @@ final class Plugin {
 		if ( is_admin() ) {
 			$admin = new Admin();
 			$admin->register_hooks();
+			$editor = new Editor_Admin();
+			$editor->register_hooks();
 		}
 		$rest = new REST_Controller();
 		add_action( 'rest_api_init', array( $rest, 'register_routes' ) );
