@@ -182,4 +182,61 @@ class SeatCanvas_Foundation_Test extends WP_UnitTestCase {
 		$this->assertSame( 'seatcanvas_revision_conflict', $stale->get_error_code() );
 	}
 
+
+	private function seatcanvas_extension_fixture() {
+		return array(
+			'schema_version' => 1,
+			'chart' => array( 'unit' => 'px' ),
+			'floors' => array( array( 'id' => '550e8400-e29b-41d4-a716-446655440101', 'name' => 'Ground' ) ),
+			'zones' => array(),
+			'sections' => array( array( 'id' => '550e8400-e29b-41d4-a716-446655440102', 'name' => 'Main', 'floor_id' => '550e8400-e29b-41d4-a716-446655440101' ) ),
+			'objects' => array(
+				array( 'id' => '550e8400-e29b-41d4-a716-446655440103', 'type' => 'seat', 'section_id' => '550e8400-e29b-41d4-a716-446655440102', 'geometry' => array( 'x' => 40, 'y' => 50, 'width' => 16, 'height' => 16 ) ),
+				array( 'id' => '550e8400-e29b-41d4-a716-446655440104', 'type' => 'wayfinding', 'wayfinding_type' => 'step_free_route', 'floor_id' => '550e8400-e29b-41d4-a716-446655440101', 'geometry' => array( 'x' => 10, 'y' => 10, 'width' => 80, 'height' => 40, 'points' => array( array( 'x' => 10, 'y' => 10 ), array( 'x' => 90, 'y' => 50 ) ) ) ),
+			),
+			'metadata' => array(),
+			'pluginExtensions' => array(
+				'focalPoint' => array( 'x' => 80, 'y' => 60, 'z' => 0 ),
+				'seatAttributes' => array(
+					'550e8400-e29b-41d4-a716-446655440103' => array( 'types' => array( 'wheelchair', 'companion' ), 'aisle' => true, 'viewFromSeatUrl' => null ),
+				),
+				'sections3D' => array(
+					array( 'sectionId' => '550e8400-e29b-41d4-a716-446655440102', 'tier' => 1, 'slopePreset' => 'stadium', 'slopeDegrees' => 22, 'frontElevationM' => 2.5 ),
+				),
+			),
+		);
+	}
+
+	public function test_chart_validator_accepts_editor_extensions_and_step_free_wayfinding() {
+		$document = $this->seatcanvas_extension_fixture();
+		$result = SeatCanvas\\Chart_Validator::validate( $document, 'Extension test' );
+		$this->assertNotWPError( $result );
+		$this->assertSame( 22, $result['pluginExtensions']['sections3D'][0]['slopeDegrees'] );
+		$this->assertSame( 'step_free_route', $result['objects'][1]['wayfinding_type'] );
+	}
+
+	public function test_chart_validator_rejects_seat_attributes_for_unknown_seats() {
+		$document = $this->seatcanvas_extension_fixture();
+		$document['pluginExtensions']['seatAttributes']['550e8400-e29b-41d4-a716-446655440199'] = array( 'types' => array( 'wheelchair' ) );
+		$this->assertWPError( SeatCanvas\\Chart_Validator::validate( $document, 'Unknown seat tag' ) );
+	}
+
+	public function test_chart_validator_rejects_invalid_section_slope() {
+		$document = $this->seatcanvas_extension_fixture();
+		$document['pluginExtensions']['sections3D'][0]['slopeDegrees'] = 46;
+		$this->assertWPError( SeatCanvas\\Chart_Validator::validate( $document, 'Invalid slope' ) );
+	}
+
+	public function test_chart_validator_rejects_step_free_route_with_one_point() {
+		$document = $this->seatcanvas_extension_fixture();
+		$document['objects'][1]['geometry']['points'] = array( array( 'x' => 10, 'y' => 10 ) );
+		$this->assertWPError( SeatCanvas\\Chart_Validator::validate( $document, 'Incomplete step-free route' ) );
+	}
+
+	public function test_chart_validator_rejects_null_plugin_extensions() {
+		$document = $this->seatcanvas_extension_fixture();
+		$document['pluginExtensions'] = null;
+		$this->assertWPError( SeatCanvas\\Chart_Validator::validate( $document, 'Null extensions' ) );
+	}
+
 }
