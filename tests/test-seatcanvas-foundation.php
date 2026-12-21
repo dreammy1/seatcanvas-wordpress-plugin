@@ -36,10 +36,10 @@ class SeatCanvas_Foundation_Test extends WP_UnitTestCase {
 	public function test_migration_rerun_preserves_existing_chart_data() {
 		$user_id = self::factory()->user->create( array( 'role' => 'administrator' ) );
 		$document = array( 'schema_version' => 1, 'chart' => array( 'unit' => 'px' ), 'floors' => array(), 'zones' => array(), 'sections' => array(), 'objects' => array(), 'metadata' => array() );
-		$chart_id = SeatCanvas\\Chart_Repository::create_draft( 'Preserved chart', $document, $user_id );
+		$chart_id = SeatCanvas\Chart_Repository::create_draft( 'Preserved chart', $document, $user_id );
 		$this->assertIsInt( $chart_id );
-		SeatCanvas\\Activator::migrate();
-		$this->assertNotNull( SeatCanvas\\Chart_Repository::get_chart( $chart_id ) );
+		SeatCanvas\Activator::migrate();
+		$this->assertNotNull( SeatCanvas\Chart_Repository::get_chart( $chart_id ) );
 	}
 	public function test_invalid_chart_schema_is_rejected() {
 		$result = SeatCanvas\Chart_Repository::create_draft( 'Invalid', array( 'schema_version' => 99, 'objects' => array() ), get_current_user_id() );
