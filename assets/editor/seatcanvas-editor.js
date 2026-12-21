@@ -204,6 +204,10 @@ else ctx.rect(p.x,p.y,width,height);
 ctx.fillStyle=section.style?.fill||'#eaf0ff';ctx.strokeStyle=section.style?.stroke||'#8a9ce9';ctx.lineWidth=1.2;
 if(cutouts.length)ctx.fill('evenodd');else ctx.fill();
 ctx.stroke();
+if(section.id===S.selected&&Number.isInteger(S.cutoutIndex)&&cutouts[S.cutoutIndex]){
+const selectedBounds=polygonGeometry?.normalizedCutoutBounds(cutouts[S.cutoutIndex],g);
+if(selectedBounds){const q=screen({x:selectedBounds.x,y:selectedBounds.y});ctx.save();ctx.strokeStyle='#f59e0b';ctx.lineWidth=2;ctx.setLineDash([4,3]);if(cutouts[S.cutoutIndex].type==='round'){ctx.beginPath();ctx.ellipse(q.x+selectedBounds.width*S.scale/2,q.y+selectedBounds.height*S.scale/2,selectedBounds.width*S.scale/2,selectedBounds.height*S.scale/2,0,0,Math.PI*2);ctx.stroke()}else ctx.strokeRect(q.x,q.y,selectedBounds.width*S.scale,selectedBounds.height*S.scale);ctx.restore()}
+}
 if(Array.isArray(g.points)&&section.id===S.selected){g.points.forEach((pt,i)=>{const q=screen(pt);ctx.beginPath();ctx.arc(q.x,q.y,5.5,0,Math.PI*2);ctx.fillStyle=i===S.vertexIndex?'#f59e0b':'#fff';ctx.fill();ctx.strokeStyle='#263ed1';ctx.lineWidth=1.5;ctx.stroke()})}
 }
 function drawBox(g,fill,stroke){const p=screen(g),w=(g.width||0)*S.scale,h=(g.height||0)*S.scale;ctx.save();ctx.translate(p.x+w/2,p.y+h/2);ctx.rotate((Number(g.rotation)||0)*Math.PI/180);ctx.fillStyle=fill;ctx.strokeStyle=stroke;ctx.lineWidth=1.2;ctx.fillRect(-w/2,-h/2,w,h);ctx.strokeRect(-w/2,-h/2,w,h);ctx.restore()}
@@ -651,7 +655,7 @@ const g=section.geometry,wp=world(p);
 const index=g.cutouts.findIndex(c=>polygonGeometry?.pointInSectionCutout(wp.x,wp.y,c,g));
 if(index>=0){
 S.cutoutIndex=index;checkpoint();
-S.drag={mode:'cutout-move',sectionId:section.id,index,last:wp,original:copy(g.cutouts[index])};
+S.drag={mode:'cutout-move',sectionId:section.id,index,start:wp,original:copy(g.cutouts[index])};
 return;
 }
 }
@@ -685,14 +689,13 @@ render()
 canvas.addEventListener('pointermove',e=>{if(!S.drag)return;const p=pos(e);if(S.drag.mode==='cutout-move'){
 const section=S.doc.sections.find(x=>x.id===S.drag.sectionId),cutout=section?.geometry?.cutouts?.[S.drag.index];
 if(section&&cutout){
-const q=world(p),dx=(q.x-S.drag.last.x)/Number(section.geometry.width),dy=(q.y-S.drag.last.y)/Number(section.geometry.height);
-const candidate={...cutout,x:Math.max(0,Math.min(1-cutout.width,cutout.x+dx)),y:Math.max(0,Math.min(1-cutout.height,cutout.y+dy))};
+const q=world(p),origin=S.drag.start,original=S.drag.original,dx=(q.x-origin.x)/Number(section.geometry.width),dy=(q.y-origin.y)/Number(section.geometry.height);
+const candidate={...original,x:Math.max(0,Math.min(1-original.width,original.x+dx)),y:Math.max(0,Math.min(1-original.height,original.y+dy))};
 const holes=section.geometry.cutouts.map((item,i)=>i===S.drag.index?candidate:item);
 const valid=polygonGeometry?.cutoutsValid?.(holes);
 const seats=S.doc.objects.filter(o=>o.type==='seat'&&String(o.section_id||'').toLowerCase()===String(section.id).toLowerCase());
 const clear=!seats.some(seat=>polygonGeometry?.seatFootprintIntersectsCutout?.(seat.geometry,candidate,section.geometry));
 if(valid?.ok&&clear){Object.assign(cutout,candidate);S.dirty=true;render()}
-S.drag.last=q;
 }
 }else if(S.drag.mode==='resize'||S.drag.mode==='rotate'){const o=S.doc.objects.find(x=>x.id===S.drag.id)||S.doc.sections.find(x=>x.id===S.drag.id);if(o){const start={geometry:S.drag.start.geometry};if(S.drag.mode==='resize')applyResize(o,start,S.drag.handle,p);else applyRotation(o,start,p);S.dirty=true;render()}}else if(S.drag.mode==='vertex'){const o=selectedPolygon();if(o){o.geometry.points[S.drag.index]=world(p);S.vertexIndex=S.drag.index;updatePolygonBounds(o);S.dirty=true;render()}}else if(S.drag.mode==='pan'){S.offset.x+=p.x-S.drag.last.x;S.offset.y+=p.y-S.drag.last.y;S.drag.last=p;render()}else if(S.drag.mode==='draw'){S.drag.last=p;render();ctx.save();ctx.strokeStyle='#536dfe';ctx.setLineDash([5,3]);ctx.strokeRect(Math.min(S.drag.start.x,p.x),Math.min(S.drag.start.y,p.y),Math.abs(p.x-S.drag.start.x),Math.abs(p.y-S.drag.start.y));ctx.restore()}else if(S.drag.mode==='marquee'||S.drag.mode==='brush'){S.drag.last=p;render()}else if(S.drag.mode==='paint_category'){paintCategoryAt(p,S.drag);S.drag.last=p;render()}else if(S.drag.mode==='paint_seat_type'){paintSeatTypeAt(p,S.drag);S.drag.last=p;render()}else if(S.drag.mode==='move'||S.drag.mode==='move-group'){const q=world(p),dx=q.x-S.drag.last.x,dy=q.y-S.drag.last.y,roots=S.drag.mode==='move-group'?S.drag.ids:[S.drag.id],moving=new Set(roots);roots.forEach(id=>{const rootObj=S.doc.objects.find(x=>x.id===id)||S.doc.sections.find(x=>x.id===id);if(rootObj?.type==='row'||rootObj?.type==='table')(rootObj.seat_ids||[]).forEach(x=>moving.add(x));if(!rootObj?.type)S.doc.objects.filter(x=>x.section_id===id).forEach(child=>{moving.add(child.id);if(child.type==='row')(child.seat_ids||[]).forEach(x=>moving.add(x))})});moving.forEach(id=>{const item=S.doc.objects.find(x=>x.id===id)||S.doc.sections.find(x=>x.id===id);if(item?.geometry){item.geometry.x+=dx;item.geometry.y+=dy;if(Array.isArray(item.geometry.points))item.geometry.points.forEach(pt=>{pt.x+=dx;pt.y+=dy})}});S.drag.last=q;S.dirty=true;render()}});
 canvas.addEventListener('pointerup',e=>{if(!S.drag)return;const d=S.drag;S.drag=null;if((d.mode==='resize'||d.mode==='rotate'||d.mode==='vertex'||d.mode==='cutout-move')&&S.dirty)dirty();else if(d.mode==='draw'){if(d.tool==='wayfinding')createWayfinding(d.start,pos(e));else draw(d.start,pos(e))}else if(d.mode==='brush')selectBrushRect(d.start,pos(e));else if((d.mode==='paint_category'||d.mode==='paint_seat_type')&&d.changed.size)dirty();else if(d.mode==='marquee'){const a=world(d.start),b=world(pos(e)),x1=Math.min(a.x,b.x),x2=Math.max(a.x,b.x),y1=Math.min(a.y,b.y),y2=Math.max(a.y,b.y),ids=[];[...S.doc.sections,...objects()].forEach(item=>{const g=item.geometry||{};if(g.x>=x1&&g.x<=x2&&(g.y>=y1&&g.y<=y2))ids.push(item.id)});S.selectedIds=ids;S.selected=ids[ids.length-1]||null;render()}else if((d.mode==='move'||d.mode==='move-group')&&S.dirty)dirty()});
