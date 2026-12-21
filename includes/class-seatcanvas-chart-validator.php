@@ -17,7 +17,11 @@ final class Chart_Validator {
 		if ( false === $json || strlen( $json ) > self::MAX_BYTES ) {
 			return new \WP_Error( 'seatcanvas_document_too_large', __( 'Chart data is invalid or exceeds 1 MB.', 'seatcanvas' ) );
 		}
-		$required = array( 'schema_version', 'chart', 'floors', 'zones', 'sections', 'objects', 'metadata' );
+		$allowed_top_level = array( 'schema_version', 'chart', 'floors', 'zones', 'sections', 'objects', 'metadata' );
+		if ( array_diff( array_keys( $document ), $allowed_top_level ) ) {
+			return new \WP_Error( 'seatcanvas_unknown_document_field', __( 'Chart document contains an unsupported top-level field.', 'seatcanvas' ) );
+		}
+		$required = $allowed_top_level;
 		foreach ( $required as $key ) {
 			if ( ! array_key_exists( $key, $document ) ) {
 				return new \WP_Error( 'seatcanvas_missing_field', sprintf( __( 'Chart document is missing required field: %s.', 'seatcanvas' ), $key ) );
@@ -31,7 +35,14 @@ final class Chart_Validator {
 				return new \WP_Error( 'seatcanvas_invalid_field', sprintf( __( 'Chart field %s has an invalid type.', 'seatcanvas' ), $key ) );
 			}
 		}
+		$allowed_chart_fields = array( 'title', 'unit', 'width', 'height', 'description' );
+		if ( array_diff( array_keys( $document['chart'] ), $allowed_chart_fields ) ) {
+			return new \WP_Error( 'seatcanvas_unknown_chart_field', __( 'Chart settings contain an unsupported field.', 'seatcanvas' ) );
+		}
 		$document['chart']['title'] = $title;
+		if ( isset( $document['chart']['description'] ) && ( ! is_string( $document['chart']['description'] ) || strlen( $document['chart']['description'] ) > 2000 ) ) {
+			return new \WP_Error( 'seatcanvas_invalid_chart_description', __( 'Chart description cannot exceed 2,000 characters.', 'seatcanvas' ) );
+		}
 		if ( ! isset( $document['chart']['unit'] ) || ! in_array( $document['chart']['unit'], array( 'px', 'm' ), true ) ) {
 			$document['chart']['unit'] = 'px';
 		}
