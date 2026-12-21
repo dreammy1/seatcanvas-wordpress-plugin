@@ -37,3 +37,11 @@ SeatCanvas is developed as a complete standalone WordPress plugin first. Do not 
 
 ## Delivery order
 Standalone 2D editor → templates/import/export → buyer 2D → inventory/holds → 3D → hardening → LatePoint final integration. A passing lint run or open PR does not establish product completion.
+
+
+## SC-04 follow-up — floor/zone safety
+- Added floor rename and guarded empty-floor deletion; at least one floor must remain.
+- Added zone creation, rename and guarded deletion; zones referenced by sections cannot be deleted.
+- Individual seat deletion now removes the seat ID from its parent row's `seat_ids` collection.
+- CI runs 50846859401 and 50846867566 passed PHP syntax, Node syntax and Composer validation. Seat-reference fix commit 53bc3836cee6e0a05e61f630ce75e76a9fa2b411 is queued in run 50846941518.
+- This remains static validation only; WordPress runtime, PHPUnit and browser interaction tests remain outstanding.
