@@ -10,6 +10,7 @@ Use `docs/product/editor-designer-panel-requirements.md` and `docs/product/front
 - Responsive WordPress editor shell and chart picker.
 - Polygon vertex insertion/deletion and single-object resize/rotate handles, including rotation-aware rectangular handles, hit testing and resize coordinates.
 - Aisle width edits update the aisle's thickness dimension (geometry.height) without shortening its run length.
+- Repeat-row workflow creates 1–20 additional rows with linked seat objects, stable unique IDs, preserved category/numbering settings and configurable vertical spacing.
 - Contextual inspectors for sections, rows, seats, tables, booths, stages, aisles and entrances.
 - Table placement with linked chair objects; booth placement; General Admission, aisle and entrance placement.
 - General Admission placement with canonical schema-v1 capacity, accessible-capacity, per-order limit and entry-label fields; G keyboard shortcut.
