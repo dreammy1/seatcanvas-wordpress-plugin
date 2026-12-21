@@ -57,22 +57,37 @@ final class Editor_Admin {
 						<div class="sc-chart-picker"><label for="sc-chart-select"><?php esc_html_e( 'Chart', 'seatcanvas' ); ?></label><select id="sc-chart-select"><option><?php esc_html_e( 'Loading…', 'seatcanvas' ); ?></option></select><button type="button" class="button" id="sc-new-chart"><?php esc_html_e( '+ New chart', 'seatcanvas' ); ?></button></div>
 						<div class="sc-tool-group"><span><?php esc_html_e( 'SELECT', 'seatcanvas' ); ?></span>
 							<button type="button" class="sc-tool is-active" data-tool="select" title="Select (V)" aria-pressed="true">↖ <small>V</small><b><?php esc_html_e( 'Select', 'seatcanvas' ); ?></b></button>
-							<button type="button" class="sc-tool" data-tool="pan" title="Pan (H / Space)" aria-pressed="false">✋ <small>H</small><b><?php esc_html_e( 'Pan', 'seatcanvas' ); ?></b></button>
+							<button type="button" class="sc-tool" data-tool="seat_select" title="Seat select (C)" aria-pressed="false">● <small>C</small><b><?php esc_html_e( 'Seat select', 'seatcanvas' ); ?></b></button>
+							<button type="button" class="sc-tool" data-tool="select_similar" title="Select similar (M)" aria-pressed="false">▦ <small>M</small><b><?php esc_html_e( 'Similar', 'seatcanvas' ); ?></b></button>
+							<button type="button" class="sc-tool" data-tool="brush_select" title="Brush select (A)" aria-pressed="false">▧ <small>A</small><b><?php esc_html_e( 'Brush', 'seatcanvas' ); ?></b></button>
+							<button type="button" class="sc-tool" data-tool="pan" title="Pan (H / hold Space)" aria-pressed="false">✋ <small>H</small><b><?php esc_html_e( 'Pan', 'seatcanvas' ); ?></b></button>
 						</div>
-						<div class="sc-tool-group"><span><?php esc_html_e( 'DRAW', 'seatcanvas' ); ?></span>
+						<div class="sc-tool-group"><span><?php esc_html_e( 'SECTIONS', 'seatcanvas' ); ?></span>
 							<button type="button" class="sc-tool" data-tool="section" title="Section (O)" aria-pressed="false">▱ <small>O</small><b><?php esc_html_e( 'Section', 'seatcanvas' ); ?></b></button>
-							<button type="button" class="sc-tool" data-tool="polygon" title="Polygon section (P)" aria-pressed="false">⬠ <small>P</small><b><?php esc_html_e( 'Polygon', 'seatcanvas' ); ?></b></button>
-							<button type="button" class="sc-tool" data-tool="row" title="Row (R)" aria-pressed="false">☷ <small>R</small><b><?php esc_html_e( 'Row', 'seatcanvas' ); ?></b></button>
-							<button type="button" class="sc-tool" data-tool="seat" title="Seat select / place (C)" aria-pressed="false">● <small>C</small><b><?php esc_html_e( 'Seat', 'seatcanvas' ); ?></b></button>
-		\t\t\t\t\t\t<button type="button" class="sc-tool" data-tool="table" title="Round table" aria-pressed="false">◉ <b><?php esc_html_e( 'Table', 'seatcanvas' ); ?></b></button>
-		\t\t\t\t\t\t<button type="button" class="sc-tool" data-tool="booth" title="Booth" aria-pressed="false">▣ <b><?php esc_html_e( 'Booth', 'seatcanvas' ); ?></b></button>
-\t\t\t\t\t\t\t<button type="button" class="sc-tool" data-tool="general_admission" title="General Admission (G)" aria-pressed="false">▤ <small>G</small><b><?php esc_html_e( 'GA Area', 'seatcanvas' ); ?></b></button>
-							<button type="button" class="sc-tool" data-tool="aisle" title="Aisle (A)" aria-pressed="false">↔ <small>A</small><b><?php esc_html_e( 'Aisle', 'seatcanvas' ); ?></b></button>
-							<button type="button" class="sc-tool" data-tool="entrance" title="Entrance (E)" aria-pressed="false">⇥ <small>E</small><b><?php esc_html_e( 'Entrance', 'seatcanvas' ); ?></b></button>
-							<button type="button" class="sc-tool" data-tool="stage" title="Stage / focal point (F)" aria-pressed="false">▰ <small>F</small><b><?php esc_html_e( 'Stage', 'seatcanvas' ); ?></b></button>
-							<button type="button" class="sc-tool" data-tool="label" title="Text (X)" aria-pressed="false">T <small>X</small><b><?php esc_html_e( 'Text', 'seatcanvas' ); ?></b></button>
+							<button type="button" class="sc-tool" data-tool="polygon" title="<?php esc_attr_e( 'Polygon section sub-tool', 'seatcanvas' ); ?>" aria-pressed="false">⬠ <b><?php esc_html_e( 'Polygon', 'seatcanvas' ); ?></b></button>
+							<button type="button" class="sc-tool" data-tool="edit_points" title="Edit points (N)" aria-pressed="false">⌘ <small>N</small><b><?php esc_html_e( 'Edit points', 'seatcanvas' ); ?></b></button>
+							<button type="button" class="sc-tool" title="<?php esc_attr_e( 'Trace from my plan (K) - requires the secure reference-plan uploader', 'seatcanvas' ); ?>" disabled>▧ <small>K</small><b><?php esc_html_e( 'Trace plan', 'seatcanvas' ); ?></b></button>
 						</div>
-						<div class="sc-tool-group"><span><?php esc_html_e( 'VIEW', 'seatcanvas' ); ?></span><button type="button" class="button" id="sc-fit"><?php esc_html_e( 'Fit canvas', 'seatcanvas' ); ?></button><button type="button" class="button" id="sc-add-floor"><?php esc_html_e( '+ Floor & zone', 'seatcanvas' ); ?></button><button type="button" class="button" id="sc-manage-floor"><?php esc_html_e( 'Manage floor / zone', 'seatcanvas' ); ?></button></div>
+						<div class="sc-tool-group"><span><?php esc_html_e( 'SEATING', 'seatcanvas' ); ?></span>
+							<button type="button" class="sc-tool" data-tool="row" title="Row (R)" aria-pressed="false">☷ <small>R</small><b><?php esc_html_e( 'Row', 'seatcanvas' ); ?></b></button>
+							<button type="button" class="sc-tool" data-tool="table" title="Round table (T)" aria-pressed="false">◉ <small>T</small><b><?php esc_html_e( 'Table', 'seatcanvas' ); ?></b></button>
+							<button type="button" class="sc-tool" data-tool="booth" title="Booth (B)" aria-pressed="false">▣ <small>B</small><b><?php esc_html_e( 'Booth', 'seatcanvas' ); ?></b></button>
+							<button type="button" class="sc-tool" data-tool="general_admission" title="Standing area (G)" aria-pressed="false">▤ <small>G</small><b><?php esc_html_e( 'GA Area', 'seatcanvas' ); ?></b></button>
+							<button type="button" class="sc-tool" data-tool="seat" title="<?php esc_attr_e( 'Place a single seat', 'seatcanvas' ); ?>" aria-pressed="false">● <b><?php esc_html_e( 'Place seat', 'seatcanvas' ); ?></b></button>
+						</div>
+						<div class="sc-tool-group"><span><?php esc_html_e( 'VENUE & WAYFINDING', 'seatcanvas' ); ?></span>
+							<button type="button" class="sc-tool" data-tool="focal_point" title="Focal point (F)" aria-pressed="false">✥ <small>F</small><b><?php esc_html_e( 'Focal point', 'seatcanvas' ); ?></b></button>
+							<button type="button" class="sc-tool" data-tool="wayfinding" title="Wayfinding (W)" aria-pressed="false">↗ <small>W</small><b><?php esc_html_e( 'Wayfinding', 'seatcanvas' ); ?></b></button>
+							<button type="button" class="sc-tool" data-tool="label" title="Text (X)" aria-pressed="false">T <small>X</small><b><?php esc_html_e( 'Text', 'seatcanvas' ); ?></b></button>
+							<button type="button" class="sc-tool" data-tool="stage" title="<?php esc_attr_e( 'Stage / pitch / court / fixture', 'seatcanvas' ); ?>" aria-pressed="false">▰ <b><?php esc_html_e( 'Stage / fixture', 'seatcanvas' ); ?></b></button>
+							<button type="button" class="sc-tool" data-tool="aisle" title="<?php esc_attr_e( 'Aisle tool', 'seatcanvas' ); ?>" aria-pressed="false">↔ <b><?php esc_html_e( 'Aisle', 'seatcanvas' ); ?></b></button>
+							<button type="button" class="sc-tool" data-tool="entrance" title="<?php esc_attr_e( 'Entrance marker', 'seatcanvas' ); ?>" aria-pressed="false">⇥ <b><?php esc_html_e( 'Entrance', 'seatcanvas' ); ?></b></button>
+						</div>
+						<div class="sc-tool-group"><span><?php esc_html_e( 'TAGGING', 'seatcanvas' ); ?></span>
+							<button type="button" class="sc-tool" data-tool="paint_category" title="Paint category (P)" aria-pressed="false">◉ <small>P</small><b><?php esc_html_e( 'Paint category', 'seatcanvas' ); ?></b></button>
+							<button type="button" class="sc-tool" data-tool="paint_seat_type" title="Seat types (Y)" aria-pressed="false">♿ <small>Y</small><b><?php esc_html_e( 'Seat types', 'seatcanvas' ); ?></b></button>
+						</div>
+						<div class="sc-tool-group"><span><?php esc_html_e( 'VIEW & HELP', 'seatcanvas' ); ?></span><button type="button" class="button" id="sc-fit"><?php esc_html_e( 'Fit canvas', 'seatcanvas' ); ?></button><button type="button" class="button" id="sc-add-floor"><?php esc_html_e( '+ Floor & zone', 'seatcanvas' ); ?></button><button type="button" class="button" id="sc-manage-floor"><?php esc_html_e( 'Manage floor / zone', 'seatcanvas' ); ?></button><button type="button" class="button" id="sc-help-shortcuts"><?php esc_html_e( 'Help & shortcuts (?)', 'seatcanvas' ); ?></button><button type="button" class="button" id="sc-quick-search"><?php esc_html_e( 'Quick search (Ctrl+K)', 'seatcanvas' ); ?></button></div>
 					</aside>
 					<main class="sc-canvas-area">
 						<div class="sc-canvas-toolbar"><span id="sc-tool-hint"><?php esc_html_e( 'Select objects or choose a drawing tool.', 'seatcanvas' ); ?></span><div><button type="button" class="button sc-validation-chip is-valid" id="sc-validation-chip" aria-live="polite"><?php esc_html_e( 'Valid', 'seatcanvas' ); ?></button><button type="button" class="button" id="sc-zoom-out" aria-label="<?php esc_attr_e( 'Zoom out', 'seatcanvas' ); ?>">−</button><span id="sc-zoom-level">100%</span><button type="button" class="button" id="sc-zoom-in" aria-label="<?php esc_attr_e( 'Zoom in', 'seatcanvas' ); ?>">+</button></div></div>
