@@ -112,14 +112,16 @@ if(d.pluginExtensions!==undefined){
 const ext=d.pluginExtensions;
 if(!isRecord(ext))errors.push('Chart pluginExtensions must be an object.');
 else{
+if(Object.keys(ext).some(k=>!['focalPoint','seatAttributes','sections3D'].includes(k)))errors.push('Chart pluginExtensions contains an unsupported field.');
 const fp=ext.focalPoint;
-if(fp!==undefined&&(!isRecord(fp)||!['x','y','z'].every(k=>isFiniteNumber(fp[k]))))errors.push('Focal point must contain finite x, y and z coordinates.');
+if(fp!==undefined&&(!isRecord(fp)||Object.keys(fp).some(k=>!['x','y','z'].includes(k))||!['x','y','z'].every(k=>isFiniteNumber(fp[k]))))errors.push('Focal point must contain only finite x, y and z coordinates.');
 const validSeatTypes=['standard','wheelchair','companion','aisle_transfer','limited_view','premium'];
 if(ext.seatAttributes!==undefined){
 if(!isRecord(ext.seatAttributes))errors.push('Seat attributes must be an object keyed by seat UUID.');
 else Object.entries(ext.seatAttributes).forEach(([seatId,attributes])=>{
 const seat=objects.get(String(seatId).toLowerCase());
 if(!idPattern.test(seatId)||!seat||seat.type!=='seat'||!isRecord(attributes)){errors.push('Seat attributes must reference an existing seat object by UUID.');return}
+if(Object.keys(attributes).some(k=>!['types','aisle','viewFromSeatUrl'].includes(k)))errors.push('Seat attributes contain an unsupported field.');
 if(attributes.types!==undefined){
 if(!Array.isArray(attributes.types)||attributes.types.some(v=>typeof v!=='string'||!validSeatTypes.includes(v))||new Set(attributes.types).size!==attributes.types.length)errors.push('Seat types contain an unsupported or duplicate value.');
 }
@@ -131,6 +133,10 @@ if(ext.sections3D!==undefined){
 if(!Array.isArray(ext.sections3D))errors.push('Section 3D settings must be an array.');
 else ext.sections3D.forEach(settings=>{
 if(!isRecord(settings)||typeof settings.sectionId!=='string'||!sections.has(settings.sectionId.toLowerCase())){errors.push('Each section 3D settings record must reference an existing section.');return}
+if(Object.keys(settings).some(k=>!['sectionId','zoneId','tier','slopePreset','slopeDegrees','frontElevationM','boundaryCutouts','mediaOverride'].includes(k)))errors.push('Section 3D settings contain an unsupported field.');
+if(settings.zoneId!==undefined&&(typeof settings.zoneId!=='string'||!zones.has(settings.zoneId.toLowerCase())))errors.push('Section 3D zoneId must reference an existing zone.');
+if(settings.boundaryCutouts!==undefined&&!Array.isArray(settings.boundaryCutouts))errors.push('Section boundary cut-outs must be an array.');
+if(settings.mediaOverride!==undefined&&settings.mediaOverride!==null&&!isRecord(settings.mediaOverride))errors.push('Section media override must be an object or null.');
 if(settings.tier!==undefined&&(!Number.isInteger(settings.tier)||settings.tier<0||settings.tier>3))errors.push('Section tier must be an integer from zero to three.');
 if(settings.slopePreset!==undefined&&!['flat','gentle','stadium','steep'].includes(settings.slopePreset))errors.push('Section slope preset is unsupported.');
 if(settings.slopeDegrees!==undefined&&(!isFiniteNumber(settings.slopeDegrees)||Number(settings.slopeDegrees)<0||Number(settings.slopeDegrees)>45))errors.push('Section slope must be between zero and 45 degrees.');
