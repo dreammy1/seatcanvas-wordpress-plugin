@@ -1,0 +1,100 @@
+<?php
+/**
+ * Canonical chart document validation.
+ * @package SeatCanvas
+ */
+namespace SeatCanvas;
+defined( 'ABSPATH' ) || exit;
+final class Chart_Validator {
+	const MAX_BYTES = 1048576;
+	const MAX_OBJECTS = 10000;
+	const ID_PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i';
+	public static function validate( $document, $title ) {
+		if ( ! is_array( $document ) ) {
+			return new \WP_Error( 'seatcanvas_invalid_document', __( 'Chart data must be a JSON object.', 'seatcanvas' ) );
+		}
+		$json = wp_json_encode( $document );
+		if ( false === $json || strlen( $json ) > self::MAX_BYTES ) {
+			return new \WP_Error( 'seatcanvas_document_too_large', __( 'Chart data is invalid or exceeds 1 MB.', 'seatcanvas' ) );
+		}
+		$required = array( 'schema_version', 'chart', 'floors', 'zones', 'sections', 'objects', 'metadata' );
+		foreach ( $required as $key ) {
+			if ( ! array_key_exists( $key, $document ) ) {
+				return new \WP_Error( 'seatcanvas_missing_field', sprintf( __( 'Chart document is missing required field: %s.', 'seatcanvas' ), $key ) );
+			}
+		}
+		if ( 1 !== (int) $document['schema_version'] ) {
+			return new \WP_Error( 'seatcanvas_invalid_schema', __( 'Only chart schema version 1 is supported.', 'seatcanvas' ) );
+		}
+		foreach ( array( 'chart', 'floors', 'zones', 'sections', 'objects', 'metadata' ) as $key ) {
+			if ( ! is_array( $document[ $key ] ) ) {
+				return new \WP_Error( 'seatcanvas_invalid_field', sprintf( __( 'Chart field %s has an invalid type.', 'seatcanvas' ), $key ) );
+			}
+		}
+		$document['chart']['title'] = $title;
+		if ( ! isset( $document['chart']['unit'] ) || ! in_array( $document['chart']['unit'], array( 'px', 'm' ), true ) ) {
+			$document['chart']['unit'] = 'px';
+		}
+		foreach ( array( 'floors' => 100, 'zones' => 1000, 'sections' => 2000, 'objects' => self::MAX_OBJECTS ) as $key => $limit ) {
+			if ( count( $document[ $key ] ) > $limit ) {
+				return new \WP_Error( 'seatcanvas_too_many_items', sprintf( __( 'Chart field %1$s cannot contain more than %2$d items.', 'seatcanvas' ), $key, $limit ) );
+			}
+		}
+		$ids = array();
+		$records = array();
+		foreach ( array( 'floors', 'zones', 'sections', 'objects' ) as $group ) {
+			foreach ( $document[ $group ] as $item ) {
+				if ( ! is_array( $item ) || empty( $item['id'] ) || ! preg_match( self::ID_PATTERN, (string) $item['id'] ) ) {
+					return new \WP_Error( 'seatcanvas_invalid_id', __( 'Every floor, zone, section and object must have a valid UUID ID.', 'seatcanvas' ) );
+				}
+				$id = strtolower( $item['id'] );
+				if ( isset( $ids[ $id ] ) ) {
+					return new \WP_Error( 'seatcanvas_duplicate_id', __( 'Chart element IDs must be unique across the document.', 'seatcanvas' ) );
+				}
+				$ids[ $id ] = $group;
+				$records[ $id ] = $item;
+			}
+		}
+		$valid_types = array( 'seat', 'row', 'table', 'booth', 'aisle', 'stage', 'shape', 'label', 'entrance' );
+		foreach ( $document['objects'] as $object ) {
+			if ( empty( $object['type'] ) || ! in_array( $object['type'], $valid_types, true ) || empty( $object['geometry'] ) || ! is_array( $object['geometry'] ) ) {
+				return new \WP_Error( 'seatcanvas_invalid_object', __( 'Each geometry object needs a supported type and geometry.', 'seatcanvas' ) );
+			}
+			$geometry = $object['geometry'];
+			if ( ! isset( $geometry['x'], $geometry['y'] ) || ! is_numeric( $geometry['x'] ) || ! is_numeric( $geometry['y'] ) ) {
+				return new \WP_Error( 'seatcanvas_invalid_geometry', __( 'Object geometry requires numeric x and y coordinates.', 'seatcanvas' ) );
+			}
+			foreach ( array( 'x', 'y', 'width', 'height', 'rotation' ) as $coordinate ) {
+				if ( isset( $geometry[ $coordinate ] ) && ( ! is_numeric( $geometry[ $coordinate ] ) || ! is_finite( (float) $geometry[ $coordinate ] ) ) ) {
+					return new \WP_Error( 'seatcanvas_invalid_geometry', __( 'Geometry values must be finite numbers.', 'seatcanvas' ) );
+				}
+			}
+			foreach ( array( 'width', 'height' ) as $dimension ) {
+				if ( isset( $geometry[ $dimension ] ) && (float) $geometry[ $dimension ] < 0 ) {
+					return new \WP_Error( 'seatcanvas_invalid_geometry', __( 'Object width and height cannot be negative.', 'seatcanvas' ) );
+				}
+			}
+		}
+		foreach ( array( 'zones' => array( 'floor_id' => 'floors' ), 'sections' => array( 'floor_id' => 'floors', 'zone_id' => 'zones' ), 'objects' => array( 'floor_id' => 'floors', 'zone_id' => 'zones', 'section_id' => 'sections', 'row_id' => 'objects' ) ) as $group => $references ) {
+			foreach ( $document[ $group ] as $item ) {
+				foreach ( $references as $field => $target_group ) {
+					if ( isset( $item[ $field ] ) && ( ! isset( $ids[ strtolower( $item[ $field ] ) ] ) || $target_group !== $ids[ strtolower( $item[ $field ] ) ] ) ) {
+						return new \WP_Error( 'seatcanvas_invalid_reference', sprintf( __( 'The %1$s reference must point to an existing %2$s record.', 'seatcanvas' ), $field, $target_group ) );
+					}
+				}
+				if ( isset( $item['seat_ids'] ) ) {
+					if ( ! is_array( $item['seat_ids'] ) ) {
+						return new \WP_Error( 'seatcanvas_invalid_reference', __( 'seat_ids must be an array.', 'seatcanvas' ) );
+					}
+					foreach ( $item['seat_ids'] as $seat_id ) {
+						$seat_key = strtolower( (string) $seat_id );
+						if ( ! isset( $ids[ $seat_key ] ) || 'objects' !== $ids[ $seat_key ] || empty( $records[ $seat_key ]['type'] ) || 'seat' !== $records[ $seat_key ]['type'] ) {
+							return new \WP_Error( 'seatcanvas_invalid_reference', __( 'Row/table seat_ids must reference existing seat objects.', 'seatcanvas' ) );
+						}
+					}
+				}
+			}
+		}
+		return $document;
+	}
+}
