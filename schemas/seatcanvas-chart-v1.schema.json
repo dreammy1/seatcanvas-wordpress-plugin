@@ -278,6 +278,11 @@
         },
         "metadata": {
           "type": "object"
+        },
+        "curve": {
+          "type": "number",
+          "minimum": -100,
+          "maximum": 100
         }
       },
       "additionalProperties": true
