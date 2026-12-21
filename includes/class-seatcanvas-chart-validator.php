@@ -85,6 +85,55 @@ final class Chart_Validator {
 			if ( array_key_exists( 'curve', $section ) && ( ! is_numeric( $section['curve'] ) || ! is_finite( (float) $section['curve'] ) || (float) $section['curve'] < -100 || (float) $section['curve'] > 100 ) ) {
 				return new \WP_Error( 'seatcanvas_invalid_section_curve', __( 'Section curve must be a finite number from -100 to 100.', 'seatcanvas' ) );
 			}
+			if ( ! isset( $section['geometry']['cutouts'] ) && ( ! is_array( $section['geometry'] ) || ! array_key_exists( 'cutouts', $section['geometry'] ) ) ) {
+				continue;
+			}
+			$geometry = isset( $section['geometry'] ) && is_array( $section['geometry'] ) ? $section['geometry'] : array();
+			$cutouts = array_key_exists( 'cutouts', $geometry ) ? $geometry['cutouts'] : null;
+			if ( ! is_array( $cutouts ) || count( $cutouts ) > 50 ) {
+				return new \WP_Error( 'seatcanvas_invalid_section_cutouts', __( 'A section can contain at most 50 rectangular or round cut-outs.', 'seatcanvas' ) );
+			}
+			if ( ! empty( $geometry['points'] ) || ! isset( $geometry['x'], $geometry['y'], $geometry['width'], $geometry['height'] ) || ! is_numeric( $geometry['x'] ) || ! is_numeric( $geometry['y'] ) || ! is_numeric( $geometry['width'] ) || ! is_numeric( $geometry['height'] ) || (float) $geometry['width'] <= 0 || (float) $geometry['height'] <= 0 ) {
+				return new \WP_Error( 'seatcanvas_unsupported_section_cutouts', __( 'Cut-outs currently require a rectangular section with positive dimensions.', 'seatcanvas' ) );
+			}
+			if ( array_key_exists( 'rotation', $geometry ) && ( ! is_numeric( $geometry['rotation'] ) || (float) $geometry['rotation'] !== 0.0 ) ) {
+				return new \WP_Error( 'seatcanvas_unsupported_section_cutouts', __( 'Cut-outs currently require an unrotated section.', 'seatcanvas' ) );
+			}
+			if ( array_key_exists( 'curve', $section ) && (float) $section['curve'] !== 0.0 ) {
+				return new \WP_Error( 'seatcanvas_unsupported_section_cutouts', __( 'Cut-outs are not yet supported on curved sections.', 'seatcanvas' ) );
+			}
+			$cutout_boxes = array();
+			foreach ( $cutouts as $cutout ) {
+				if ( ! is_array( $cutout ) || empty( $cutout['id'] ) || ! preg_match( self::ID_PATTERN, (string) $cutout['id'] ) ) {
+					return new \WP_Error( 'seatcanvas_invalid_cutout_id', __( 'Every cut-out requires a valid UUID.', 'seatcanvas' ) );
+				}
+				$cutout_id = strtolower( $cutout['id'] );
+				if ( isset( $ids[ $cutout_id ] ) ) {
+					return new \WP_Error( 'seatcanvas_duplicate_id', __( 'Chart element IDs must be unique across the document, including cut-outs.', 'seatcanvas' ) );
+				}
+				$ids[ $cutout_id ] = 'cutouts';
+				if ( empty( $cutout['type'] ) || ! in_array( $cutout['type'], array( 'rect', 'round' ), true ) || ! isset( $cutout['x'], $cutout['y'], $cutout['width'], $cutout['height'] ) ) {
+					return new \WP_Error( 'seatcanvas_invalid_cutout', __( 'Cut-outs must be rectangular or round and include normalized bounds.', 'seatcanvas' ) );
+				}
+				foreach ( array( 'x', 'y', 'width', 'height' ) as $field ) {
+					if ( ! is_numeric( $cutout[ $field ] ) || ! is_finite( (float) $cutout[ $field ] ) ) {
+						return new \WP_Error( 'seatcanvas_invalid_cutout', __( 'Cut-out bounds must be finite numbers.', 'seatcanvas' ) );
+					}
+				}
+				$x = (float) $cutout['x'];
+				$y = (float) $cutout['y'];
+				$width = (float) $cutout['width'];
+				$height = (float) $cutout['height'];
+				if ( $x < 0 || $y < 0 || $width <= 0 || $height <= 0 || $x + $width > 1 || $y + $height > 1 ) {
+					return new \WP_Error( 'seatcanvas_cutout_outside_section', __( 'Cut-outs must have positive dimensions and remain inside the section.', 'seatcanvas' ) );
+				}
+				foreach ( $cutout_boxes as $previous ) {
+					if ( $x < $previous['x'] + $previous['width'] && $x + $width > $previous['x'] && $y < $previous['y'] + $previous['height'] && $y + $height > $previous['y'] ) {
+						return new \WP_Error( 'seatcanvas_overlapping_cutouts', __( 'Section cut-outs cannot overlap.', 'seatcanvas' ) );
+					}
+				}
+				$cutout_boxes[] = array( 'x' => $x, 'y' => $y, 'width' => $width, 'height' => $height );
+			}
 		}
 		$valid_types = array( 'seat', 'row', 'table', 'booth', 'general_admission', 'aisle', 'stage', 'shape', 'label', 'entrance', 'wayfinding' );
 		foreach ( $document['objects'] as $object ) {
