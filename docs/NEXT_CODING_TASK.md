@@ -20,6 +20,7 @@ Use `docs/product/editor-designer-panel-requirements.md` and `docs/product/front
 - 2D canvas with fit, zoom, pan, rectangular and polygon section drawing, stage drawing, row/seat placement and selection.
 - Stable UUIDs for created editor elements; contextual label/geometry inspector.
 - Polygon section geometry with point-in-polygon selection and vertex-preserving move/duplicate.
+- Rectangular section curve slider (-100 to 100) changes sampled boundary geometry; hit-testing and bulk-fill placement use the same sampled outline. Polygon sections keep direct vertex editing and disable the rectangular curve slider.
 - Chart-local ticket category model (name, color, base price), category chips and guarded rename/delete; assign categories to selected elements and propagate row assignment to its seats.
 - Parametric row generator with configurable seat count, center spacing and optional curved radius.
 - Floor/zone management actions with guards against deleting referenced zones or non-empty floors.
@@ -29,7 +30,7 @@ Use `docs/product/editor-designer-panel-requirements.md` and `docs/product/front
 - Publish gate requiring a floor and section.
 
 ## Remaining SC-04 work
-- Tool rail and shortcut coverage now includes Select (V), Seat select (C), Select similar (M), Brush select (A), Pan (H/Space), Section (O), Row (R), Table (T), Booth (B), Standing area (G), Focal point (F), Text (X), Wayfinding (W), Paint category (P), Seat types (Y), Edit points (N), Help (?) and Quick search (Ctrl+K). Trace from plan (K) is visibly disabled until a secure private reference-plan uploader and tracing flow exist. Curved section controls remain open.
+- Tool rail and shortcut coverage now includes Select (V), Seat select (C), Select similar (M), Brush select (A), Pan (H/Space), Section (O), Row (R), Table (T), Booth (B), Standing area (G), Focal point (F), Text (X), Wayfinding (W), Paint category (P), Seat types (Y), Edit points (N), Help (?) and Quick search (Ctrl+K). Trace from plan (K) is visibly disabled until a secure private reference-plan uploader and tracing flow exist. Rectangular section curve controls are implemented; polygon-specific curve controls and cut-outs remain open.
 - Floor/zone management: rename floors, add/rename/delete zones, and guarded deletion of empty floors. Full section reassignment preview and richer CRUD UI remain open.
 - Live validation chip and publish readiness checks now include canonical UUID, record-name, object-type, geometry, capacity, reference and linked-seat rules, plus extension validation for focalPoint, seatAttributes, sections3D and wayfinding/step-free route points. Editor readiness checks for empty floors/sections and degenerate polygons remain; category and duplicate seat-number warnings remain editor guidance.
 - Bulk category assignment across multi-selection, including propagation to linked row/table seats.
@@ -37,7 +38,7 @@ Use `docs/product/editor-designer-panel-requirements.md` and `docs/product/front
 - Category model and category bar are a basic vertical slice; price tiers and buyer-side GA availability/capacity enforcement remain open.
 - Parametric row seat generation supports count, spacing and a simple arc; repeat/mirror/split row operations are implemented. Rectangular and polygon sections now have bounded bulk-fill actions that create linked rows and seats. Polygon fill uses scanline placement with a conservative seat-footprint clearance, rejects rows that cannot fit inside concave boundaries, checks same-floor seat collisions and validates the whole batch before mutation. Cut-outs and advanced curve controls remain open.
 - Reference plan/PDF tracing and import modal remain open. Basic wayfinding markers/step-free route geometry and seat accessibility/view tags are in the editor; wayfinding route calculation, 360 media hierarchy/ingest and richer accessibility workflows remain open.
-- Buyer preview wrapper and editor E2E test suite. PHP regression fixtures now cover pluginExtensions, seat UUID binding, 3D slope limits, wayfinding and step-free route validation; the repository workflow still does not execute PHPUnit. Polygon geometry helpers have Node unit tests. WordPress/browser runtime, keyboard/focus, touch and visual verification remain outstanding.
+- Buyer preview wrapper and editor E2E test suite. PHP regression fixtures now cover pluginExtensions, seat UUID binding, 3D slope limits, section curve limits, wayfinding and step-free route validation; the repository workflow still does not execute PHPUnit. Polygon geometry helpers have Node unit tests. WordPress/browser runtime, keyboard/focus, touch and visual verification remain outstanding.
 
 ## PDF-aligned extension work
 - Optional `pluginExtensions` is part of the schema-v1 contract for focalPoint, section 3D settings (tier, slope preset/degrees and front elevation), and per-seat accessibility/view tags.
