@@ -10,7 +10,7 @@
  */
 defined( 'ABSPATH' ) || exit;
 define( 'SEATCANVAS_VERSION', '0.1.0' );
-define( 'SEATCANVAS_SCHEMA_VERSION', '1.0.0' );
+define( 'SEATCANVAS_SCHEMA_VERSION', '1.1.0' );
 define( 'SEATCANVAS_FILE', __FILE__ );
 define( 'SEATCANVAS_PATH', plugin_dir_path( __FILE__ ) );
 define( 'SEATCANVAS_URL', plugin_dir_url( __FILE__ ) );
