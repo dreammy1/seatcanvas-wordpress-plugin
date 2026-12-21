@@ -71,6 +71,21 @@ if(left>=low-0.0001&&fits(left))return left;
 }
 return null;
 }
+function curvedSectionPoints(x,y,width,height,curve,segments){
+const left=Number(x),top=Number(y),w=Number(width),h=Number(height),amount=Number(curve);
+if(![left,top,w,h,amount].every(Number.isFinite)||w<=0||h<=0||amount<-100||amount>100)return null;
+const steps=Math.max(4,Math.min(64,Math.floor(segments||24)));
+const amplitude=(amount/100)*Math.min(h*.42,w*.12),points=[];
+for(let i=0;i<=steps;i++){
+const t=i/steps;
+points.push({x:left+w*t,y:top-amplitude*Math.sin(Math.PI*t)});
+}
+for(let i=steps;i>=0;i--){
+const t=i/steps;
+points.push({x:left+w*t,y:top+h+amplitude*Math.sin(Math.PI*t)});
+}
+return points;
+}
 function planPolygonFill(points,rows,seats,spacing,rowSpacing,seatSize){
 const clean=normalizePoints(points);
 if(!clean)return{ok:false,error:'The polygon needs at least three finite vertices.'};
@@ -103,5 +118,5 @@ function seatFootprintsOverlap(first,second){
 const a=seatFootprintBounds(first),b=seatFootprintBounds(second);
 return!!(a&&b&&Math.abs(a.centerX-b.centerX)<a.halfWidth+b.halfWidth-0.001&&Math.abs(a.centerY-b.centerY)<a.halfHeight+b.halfHeight-0.001);
 }
-return{normalizePoints,getBounds,containsPoint,distanceToSegment,planPolygonFill,seatFootprintBounds,seatFootprintsOverlap};
+return{normalizePoints,getBounds,containsPoint,distanceToSegment,curvedSectionPoints,planPolygonFill,seatFootprintBounds,seatFootprintsOverlap};
 });
