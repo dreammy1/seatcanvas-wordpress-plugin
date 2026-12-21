@@ -12,6 +12,7 @@ Use `docs/product/editor-designer-panel-requirements.md` and `docs/product/front
 - Aisle width edits update the aisle's thickness dimension (geometry.height) without shortening its run length.
 - Repeat-row workflow creates 1–20 additional rows with linked seat objects, stable unique IDs, preserved category/numbering settings and configurable vertical spacing.
 - Mirror row reflects linked seats across the row centerline, reverses their spatial order and reapplies ascending left-to-right seat numbers while retaining each seat's category and metadata.
+- Split row divides a row with at least four seats into two linked rows at the midpoint, reassigns existing seat row_id references and preserves seat IDs, numbering and category data.
 - Contextual inspectors for sections, rows, seats, tables, booths, stages, aisles and entrances.
 - Table placement with linked chair objects; booth placement; General Admission, aisle and entrance placement.
 - General Admission placement with canonical schema-v1 capacity, accessible-capacity, per-order limit and entry-label fields; G keyboard shortcut.
