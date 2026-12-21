@@ -71,9 +71,9 @@ if(left>=low-0.0001&&fits(left))return left;
 }
 return null;
 }
-function curvedSectionPoints(x,y,width,height,curve,segments){
-const left=Number(x),top=Number(y),w=Number(width),h=Number(height),amount=Number(curve);
-if(![left,top,w,h,amount].every(Number.isFinite)||w<=0||h<=0||amount<-100||amount>100)return null;
+function curvedSectionPoints(x,y,width,height,curve,segments,rotation){
+const left=Number(x),top=Number(y),w=Number(width),h=Number(height),amount=Number(curve),degrees=rotation===undefined?0:Number(rotation);
+if(![left,top,w,h,amount,degrees].every(Number.isFinite)||w<=0||h<=0||amount<-100||amount>100)return null;
 const steps=Math.max(4,Math.min(64,Math.floor(segments||24)));
 const amplitude=(amount/100)*Math.min(h*.42,w*.12),points=[];
 for(let i=0;i<=steps;i++){
@@ -83,6 +83,10 @@ points.push({x:left+w*t,y:top-amplitude*Math.sin(Math.PI*t)});
 for(let i=steps;i>=0;i--){
 const t=i/steps;
 points.push({x:left+w*t,y:top+h+amplitude*Math.sin(Math.PI*t)});
+}
+if(degrees!==0){
+const angle=degrees*Math.PI/180,cx=left+w/2,cy=top+h/2,cos=Math.cos(angle),sin=Math.sin(angle);
+return points.map(point=>{const dx=point.x-cx,dy=point.y-cy;return{x:cx+dx*cos-dy*sin,y:cy+dx*sin+dy*cos}});
 }
 return points;
 }
