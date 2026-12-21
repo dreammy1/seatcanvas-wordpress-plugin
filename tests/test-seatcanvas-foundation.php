@@ -74,7 +74,7 @@ class SeatCanvas_Foundation_Test extends WP_UnitTestCase {
 				'geometry' => array( 'x' => 10, 'y' => 20, 'width' => 300, 'height' => 180 ),
 			) ), 'metadata' => array(),
 		);
-		$result = SeatCanvas\\Chart_Validator::validate( $document, 'GA test' );
+		$result = SeatCanvas\Chart_Validator::validate( $document, 'GA test' );
 		$this->assertNotWPError( $result );
 		$this->assertSame( 500, $result['objects'][0]['capacity'] );
 		$this->assertSame( 12, $result['objects'][0]['accessible_capacity'] );
@@ -89,7 +89,7 @@ class SeatCanvas_Foundation_Test extends WP_UnitTestCase {
 				'geometry' => array( 'x' => 0, 'y' => 0, 'width' => 100, 'height' => 100 ),
 			) ), 'metadata' => array(),
 		);
-		$this->assertWPError( SeatCanvas\\Chart_Validator::validate( $document, 'Invalid GA' ) );
+		$this->assertWPError( SeatCanvas\Chart_Validator::validate( $document, 'Invalid GA' ) );
 	}
 	public function test_general_admission_requires_capacity() {
 		$document = array(
@@ -100,7 +100,7 @@ class SeatCanvas_Foundation_Test extends WP_UnitTestCase {
 				'geometry' => array( 'x' => 0, 'y' => 0, 'width' => 100, 'height' => 100 ),
 			) ), 'metadata' => array(),
 		);
-		$this->assertWPError( SeatCanvas\\Chart_Validator::validate( $document, 'Missing GA capacity' ) );
+		$this->assertWPError( SeatCanvas\Chart_Validator::validate( $document, 'Missing GA capacity' ) );
 	}
 	public function test_chart_validator_rejects_duplicate_ids() {
 		$id = '550e8400-e29b-41d4-a716-446655440001';
