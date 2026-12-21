@@ -20,7 +20,7 @@ final class Seat_Run {
 	 *
 	 * Identity depends only on the immutable row UUID and zero-based ordinal.
 	 * Labels, category, geometry, spacing and accessibility are deliberately
-	 * excluded so edits do not change a seat's identity.
+	 * excluded so edits do not change a seat's derived key.
 	 *
 	 * @param string $row_id Canonical row UUID.
 	 * @param int    $ordinal Zero-based seat ordinal.
