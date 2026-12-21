@@ -305,6 +305,26 @@
         },
         "rotation": {
           "type": "number"
+        },
+        "points": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "required": [
+              "x",
+              "y"
+            ],
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              }
+            },
+            "additionalProperties": false
+          }
         }
       },
       "additionalProperties": true
@@ -421,7 +441,59 @@
           ]
         }
       },
-      "additionalProperties": true
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "wayfinding"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "wayfinding_type"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "wayfinding"
+              },
+              "wayfinding_type": {
+                "const": "step_free_route"
+              }
+            },
+            "required": [
+              "type",
+              "wayfinding_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "geometry": {
+                "required": [
+                  "x",
+                  "y",
+                  "points"
+                ],
+                "properties": {
+                  "points": {
+                    "type": "array",
+                    "minItems": 2
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
     }
   }
 }
