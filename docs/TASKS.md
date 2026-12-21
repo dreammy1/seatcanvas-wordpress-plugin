@@ -5,7 +5,7 @@ SeatCanvas is developed as a complete standalone WordPress plugin first. Do not 
 
 ## Current status
 - SC-01 foundation, SC-02 canonical schema and SC-03 chart lifecycle/API are implemented on their dependency branches; review and WordPress runtime QA remain pending.
-- SC-04 responsive 2D editor MVP is in progress on `feature/sc-04-2d-editor`.
+- SC-04 responsive 2D editor is in progress in PR #6; current branch adds polygon vertex/transform editing, contextual inspectors, tables/booths and the first canonical General Admission object.
 - User's PDF requirements and Hockey Arena JSON fixture are now available and are the editor/renderer acceptance references.
 - Buyer 2D, inventory/holds, 3D and integration phases are not yet implemented.
 
@@ -29,7 +29,7 @@ SeatCanvas is developed as a complete standalone WordPress plugin first. Do not 
 - [ ] Responsive tool rail and 2D canvas with pan/zoom/fit.
 - [ ] Floor and zone management; section drawing with stable IDs.
 - [ ] Rows and seats with stable IDs; move/select/duplicate/delete.
-- [ ] Contextual inspector and keyboard operations.
+- [ ] Contextual inspector and keyboard operations.\n- [x] Initial General Admission geometry tool, capacity/accessible-capacity and per-order limits with canonical schema/validator checks.\n- [ ] Buyer-side GA availability, live capacity enforcement, holds and accessible allocation (SC-06/SC-08).
 - [ ] Undo/redo and safe autosave using expected revision; HTTP 409 conflict protection.
 - [ ] Requirements traceability to `docs/product/editor-designer-panel-requirements.md`.
 - [ ] Hockey Arena fixture compatibility assessment and preservation test.
@@ -45,3 +45,4 @@ Standalone 2D editor → templates/import/export → buyer 2D → inventory/hold
 - Individual seat deletion now removes the seat ID from its parent row's `seat_ids` collection.
 - CI runs 50846859401 and 50846867566 passed PHP syntax, Node syntax and Composer validation. Seat-reference fix commit 53bc3836cee6e0a05e61f630ce75e76a9fa2b411 is queued in run 50846941518.
 - This remains static validation only; WordPress runtime, PHPUnit and browser interaction tests remain outstanding.
+\n\n## SC-04 follow-up — General Admission contract\n- Added `general_admission` as an additive schema-v1 geometry type with required positive integer `capacity`, optional `accessible_capacity`, `min_per_order`, `max_per_order` and `entry_label`.\n- PHP validator rejects missing/invalid capacity, accessible capacity above total capacity, invalid party limits and reversed min/max values.\n- Editor now places GA areas (G shortcut), renders capacity labels and exposes capacity/category/entry/party-size inspector fields. Reducing capacity clamps the related configured limits.\n- GA capacity is design-time only; live remaining inventory and temporary holds are explicitly reserved for the inventory/API layer.\n- WordPress runtime and browser tests remain outstanding.\n
