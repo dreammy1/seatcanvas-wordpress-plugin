@@ -1,43 +1,28 @@
-# Next coding task: SC-04 responsive standalone 2D editor MVP
+# Next coding task: SC-04 responsive standalone 2D editor
 
-**Task ID:** SC-04  
-**Status:** Ready after SC-03 review and WordPress runtime QA  
-**Branch:** create `feature/sc-04-2d-editor` from the approved SC-03 base after its dependency chain is merged.
+**Status:** In progress.  
+**Branch:** `feature/sc-04-2d-editor`, based on the SC-03 API branch.
 
-## Objective
+## Source of truth
+Use `docs/product/editor-designer-panel-requirements.md` and `docs/product/frontend-3d-buyer-ux-requirements.md`, transcribed from the user's uploaded PDF. Use the uploaded Hockey Arena JSON as a real fixture. The fixture is a SeatLayer-style export, not yet proven compatible with SeatCanvas schema v1; do not claim direct import until an explicit adapter and round-trip tests exist.
 
-Build the functional standalone 2D chart editor on top of the canonical chart schema and authenticated chart lifecycle API. The editor must create and edit floors, zones, sections and geometry objects while preserving stable element IDs.
+## Implemented in this vertical slice
+- Responsive WordPress editor shell and chart picker.
+- Authenticated chart list/create/load using the SC-03 REST API.
+- 2D canvas with fit, zoom, pan, section/stage drawing, row/seat placement and selection.
+- Stable UUIDs for created editor elements; contextual label/geometry inspector.
+- Duplicate/delete, undo/redo, keyboard shortcuts for core tools.
+- Autosave using expected_draft_revision_id and explicit HTTP 409 conflict handling.
+- Publish gate requiring a floor and section.
 
-## Required source requirements
+## Remaining SC-04 work
+- Full 19-tool rail and shortcut coverage; polygon/curved section and point editing.
+- Floor/zone/section CRUD with reassignment preview and delete safety.
+- Resize/rotate handles, multi-select, brush/select-similar.
+- Category model and category bar; section/row/table/booth/GA inspectors.
+- Parametric fill, bulk fill, repeat/mirror/split, aisles, cut-outs and curve controls.
+- Reference plan/PDF tracing, import modal, wayfinding, media hierarchy and accessibility tags.
+- Live checks chip, buyer preview wrapper and editor E2E test suite.
 
-Before implementing detailed screens and interactions, reopen the user's DOCX requirements for the editor panel and buyer-facing experience and turn every stated feature into a traceable acceptance checklist. The DOCX was not available in the Library search during SC-03; do not infer missing details or silently replace them with generic seat-editor features. The current scope below is the technical MVP foundation, not a substitute for the DOCX.
-
-## Technical MVP scope
-
-1. Responsive editor shell with clear chart list, create/open, save state and publish controls.
-2. 2D canvas with pan/zoom, selection, keyboard-accessible object selection and viewport fit.
-3. Floor, zone and section management backed by canonical document IDs.
-4. Create, select, move, resize, rotate, duplicate and delete supported geometry objects.
-5. Seat and row creation with stable UUID identity and safe renumbering.
-6. Inspector panel for selected object geometry and supported properties.
-7. Undo/redo with a bounded, predictable history model.
-8. Draft autosave/manual save through the REST API using `expected_draft_revision_id`; handle HTTP 409 without overwriting remote edits.
-9. Publish flow with clear confirmation and immutable published revision feedback.
-10. Touch-friendly responsive controls, keyboard support, visible focus and reduced-motion support.
-
-## Acceptance criteria
-
-- Editor reads/writes canonical schema v1 only; no parallel client-only data format becomes authoritative.
-- Stable IDs survive moves, resize, rotation, label edits, row renumbering and save/reload.
-- Floors, zones and sections preserve valid parent references; destructive parent operations show a reassignment/delete preview.
-- Save state clearly distinguishes unsaved, saving, saved and conflict/error.
-- Stale revision conflicts never silently overwrite a newer draft.
-- 2D editor works without WebGL and remains usable on mobile/tablet widths.
-- Keyboard and touch operations have equivalent core workflows.
-- Browser E2E tests cover create/edit/save/reload/publish and conflict recovery.
-- All detailed editor-panel requirements from the user's DOCX are mapped to tests or explicitly recorded as deferred with rationale.
-- No LatePoint or other booking integration is added.
-
-## Out of scope
-
-Do not implement buyer-facing seat selection, inventory holds, checkout, payment, 3D rendering or LatePoint integration in SC-04. Do not merge or deploy without the user's approval.
+## Validation limitations
+Static lint and browser automation must be reported separately. No WordPress staging environment is connected, so do not deploy or modify the user's live site. No LatePoint or booking integration is in this task.
