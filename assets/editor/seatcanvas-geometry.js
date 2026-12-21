@@ -88,5 +88,20 @@ layouts.push({centerY:y,firstSeatCenterX});
 }
 return{ok:true,bounds,rows:layouts,seatCount:rows*seats,clearance};
 }
-return{normalizePoints,getBounds,containsPoint,distanceToSegment,planPolygonFill};
+function seatFootprintBounds(geometry){
+if(!geometry||typeof geometry!=='object')return null;
+const x=Number(geometry.x),y=Number(geometry.y);
+if(!Number.isFinite(x)||!Number.isFinite(y))return null;
+const width=Number(geometry.width)>0?Number(geometry.width):16;
+const height=Number(geometry.height)>0?Number(geometry.height):16;
+const rotation=(Number(geometry.rotation)||0)*Math.PI/180;
+const cosine=Math.abs(Math.cos(rotation)),sine=Math.abs(Math.sin(rotation));
+const halfWidth=(cosine*width+sine*height)/2,halfHeight=(sine*width+cosine*height)/2;
+return{centerX:x+width/2,centerY:y+height/2,halfWidth,halfHeight};
+}
+function seatFootprintsOverlap(first,second){
+const a=seatFootprintBounds(first),b=seatFootprintBounds(second);
+return!!(a&&b&&Math.abs(a.centerX-b.centerX)<a.halfWidth+b.halfWidth-0.001&&Math.abs(a.centerY-b.centerY)<a.halfHeight+b.halfHeight-0.001);
+}
+return{normalizePoints,getBounds,containsPoint,distanceToSegment,planPolygonFill,seatFootprintBounds,seatFootprintsOverlap};
 });
