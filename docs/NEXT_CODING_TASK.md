@@ -69,3 +69,5 @@ Static lint and browser automation must be reported separately. No WordPress sta
 - Cut-out dragging now calculates each candidate from the original cut-out bounds and pointer-down position, rather than accumulating deltas from the last pointer event. This prevents rejected intermediate positions from causing pointer-drift and makes recovery into a valid region predictable.
 - The actively dragged cut-out receives a dashed amber outline in the editor so its selection is visible.
 - Browser/touch QA and direct cut-out resize handles remain outstanding.
+
+- Direct cut-out resizing is now available from eight canvas handles (four corners and four edge midpoints). Resize candidates preserve a minimum normalized width/height, stay inside the parent section, and are accepted only when cut-out geometry and linked-seat clearance validation pass. The active cut-out handles are scoped to their owning section. Browser/touch QA remains required.
