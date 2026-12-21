@@ -1,0 +1,92 @@
+(function(root,factory){
+'use strict';
+const api=factory();
+if(typeof module==='object'&&module.exports)module.exports=api;
+if(root)root.SeatCanvasGeometry=api;
+})(typeof window!=='undefined'?window:(typeof globalThis!=='undefined'?globalThis:null),function(){
+'use strict';
+function normalizePoints(points){
+if(!Array.isArray(points)||points.length<3)return null;
+const clean=points.map(p=>({x:Number(p&&p.x),y:Number(p&&p.y)}));
+return clean.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y))?clean:null;
+}
+function getBounds(points){
+return{minX:Math.min(...points.map(p=>p.x)),maxX:Math.max(...points.map(p=>p.x)),minY:Math.min(...points.map(p=>p.y)),maxY:Math.max(...points.map(p=>p.y))};
+}
+function areaOf(points){
+let area=0;
+for(let i=0;i<points.length;i++){
+const a=points[i],b=points[(i+1)%points.length];
+area+=a.x*b.y-b.x*a.y;
+}
+return Math.abs(area)/2;
+}
+function containsPoint(x,y,points){
+let inside=false;
+for(let i=0,j=points.length-1;i<points.length;j=i++){
+const a=points[i],b=points[j];
+if((a.y>y)!==(b.y>y)){
+const crossing=(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x;
+if(x<crossing)inside=!inside;
+}
+}
+return inside;
+}
+function distanceToSegment(x,y,a,b){
+const dx=b.x-a.x,dy=b.y-a.y;
+const length=dx*dx+dy*dy;
+if(!length)return Math.hypot(x-a.x,y-a.y);
+const t=Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/length));
+return Math.hypot(x-(a.x+t*dx),y-(a.y+t*dy));
+}
+function safeSeatCenter(x,y,points,clearance){
+if(!containsPoint(x,y,points))return false;
+for(let i=0;i<points.length;i++){
+if(distanceToSegment(x,y,points[i],points[(i+1)%points.length])<clearance)return false;
+}
+return true;
+}
+function rowStart(points,bounds,y,seats,spacing,clearance){
+const span=(seats-1)*spacing;
+const low=bounds.minX+clearance,high=bounds.maxX-clearance-span;
+if(high<low)return null;
+const ideal=Math.max(low,Math.min(high,(bounds.minX+bounds.maxX)/2-span/2));
+const range=Math.max(ideal-low,high-ideal);
+const step=Math.max(1,(high-low)/2048);
+const maxSteps=Math.ceil(range/step);
+const fits=start=>{
+for(let i=0;i<seats;i++){
+if(!safeSeatCenter(start+i*spacing,y,points,clearance))return false;
+}
+return true;
+};
+for(let n=0;n<=maxSteps;n++){
+const delta=n*step;
+const right=ideal+delta;
+if(right<=high+0.0001&&fits(right))return right;
+if(n){
+const left=ideal-delta;
+if(left>=low-0.0001&&fits(left))return left;
+}
+}
+return null;
+}
+function planPolygonFill(points,rows,seats,spacing,rowSpacing,seatSize){
+const clean=normalizePoints(points);
+if(!clean)return{ok:false,error:'The polygon needs at least three finite vertices.'};
+if(areaOf(clean)<0.01)return{ok:false,error:'The polygon has no usable area.'};
+if(!Number.isInteger(rows)||rows<1||rows>30||!Number.isInteger(seats)||seats<2||seats>80||!Number.isFinite(spacing)||spacing<16||spacing>100||!Number.isFinite(rowSpacing)||rowSpacing<24||rowSpacing>160)return{ok:false,error:'Use 1–30 rows, 2–80 seats per row, 16–100 px seat spacing and 24–160 px row spacing.'};
+const bounds=getBounds(clean),centerY=(bounds.minY+bounds.maxY)/2;
+const seatRadius=(Number.isFinite(seatSize)&&seatSize>0?seatSize:16)/2;
+const clearance=seatRadius*Math.SQRT2+0.25;
+const layouts=[];
+for(let r=0;r<rows;r++){
+const y=centerY+(r-(rows-1)/2)*rowSpacing;
+const firstSeatCenterX=rowStart(clean,bounds,y,seats,spacing,clearance);
+if(firstSeatCenterX===null)return{ok:false,error:'Row '+(r+1)+' cannot fit inside the polygon with the requested seat count and spacing. Reduce the row size or spacing, or reshape the section.'};
+layouts.push({centerY:y,firstSeatCenterX});
+}
+return{ok:true,bounds,rows:layouts,seatCount:rows*seats,clearance};
+}
+return{normalizePoints,getBounds,containsPoint,distanceToSegment,planPolygonFill};
+});
