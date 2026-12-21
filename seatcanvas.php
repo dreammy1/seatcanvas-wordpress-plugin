@@ -15,6 +15,7 @@ define( 'SEATCANVAS_FILE', __FILE__ );
 define( 'SEATCANVAS_PATH', plugin_dir_path( __FILE__ ) );
 define( 'SEATCANVAS_URL', plugin_dir_url( __FILE__ ) );
 require_once SEATCANVAS_PATH . 'includes/class-seatcanvas-activator.php';
+require_once SEATCANVAS_PATH . 'includes/class-seatcanvas-chart-validator.php';
 require_once SEATCANVAS_PATH . 'includes/class-seatcanvas-chart-repository.php';
 require_once SEATCANVAS_PATH . 'includes/class-seatcanvas-admin.php';
 require_once SEATCANVAS_PATH . 'includes/class-seatcanvas-rest-controller.php';

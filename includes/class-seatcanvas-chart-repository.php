@@ -98,26 +98,7 @@ final class Chart_Repository {
 		return $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} ORDER BY updated_at DESC LIMIT %d", $limit ) );
 	}
 	private static function validate_document( $document, $title ) {
-		if ( ! is_array( $document ) ) {
-			return new \WP_Error( 'seatcanvas_invalid_document', __( 'Chart data must be a JSON object.', 'seatcanvas' ) );
-		}
-		$json = wp_json_encode( $document );
-		if ( false === $json || strlen( $json ) > 1048576 ) {
-			return new \WP_Error( 'seatcanvas_document_too_large', __( 'Chart data is invalid or exceeds 1 MB.', 'seatcanvas' ) );
-		}
-		if ( ! isset( $document['schema_version'] ) || 1 !== (int) $document['schema_version'] || ! isset( $document['objects'] ) || ! is_array( $document['objects'] ) ) {
-			return new \WP_Error( 'seatcanvas_invalid_schema', __( 'Chart schema version 1 with an objects array is required.', 'seatcanvas' ) );
-		}
-		if ( count( $document['objects'] ) > 10000 ) {
-			return new \WP_Error( 'seatcanvas_too_many_objects', __( 'A chart cannot contain more than 10,000 objects.', 'seatcanvas' ) );
-		}
-		$document['chart'] = isset( $document['chart'] ) && is_array( $document['chart'] ) ? $document['chart'] : array();
-		$document['chart']['title'] = $title;
-		$document['chart']['unit'] = isset( $document['chart']['unit'] ) && in_array( $document['chart']['unit'], array( 'px', 'm' ), true ) ? $document['chart']['unit'] : 'px';
-		foreach ( array( 'floors', 'zones', 'sections', 'metadata' ) as $key ) {
-			$document[ $key ] = isset( $document[ $key ] ) && is_array( $document[ $key ] ) ? $document[ $key ] : array();
-		}
-		return $document;
+		return Chart_Validator::validate( $document, $title );
 	}
 	private static function insert_next_revision( $chart_id, $type, $document, $user_id ) {
 		global $wpdb;

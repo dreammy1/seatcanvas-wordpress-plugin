@@ -45,4 +45,50 @@ class SeatCanvas_Foundation_Test extends WP_UnitTestCase {
 		$result = SeatCanvas\Chart_Repository::create_draft( 'Invalid', array( 'schema_version' => 99, 'objects' => array() ), get_current_user_id() );
 		$this->assertWPError( $result );
 	}
+	public function test_chart_validator_accepts_stable_seat_identity_and_preserves_id() {
+		$seat_id = '550e8400-e29b-41d4-a716-446655440000';
+		$document = array(
+			'schema_version' => 1,
+			'chart' => array( 'unit' => 'px' ),
+			'floors' => array( array( 'id' => '550e8400-e29b-41d4-a716-446655440001', 'name' => 'Ground' ) ),
+			'zones' => array(),
+			'sections' => array( array( 'id' => '550e8400-e29b-41d4-a716-446655440002', 'name' => 'Main', 'floor_id' => '550e8400-e29b-41d4-a716-446655440001' ) ),
+			'objects' => array( array( 'id' => $seat_id, 'type' => 'seat', 'section_id' => '550e8400-e29b-41d4-a716-446655440002', 'label' => 'A-01', 'geometry' => array( 'x' => 10, 'y' => 20, 'width' => 28, 'height' => 28 ) ) ),
+			'metadata' => array(),
+		);
+		$result = SeatCanvas\Chart_Validator::validate( $document, 'Main Hall' );
+		$this->assertNotWPError( $result );
+		$this->assertSame( $seat_id, $result['objects'][0]['id'] );
+		$this->assertSame( 'Main Hall', $result['chart']['title'] );
+	}
+	public function test_chart_validator_rejects_duplicate_ids() {
+		$id = '550e8400-e29b-41d4-a716-446655440001';
+		$document = array(
+			'schema_version' => 1, 'chart' => array( 'unit' => 'px' ),
+			'floors' => array( array( 'id' => $id, 'name' => 'Ground' ) ),
+			'zones' => array(), 'sections' => array(),
+			'objects' => array( array( 'id' => $id, 'type' => 'seat', 'geometry' => array( 'x' => 0, 'y' => 0 ) ) ),
+			'metadata' => array(),
+		);
+		$this->assertWPError( SeatCanvas\Chart_Validator::validate( $document, 'Duplicate IDs' ) );
+	}
+	public function test_chart_validator_rejects_negative_geometry_dimensions() {
+		$document = array(
+			'schema_version' => 1, 'chart' => array( 'unit' => 'px' ),
+			'floors' => array(), 'zones' => array(), 'sections' => array(),
+			'objects' => array( array( 'id' => '550e8400-e29b-41d4-a716-446655440003', 'type' => 'seat', 'geometry' => array( 'x' => 0, 'y' => 0, 'width' => -1 ) ) ),
+			'metadata' => array(),
+		);
+		$this->assertWPError( SeatCanvas\Chart_Validator::validate( $document, 'Negative width' ) );
+	}
+	public function test_chart_validator_rejects_dangling_section_reference() {
+		$document = array(
+			'schema_version' => 1, 'chart' => array( 'unit' => 'px' ),
+			'floors' => array(), 'zones' => array(), 'sections' => array(),
+			'objects' => array( array( 'id' => '550e8400-e29b-41d4-a716-446655440004', 'type' => 'seat', 'section_id' => '550e8400-e29b-41d4-a716-446655440005', 'geometry' => array( 'x' => 0, 'y' => 0 ) ) ),
+			'metadata' => array(),
+		);
+		$this->assertWPError( SeatCanvas\Chart_Validator::validate( $document, 'Dangling reference' ) );
+	}
+
 }
