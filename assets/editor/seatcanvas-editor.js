@@ -180,20 +180,35 @@ if(curve!==0&&polygonGeometry?.curvedSectionPoints)return polygonGeometry.curved
 return null;
 }
 function drawSection(section){
-const g=section.geometry||{},points=sectionBoundaryPoints(section);
-if(!points){drawBox(g,section.style?.fill||'#eaf0ff',section.style?.stroke||'#8a9ce9');return}
-ctx.beginPath();points.forEach((pt,i)=>{const q=screen(pt);i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y)});ctx.closePath();
-ctx.fillStyle=section.style?.fill||'#eaf0ff';ctx.strokeStyle=section.style?.stroke||'#8a9ce9';ctx.lineWidth=1.2;ctx.fill();ctx.stroke();
+const g=section.geometry||{},points=sectionBoundaryPoints(section),cutouts=Array.isArray(g.cutouts)?g.cutouts:[];
+if(!points&&!cutouts.length){drawBox(g,section.style?.fill||'#eaf0ff',section.style?.stroke||'#8a9ce9');return}
+ctx.beginPath();
+if(points){
+points.forEach((pt,i)=>{const q=screen(pt);i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y)});
+ctx.closePath();
+}else{
+const p=screen({x:Number(g.x)||0,y:Number(g.y)||0});
+ctx.rect(p.x,p.y,(Number(g.width)||0)*S.scale,(Number(g.height)||0)*S.scale);
+}
+cutouts.forEach(cutout=>{
+const b=polygonGeometry?.normalizedCutoutBounds(cutout,g);if(!b)return;
+const p=screen({x:b.x,y:b.y}),width=b.width*S.scale,height=b.height*S.scale;
+if(cutout.type==='round')ctx.ellipse(p.x+width/2,p.y+height/2,width/2,height/2,0,0,Math.PI*2);
+else ctx.rect(p.x,p.y,width,height);
+});
+ctx.fillStyle=section.style?.fill||'#eaf0ff';ctx.strokeStyle=section.style?.stroke||'#8a9ce9';ctx.lineWidth=1.2;
+if(cutouts.length)ctx.fill('evenodd');else ctx.fill();
+ctx.stroke();
 if(Array.isArray(g.points)&&section.id===S.selected){g.points.forEach((pt,i)=>{const q=screen(pt);ctx.beginPath();ctx.arc(q.x,q.y,5.5,0,Math.PI*2);ctx.fillStyle=i===S.vertexIndex?'#f59e0b':'#fff';ctx.fill();ctx.strokeStyle='#263ed1';ctx.lineWidth=1.5;ctx.stroke()})}
 }
 function drawBox(g,fill,stroke){const p=screen(g),w=(g.width||0)*S.scale,h=(g.height||0)*S.scale;ctx.save();ctx.translate(p.x+w/2,p.y+h/2);ctx.rotate((Number(g.rotation)||0)*Math.PI/180);ctx.fillStyle=fill;ctx.strokeStyle=stroke;ctx.lineWidth=1.2;ctx.fillRect(-w/2,-h/2,w,h);ctx.strokeRect(-w/2,-h/2,w,h);ctx.restore()}
 function transformTarget(){return S.selectedIds.length===1?S.doc.objects.find(x=>x.id===S.selected)||S.doc.sections.find(x=>x.id===S.selected):null}
 function transformBounds(o){const g=o?.geometry||{};if(Array.isArray(g.points)&&g.points.length){const xs=g.points.map(p=>p.x),ys=g.points.map(p=>p.y);return{x:Math.min(...xs),y:Math.min(...ys),width:Math.max(...xs)-Math.min(...xs),height:Math.max(...ys)-Math.min(...ys)}}const x=Number(g.x)||0,y=Number(g.y)||0,w=Number(g.width)||0,h=Number(g.height)||0,a=(Number(g.rotation)||0)*Math.PI/180,cx=x+w/2,cy=y+h/2,pts=[{x,y},{x:x+w,y},{x:x+w,y:y+h},{x,y:y+h}].map(pt=>rotatePoint(pt,cx,cy,a)),xs=pts.map(pt=>pt.x),ys=pts.map(pt=>pt.y);return{x:Math.min(...xs),y:Math.min(...ys),width:Math.max(...xs)-Math.min(...xs),height:Math.max(...ys)-Math.min(...ys)}}
-function transformHandles(o){const g=o.geometry||{},b=transformBounds(o),x=Number(g.x)||0,y=Number(g.y)||0,w=Number(g.width)||0,h=Number(g.height)||0,cx=x+w/2,cy=y+h/2,a=(Number(g.rotation)||0)*Math.PI/180,local=[{id:'nw',x,y},{id:'ne',x:x+w,y},{id:'se',x:x+w,y:y+h},{id:'sw',x,y:y+h}],hs=local.map(pt=>{const q=rotatePoint(pt,cx,cy,a),p=screen(q);return{id:pt.id,x:p.x,y:p.y}}),top=rotatePoint({x:cx,y:y-26/Math.max(.01,S.scale)},cx,cy,a),rp=screen(top);hs.push({id:'rotate',x:rp.x,y:rp.y});return hs}
+function transformHandles(o){const g=o.geometry||{},b=transformBounds(o),x=Number(g.x)||0,y=Number(g.y)||0,w=Number(g.width)||0,h=Number(g.height)||0,cx=x+w/2,cy=y+h/2,a=(Number(g.rotation)||0)*Math.PI/180,local=[{id:'nw',x,y},{id:'ne',x:x+w,y},{id:'se',x:x+w,y:y+h},{id:'sw',x,y:y+h}],hs=local.map(pt=>{const q=rotatePoint(pt,cx,cy,a),p=screen(q);return{id:pt.id,x:p.x,y:p.y}}),top=rotatePoint({x:cx,y:y-26/Math.max(.01,S.scale)},cx,cy,a),rp=screen(top);if(!(!o.type&&Array.isArray(g.cutouts)&&g.cutouts.length))hs.push({id:'rotate',x:rp.x,y:rp.y});return hs}
 function transformHandleAt(p,o){let best=null,dist=11;transformHandles(o).forEach(h=>{const d=Math.hypot(p.x-h.x,p.y-h.y);if(d<dist){dist=d;best=h.id}});return best}
 function rotatePoint(pt,cx,cy,a){const x=pt.x-cx,y=pt.y-cy,co=Math.cos(a),si=Math.sin(a);return{x:cx+x*co-y*si,y:cy+x*si+y*co}}
 function applyResize(o,start,handle,p){const g=o.geometry,old=start.geometry,b={x:Number(old.x)||0,y:Number(old.y)||0,width:Number(old.width)||0,height:Number(old.height)||0},q=world(p),cx=b.x+b.width/2,cy=b.y+b.height/2,a=-(Number(old.rotation)||0)*Math.PI/180,local=rotatePoint(q,cx,cy,a),anchor={x:handle.includes('w')?b.x+b.width:b.x,y:handle.includes('n')?b.y+b.height:b.y};let x=handle.includes('w')?Math.min(local.x,anchor.x-16):anchor.x,y=handle.includes('n')?Math.min(local.y,anchor.y-16):anchor.y,w=Math.max(16,Math.abs(anchor.x-local.x)),h=Math.max(16,Math.abs(anchor.y-local.y));if(Array.isArray(old.points)){const pb=transformBounds({geometry:old}),sx=w/Math.max(1,pb.width),sy=h/Math.max(1,pb.height);g.points=old.points.map(pt=>({x:x+(pt.x-pb.x)*sx,y:y+(pt.y-pb.y)*sy}));updatePolygonBounds(o)}else{g.x=x;g.y=y;g.width=w;g.height=h}}
-function applyRotation(o,start,p){const old=start.geometry,b=transformBounds({geometry:old}),cx=b.x+b.width/2,cy=b.y+b.height/2,center=screen({x:cx,y:cy}),a=Math.atan2(p.y-center.y,p.x-center.x),delta=a-start.pointerAngle,base=(Number(old.rotation)||0)*Math.PI/180;const deg=(base+delta)*180/Math.PI;o.geometry.rotation=deg;if(Array.isArray(old.points)){o.geometry.points=old.points.map(pt=>rotatePoint(pt,cx,cy,delta));updatePolygonBounds(o)}}
+function applyRotation(o,start,p){if(!o.type&&Array.isArray(o.geometry?.cutouts)&&o.geometry.cutouts.length){notice('Remove section cut-outs before rotating this section.',true);return}const old=start.geometry,b=transformBounds({geometry:old}),cx=b.x+b.width/2,cy=b.y+b.height/2,center=screen({x:cx,y:cy}),a=Math.atan2(p.y-center.y,p.x-center.x),delta=a-start.pointerAngle,base=(Number(old.rotation)||0)*Math.PI/180;const deg=(base+delta)*180/Math.PI;o.geometry.rotation=deg;if(Array.isArray(old.points)){o.geometry.points=old.points.map(pt=>rotatePoint(pt,cx,cy,delta));updatePolygonBounds(o)}}
 function drawTransformHandles(o){if(!o?.geometry)return;const hs=transformHandles(o),p=hs[0],q=hs[1],r=hs[2],t=hs[4];ctx.save();ctx.strokeStyle='#263ed1';ctx.lineWidth=1.5;ctx.setLineDash([]);ctx.beginPath();ctx.moveTo((p.x+q.x)/2,p.y);ctx.lineTo(t.x,t.y+5);ctx.stroke();hs.forEach(h=>{ctx.beginPath();ctx.arc(h.x,h.y,h.id==='rotate'?6:5,0,Math.PI*2);ctx.fillStyle=h.id==='rotate'?'#f59e0b':'#fff';ctx.fill();ctx.strokeStyle='#263ed1';ctx.stroke()});ctx.restore()}
 function drawSeatTag(seat,p){
 const types=seatAttributes(seat.id).types||[];
@@ -262,11 +277,49 @@ function zoneControl(section){const zones=S.doc.zones.filter(z=>z.floor_id===sec
 function splitSelectedRow(){const row=selected();if(!row||row.type!=='row')return;const ids=(row.seat_ids||[]).slice(),seats=ids.map(id=>S.doc.objects.find(x=>x.id===id)).filter(Boolean);if(seats.length<4){notice('A row needs at least four linked seats to split.',true);return}const cut=Math.floor(seats.length/2),firstSeats=seats.slice(0,cut),secondSeats=seats.slice(cut);checkpoint();const next=copy(row);next.id=uuid();next.label=(row.label||'Row')+' B';row.label=(row.label||'Row')+' A';row.seat_ids=firstSeats.map(x=>x.id);next.seat_ids=secondSeats.map(x=>x.id);const setGeometry=(target,items)=>{const xs=items.map(x=>Number(x.geometry.x)||0),ys=items.map(x=>Number(x.geometry.y)||0);target.geometry={...target.geometry,x:Math.min(...xs),y:ys.reduce((a,b)=>a+b,0)/ys.length,width:Math.max(16,Math.max(...xs)-Math.min(...xs)),height:0}};setGeometry(row,firstSeats);setGeometry(next,secondSeats);firstSeats.forEach(seat=>{seat.row_id=row.id});secondSeats.forEach(seat=>{seat.row_id=next.id});row.start_seat_number=Math.min(...firstSeats.map(x=>Number(x.seat_number)||1));next.start_seat_number=Math.min(...secondSeats.map(x=>Number(x.seat_number)||1));S.doc.objects.push(next);S.selected=next.id;S.selectedIds=[next.id];notice('Row split into two linked rows.');dirty()}
 function mirrorSelectedRow(){const row=selected();if(!row||row.type!=='row')return;const seats=(row.seat_ids||[]).map(id=>S.doc.objects.find(x=>x.id===id)).filter(Boolean);if(seats.length<2){notice('This row needs at least two linked seats to mirror.',true);return}checkpoint();const center=(Number(row.geometry?.x)||0)+(Number(row.geometry?.width)||0)/2;seats.forEach(seat=>{seat.geometry.x=2*center-Number(seat.geometry.x||0);seat.geometry.rotation=-(Number(seat.geometry.rotation)||0)});seats.sort((a,b)=>a.geometry.x-b.geometry.x);const existingNumbers=seats.map(seat=>Number(seat.seat_number)).filter(Number.isFinite),first=Math.max(1,Number(row.start_seat_number)|| (existingNumbers.length?Math.min(...existingNumbers):1));row.seat_ids=seats.map((seat,index)=>{seat.seat_number=first+index;seat.label=String(first+index);return seat.id});row.numbering_direction='left-to-right';notice('Row mirrored; seat numbering remains left-to-right.');dirty()}
 function repeatSelectedRow(){const source=selected();if(!source||source.type!=='row')return;const rawCount=prompt('How many additional copies?','2');if(rawCount===null)return;const count=Math.max(1,Math.min(20,Math.floor(Number(rawCount)||0)));if(!count){notice('Enter a copy count from 1 to 20.',true);return}const rawGap=prompt('Vertical spacing between row centers (px)?','60');if(rawGap===null)return;const gap=Math.max(20,Math.min(500,Number(rawGap)||60));checkpoint();for(let copyIndex=1;copyIndex<=count;copyIndex++){const row=copy(source),newId=uuid(),seatIds=[];row.id=newId;row.label=(source.label||'Row')+' copy '+copyIndex;row.geometry={...row.geometry,y:(Number(source.geometry?.y)||0)+gap*copyIndex};(source.seat_ids||[]).forEach(oldId=>{const original=S.doc.objects.find(x=>x.id===oldId);if(!original)return;const seat=copy(original);seat.id=uuid();seat.row_id=newId;seat.geometry={...seat.geometry,y:(Number(seat.geometry?.y)||0)+gap*copyIndex};seatIds.push(seat.id);S.doc.objects.push(seat)});row.seat_ids=seatIds;S.doc.objects.push(row)}notice(count+' row copy/copies added.');dirty()}
+function renderSectionCutoutControls(section){
+const g=section.geometry||{},cutouts=Array.isArray(g.cutouts)?g.cutouts:[],wrap=document.createElement('div');
+wrap.className='sc-section-cutout-tools';
+const heading=document.createElement('strong');heading.textContent='Cut-outs / empty spaces';
+const supported=!Array.isArray(g.points)&&!(Number(section.curve)||0)&&!(Number(g.rotation)||0)&&Number(g.width)>0&&Number(g.height)>0;
+const addButton=(type,label)=>{
+const button=document.createElement('button');button.type='button';button.className='button';button.textContent=label;
+button.disabled=!supported||cutouts.length>=50;
+button.onclick=()=>{
+const slots=[[.06,.06],[.74,.06],[.06,.74],[.74,.74],[.40,.40]];
+const size=.2;
+const candidateSlot=slots.find(([x,y])=>!cutouts.some(c=>x<c.x+c.width&&x+size>c.x&&y<c.y+c.height&&y+size>c.y));
+if(!candidateSlot){notice('No clear default cut-out position remains. Remove or reposition an existing cut-out first.',true);return}
+const candidate={id:uuid(),type,x:candidateSlot[0],y:candidateSlot[1],width:size,height:size};
+const checked=polygonGeometry?.cutoutsValid?.([...cutouts,candidate])||{ok:false,error:'Cut-out geometry validation is unavailable.'};
+if(!checked.ok){notice(checked.error,true);return}
+checkpoint();g.cutouts=[...cutouts,candidate];dirty();
+};
+return button;
+};
+wrap.append(heading,addButton('rect','＋ Add rectangle'),addButton('round','＋ Add round'));
+if(!supported){
+const hint=document.createElement('p');hint.className='description';hint.textContent='Cut-outs currently require a straight, unrotated rectangular section. Polygon, curved and rotated section cut-outs are not enabled yet.';wrap.append(hint);
+}
+if(cutouts.length){
+const list=document.createElement('div');list.className='sc-section-cutout-list';
+cutouts.forEach((cutout,index)=>{
+const item=document.createElement('div');item.className='sc-section-cutout-item';
+const label=document.createElement('span');label.textContent=(index+1)+'. '+(cutout.type==='round'?'Round':'Rectangle')+' empty space';
+const remove=document.createElement('button');remove.type='button';remove.className='button-link-delete';remove.textContent='Remove';remove.onclick=()=>{
+checkpoint();g.cutouts=cutouts.filter(c=>c.id!==cutout.id);if(!g.cutouts.length)delete g.cutouts;dirty();
+};
+item.append(label,remove);list.append(item);
+});
+wrap.append(list);
+}
+return wrap;
+}
 function sectionCurveControl(section){
 const wrap=document.createElement('div');wrap.className='sc-field sc-section-curve';
 const label=document.createElement('label');label.textContent='Boundary curve (-100 to 100)';
-const range=document.createElement('input');range.type='range';range.min='-100';range.max='100';range.step='1';range.value=String(Number(section.curve)||0);range.disabled=Array.isArray(section.geometry?.points);if(range.disabled)range.title='Custom polygon outlines use Edit points; the curve slider is for rectangular sections.';
-const value=document.createElement('output');value.className='sc-range-value';value.textContent=range.disabled?'Custom polygon':String(Number(section.curve)||0);
+const range=document.createElement('input');range.type='range';range.min='-100';range.max='100';range.step='1';range.value=String(Number(section.curve)||0);range.disabled=Array.isArray(section.geometry?.points)||(Array.isArray(section.geometry?.cutouts)&&section.geometry.cutouts.length>0);if(range.disabled)range.title=Array.isArray(section.geometry?.points)?'Custom polygon outlines use Edit points; the curve slider is for rectangular sections.':'Remove section cut-outs before curving the boundary.';
+const value=document.createElement('output');value.className='sc-range-value';value.textContent=range.disabled?(Array.isArray(section.geometry?.points)?'Custom polygon':'Cut-outs active'):String(Number(section.curve)||0);
 let checkpointed=false;
 range.addEventListener('input',()=>{
 if(!checkpointed){checkpoint();checkpointed=true}
@@ -298,12 +351,12 @@ return wrap;
 }
 function renderInspector(){const o=selected(),el=$('sc-inspector-fields');el.innerHTML='';const count=(S.selectedIds.length|| (o?1:0));$('sc-selection-type').textContent=count>1?count+' items selected':o?(o.type||'Section'):'Nothing selected';$('sc-duplicate').disabled=!o||count>1;$('sc-delete').disabled=!o||count>1;if(count>1){el.textContent='Multiple items selected. Drag any selected item to move the group; select one item to edit its properties.';return}if(!o){el.textContent='Select an object on the canvas to edit its properties.';return}
 if(!o.type){
-el.append(field('Section name','name',o.name),zoneControl(o),categoryControl(o));el.append(sectionCurveControl(o));
+el.append(field('Section name','name',o.name),zoneControl(o),categoryControl(o));el.append(sectionCurveControl(o),renderSectionCutoutControls(o));
 const spatial=document.createElement('div');spatial.className='sc-inspector-group';const spatialTitle=document.createElement('strong');spatialTitle.textContent='3D height & seating slope';spatial.append(spatialTitle);
 const settings=section3DRecord(o,false);
 spatial.append(section3DPresetField(o,settings),section3DField('Seating slope (°)',o,'slopeDegrees',settings.slopeDegrees??0,'number',{min:0,max:45}),selectField('Tier','tier',String(settings.tier??0),[{value:'0',label:'Floor level'},{value:'1',label:'1 tier'},{value:'2',label:'2 tiers'},{value:'3',label:'3 tiers'}],(target,value)=>{section3DRecord(target,true).tier=Number(value)}),section3DField('Front elevation (m)',o,'frontElevationM',settings.frontElevationM??'','number',{min:0}));
 const automatic=document.createElement('button');automatic.type='button';automatic.className='button';automatic.textContent='Use automatic height';automatic.title='Clear the explicit elevation so the 3D builder can derive it from tier and slope';automatic.onclick=()=>{checkpoint();const rec=section3DRecord(o,true);delete rec.frontElevationM;dirty()};spatial.append(automatic);el.append(spatial);
-const geometry=document.createElement('div');geometry.className='sc-field-grid';['x','y','width','height','rotation'].forEach(k=>geometry.append(field(k.toUpperCase(),k,o.geometry?.[k]??0,'number')));el.append(geometry);const fill=document.createElement('button');fill.type='button';fill.className='button';fill.textContent='Fill section with rows';fill.onclick=fillSelectedSection;el.append(fill);if(Array.isArray(o.geometry?.points)){const tools=document.createElement('div');tools.className='sc-polygon-edit-tools';const add=document.createElement('button');add.type='button';add.className='button';add.textContent='＋ Insert vertex';add.onclick=insertPolygonVertex;const del=document.createElement('button');del.type='button';del.className='button';del.textContent='− Delete vertex';del.disabled=o.geometry.points.length<=3;del.onclick=deletePolygonVertex;const hint=document.createElement('p');hint.className='description';hint.textContent='Drag a vertex handle to reshape this section. Select a vertex, then delete it; insert adds a point at the midpoint of the longest edge.';tools.append(add,del,hint);el.append(tools)}return}
+const geometry=document.createElement('div');geometry.className='sc-field-grid';['x','y','width','height','rotation'].forEach(k=>{const control=field(k.toUpperCase(),k,o.geometry?.[k]??0,'number');if(k==='rotation'&&Array.isArray(o.geometry?.cutouts)&&o.geometry.cutouts.length){const input=control.querySelector('input');if(input)input.disabled=true;control.title='Remove section cut-outs before rotating this section.'}geometry.append(control)});el.append(geometry);const fill=document.createElement('button');fill.type='button';fill.className='button';fill.textContent='Fill section with rows';fill.onclick=fillSelectedSection;el.append(fill);if(Array.isArray(o.geometry?.points)){const tools=document.createElement('div');tools.className='sc-polygon-edit-tools';const add=document.createElement('button');add.type='button';add.className='button';add.textContent='＋ Insert vertex';add.onclick=insertPolygonVertex;const del=document.createElement('button');del.type='button';del.className='button';del.textContent='− Delete vertex';del.disabled=o.geometry.points.length<=3;del.onclick=deletePolygonVertex;const hint=document.createElement('p');hint.className='description';hint.textContent='Drag a vertex handle to reshape this section. Select a vertex, then delete it; insert adds a point at the midpoint of the longest edge.';tools.append(add,del,hint);el.append(tools)}return}
 el.append(field('Label','label',o.label));
 if(o.type==='row'){const seats=(o.seat_ids||[]).map(id=>S.doc.objects.find(x=>x.id===id)).filter(Boolean);el.append(categoryControl(o),propertyField('First seat number','start_seat_number',o.start_seat_number??(Number(seats[0]?.seat_number)||1),'number',{min:1,apply:(target,v)=>{target.start_seat_number=v;const children=(target.seat_ids||[]).map(id=>S.doc.objects.find(x=>x.id===id)).filter(Boolean);if(target.numbering_direction==='right-to-left')children.reverse();children.forEach((seat,i)=>{seat.seat_number=v+i;seat.label=String(v+i)})}}),selectField('Numbering direction','numbering_direction',o.numbering_direction||'left-to-right',[{value:'left-to-right',label:'Left to right'},{value:'right-to-left',label:'Right to left'}],(target,v)=>{target.numbering_direction=v;const children=(target.seat_ids||[]).map(id=>S.doc.objects.find(x=>x.id===id)).filter(Boolean);if(v==='right-to-left')children.reverse();const first=Math.max(1,Number(target.start_seat_number)||1);children.forEach((seat,i)=>{seat.seat_number=first+i;seat.label=String(first+i)})}));const rowTools=document.createElement('div');rowTools.className='sc-polygon-edit-tools';const repeat=document.createElement('button');repeat.type='button';repeat.className='button';repeat.textContent='Repeat row…';repeat.onclick=repeatSelectedRow;const mirror=document.createElement('button');mirror.type='button';mirror.className='button';mirror.textContent='Mirror row';mirror.onclick=mirrorSelectedRow;const split=document.createElement('button');split.type='button';split.className='button';split.textContent='Split row';split.onclick=splitSelectedRow;rowTools.append(repeat,mirror,split);el.append(rowTools);const note=document.createElement('p');note.className='description';note.textContent=seats.length+' linked seats. Category and numbering changes are applied to the linked seats.';el.append(note)}
 else if(o.type==='seat'){el.append(categoryControl(o),propertyField('Seat number','seat_number',o.seat_number??o.label??1,'number',{min:1,apply:(target,v)=>{target.seat_number=v;target.label=String(v)}}),propertyField('Accessibility tag','accessibility_tag',o.accessibility_tag||'','text',{maxLength:80}))}
@@ -461,7 +514,7 @@ if(!confirm('Delete floor "'+f.name+'" and its '+zones.length+' zone(s)?'))retur
 checkpoint();S.doc.floors=S.doc.floors.filter(x=>x.id!==f.id);S.doc.zones=S.doc.zones.filter(x=>x.floor_id!==f.id);S.floor=S.doc.floors[0].id;S.selected=null;dirty();
 }else{notice('Unknown action. Use rename-floor, add-zone, rename-zone, delete-zone, or delete-floor.',true)}
 }
-function hit(p){const q=world(p),insideBox=g=>{const cx=(Number(g.x)||0)+(Number(g.width)||0)/2,cy=(Number(g.y)||0)+(Number(g.height)||0)/2,a=-(Number(g.rotation)||0)*Math.PI/180,l=rotatePoint(q,cx,cy,a);return l.x>=(Number(g.x)||0)&&l.x<=(Number(g.x)||0)+(Number(g.width)||0)&&l.y>=(Number(g.y)||0)&&l.y<=(Number(g.y)||0)+(Number(g.height)||0)};for(const o of objects().slice().reverse()){const g=o.geometry||{};if(g.width&&insideBox(g))return o;if(o.type==='row'){if(q.x>=g.x&&q.x<=g.x+(g.width||0)&&Math.abs(q.y-g.y)<18)return o;for(const id of o.seat_ids||[]){const s=S.doc.objects.find(x=>x.id===id);if(s&&Math.hypot(q.x-s.geometry.x,q.y-s.geometry.y)<16)return s}}}for(const s of S.doc.sections.slice().reverse()){const g=s.geometry||{};if(s.floor_id!==floor()?.id)continue;const boundary=sectionBoundaryPoints(s);if(boundary&&polygonGeometry?.containsPoint){if(polygonGeometry.containsPoint(q.x,q.y,boundary))return s}else if(Array.isArray(g.points)&&g.points.length>=3){let inside=false;for(let i=0,j=g.points.length-1;i<g.points.length;j=i++){const a=g.points[i],b=g.points[j];if(((a.y>q.y)!==(b.y>q.y))&&(q.x<(b.x-a.x)*(q.y-a.y)/(b.y-a.y)+a.x))inside=!inside}if(inside)return s}else if(g.width&&insideBox(g))return s}return null}
+function hit(p){const q=world(p),insideBox=g=>{const cx=(Number(g.x)||0)+(Number(g.width)||0)/2,cy=(Number(g.y)||0)+(Number(g.height)||0)/2,a=-(Number(g.rotation)||0)*Math.PI/180,l=rotatePoint(q,cx,cy,a);return l.x>=(Number(g.x)||0)&&l.x<=(Number(g.x)||0)+(Number(g.width)||0)&&l.y>=(Number(g.y)||0)&&l.y<=(Number(g.y)||0)+(Number(g.height)||0)};for(const o of objects().slice().reverse()){const g=o.geometry||{};if(g.width&&insideBox(g))return o;if(o.type==='row'){if(q.x>=g.x&&q.x<=g.x+(g.width||0)&&Math.abs(q.y-g.y)<18)return o;for(const id of o.seat_ids||[]){const s=S.doc.objects.find(x=>x.id===id);if(s&&Math.hypot(q.x-s.geometry.x,q.y-s.geometry.y)<16)return s}}}for(const s of S.doc.sections.slice().reverse()){const g=s.geometry||{};if(s.floor_id!==floor()?.id)continue;if(Array.isArray(g.cutouts)&&g.cutouts.some(c=>polygonGeometry?.pointInSectionCutout(q.x,q.y,c,g)))continue;const boundary=sectionBoundaryPoints(s);if(boundary&&polygonGeometry?.containsPoint){if(polygonGeometry.containsPoint(q.x,q.y,boundary))return s}else if(Array.isArray(g.points)&&g.points.length>=3){let inside=false;for(let i=0,j=g.points.length-1;i<g.points.length;j=i++){const a=g.points[i],b=g.points[j];if(((a.y>q.y)!==(b.y>q.y))&&(q.x<(b.x-a.x)*(q.y-a.y)/(b.y-a.y)+a.x))inside=!inside}if(inside)return s}else if(g.width&&insideBox(g))return s}return null}
 function selectedPolygon(){const o=S.doc?.sections.find(x=>x.id===S.selected);return o&&Array.isArray(o.geometry?.points)?o:null}
 function polygonVertexAt(p){const o=selectedPolygon();if(!o)return -1;let best=-1,dist=12; o.geometry.points.forEach((pt,i)=>{const q=screen(pt),d=Math.hypot(q.x-p.x,q.y-p.y);if(d<dist){dist=d;best=i}});return best}
 function updatePolygonBounds(o){const pts=o.geometry.points,xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);o.geometry.x=Math.min(...xs);o.geometry.y=Math.min(...ys);o.geometry.width=Math.max(...xs)-o.geometry.x;o.geometry.height=Math.max(...ys)-o.geometry.y}
@@ -523,8 +576,10 @@ existingSeats.forEach(p=>addOccupied(p.geometry,p.bounds));
 for(let r=0;r<rowLayouts.length;r++){
 for(let c=0;c<seats;c++){
 const cx=rowLayouts[r].firstSeatCenterX+c*spacing,cy=rowLayouts[r].centerY;
+const candidateSeat={x:cx-8,y:cy-8,width:16,height:16,rotation:0};
+if((g.cutouts||[]).some(cutout=>polygonGeometry?.seatFootprintIntersectsCutout(candidateSeat,cutout,g))){notice('Row '+(r+1)+' would place a seat inside a section cut-out. No changes were made; adjust the seat count or spacing.',true);return}
 if(collides(cx,cy)){notice('Row '+(r+1)+' would overlap an existing seat. No changes were made; move the existing seats or adjust the fill spacing.',true);return}
-addOccupied({x:cx-8,y:cy-8,width:16,height:16,rotation:0});
+addOccupied(candidateSeat);
 }
 }
 const existingRows=S.doc.objects.filter(o=>o.type==='row'&&o.section_id===section.id).length;
