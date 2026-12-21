@@ -91,6 +91,18 @@ class SeatCanvas_Foundation_Test extends WP_UnitTestCase {
 		);
 		$this->assertWPError( SeatCanvas\Chart_Validator::validate( $document, 'Invalid GA' ) );
 	}
+	public function test_general_admission_rejects_minimum_party_size_above_maximum() {
+		$document = array(
+			'schema_version' => 1, 'chart' => array( 'unit' => 'px' ),
+			'floors' => array(), 'zones' => array(), 'sections' => array(),
+			'objects' => array( array(
+				'id' => '550e8400-e29b-41d4-a716-446655440014', 'type' => 'general_admission',
+				'capacity' => 30, 'min_per_order' => 6, 'max_per_order' => 4,
+				'geometry' => array( 'x' => 0, 'y' => 0, 'width' => 100, 'height' => 100 ),
+			) ), 'metadata' => array(),
+		);
+		$this->assertWPError( SeatCanvas\Chart_Validator::validate( $document, 'Invalid party limits' ) );
+	}
 	public function test_general_admission_requires_capacity() {
 		$document = array(
 			'schema_version' => 1, 'chart' => array( 'unit' => 'px' ),
