@@ -53,6 +53,7 @@ d.zones.forEach(z=>{if(!isRecord(z))return;checkReference(z,'floor_id','floors',
 d.sections.forEach(section=>{
 if(!isRecord(section))return;
 checkReference(section,'floor_id','floors',floors,true);
+if(section.curve!==undefined&&(!isFiniteNumber(section.curve)||Number(section.curve)<-100||Number(section.curve)>100))errors.push('Section curve must be a finite number from -100 to 100.');
 if(section.zone_id!==undefined&&section.zone_id!==null&&section.zone_id!==''){
 const z=zones.get(String(section.zone_id).toLowerCase());
 if(!z)errors.push('Section "'+(section.name||section.id)+'" references a missing zone.');
@@ -249,8 +250,8 @@ function repeatSelectedRow(){const source=selected();if(!source||source.type!=='
 function sectionCurveControl(section){
 const wrap=document.createElement('div');wrap.className='sc-field sc-section-curve';
 const label=document.createElement('label');label.textContent='Boundary curve (-100 to 100)';
-const range=document.createElement('input');range.type='range';range.min='-100';range.max='100';range.step='1';range.value=String(Number(section.curve)||0);
-const value=document.createElement('output');value.className='sc-range-value';value.textContent=String(Number(section.curve)||0);
+const range=document.createElement('input');range.type='range';range.min='-100';range.max='100';range.step='1';range.value=String(Number(section.curve)||0);range.disabled=Array.isArray(section.geometry?.points);if(range.disabled)range.title='Custom polygon outlines use Edit points; the curve slider is for rectangular sections.';
+const value=document.createElement('output');value.className='sc-range-value';value.textContent=range.disabled?'Custom polygon':String(Number(section.curve)||0);
 let checkpointed=false;
 range.addEventListener('input',()=>{
 if(!checkpointed){checkpoint();checkpointed=true}
