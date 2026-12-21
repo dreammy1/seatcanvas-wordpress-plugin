@@ -239,4 +239,22 @@ class SeatCanvas_Foundation_Test extends WP_UnitTestCase {
 		$this->assertWPError( SeatCanvas\Chart_Validator::validate( $document, 'Null extensions' ) );
 	}
 
+
+	public function test_chart_validator_accepts_section_curve_at_supported_bounds() {
+		$document = $this->seatcanvas_extension_fixture();
+		$document['sections'][0]['curve'] = -100;
+		$result = SeatCanvas\Chart_Validator::validate( $document, 'Curved section' );
+		$this->assertNotWPError( $result );
+		$document['sections'][0]['curve'] = 100;
+		$this->assertNotWPError( SeatCanvas\Chart_Validator::validate( $document, 'Curved section maximum' ) );
+	}
+
+	public function test_chart_validator_rejects_null_or_out_of_range_section_curve() {
+		$document = $this->seatcanvas_extension_fixture();
+		$document['sections'][0]['curve'] = null;
+		$this->assertWPError( SeatCanvas\Chart_Validator::validate( $document, 'Null curve' ) );
+		$document['sections'][0]['curve'] = 101;
+		$this->assertWPError( SeatCanvas\Chart_Validator::validate( $document, 'Out of range curve' ) );
+	}
+
 }
