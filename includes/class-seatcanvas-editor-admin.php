@@ -48,7 +48,7 @@ final class Editor_Admin {
 						<button type="button" class="button" id="sc-undo" disabled><?php esc_html_e( 'Undo', 'seatcanvas' ); ?></button>
 						<button type="button" class="button" id="sc-redo" disabled><?php esc_html_e( 'Redo', 'seatcanvas' ); ?></button>
 						<button type="button" class="button" id="sc-save"><?php esc_html_e( 'Save draft', 'seatcanvas' ); ?></button>
-						<button type="button" class="button button-primary" id="sc-publish"><?php esc_html_e( 'Publish', 'seatcanvas' ); ?></button>
+						<button type="button" class="button button-primary" id="sc-publish" <?php disabled( ! current_user_can( 'publish_seatcanvas_charts' ) ); ?>><?php esc_html_e( 'Publish', 'seatcanvas' ); ?></button>
 					</div>
 				</header>
 				<div class="sc-workspace">
