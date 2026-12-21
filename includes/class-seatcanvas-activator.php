@@ -70,6 +70,15 @@ final class Activator {
 			KEY action (action),
 			KEY created_at (created_at)
 		) {$collate};" );
+		// Revision concurrency uses row locks and transactions; ensure all plugin tables support them.
+		foreach ( array( $charts, $revisions, $audit ) as $table ) {
+			$status = $wpdb->get_row( $wpdb->prepare( "SHOW TABLE STATUS WHERE Name = %s", $table ) );
+			if ( $status && 'InnoDB' !== $status->Engine ) {
+				if ( false === $wpdb->query( "ALTER TABLE {$table} ENGINE=InnoDB" ) ) {
+					return;
+				}
+			}
+		}
 		update_option( self::DB_VERSION_OPTION, SEATCANVAS_SCHEMA_VERSION, false );
 	}
 }
