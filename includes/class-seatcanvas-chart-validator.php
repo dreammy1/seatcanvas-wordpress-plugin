@@ -55,6 +55,13 @@ final class Chart_Validator {
 				$records[ $id ] = $item;
 			}
 		}
+		foreach ( array( 'floors', 'zones', 'sections' ) as $group ) {
+			foreach ( $document[ $group ] as $item ) {
+				if ( empty( $item['name'] ) || ! is_string( $item['name'] ) || strlen( $item['name'] ) > 190 ) {
+					return new \WP_Error( 'seatcanvas_invalid_record', __( 'Each floor, zone and section requires a name up to 190 characters.', 'seatcanvas' ) );
+				}
+			}
+		}
 		$valid_types = array( 'seat', 'row', 'table', 'booth', 'aisle', 'stage', 'shape', 'label', 'entrance' );
 		foreach ( $document['objects'] as $object ) {
 			if ( empty( $object['type'] ) || ! in_array( $object['type'], $valid_types, true ) || empty( $object['geometry'] ) || ! is_array( $object['geometry'] ) ) {
@@ -75,11 +82,17 @@ final class Chart_Validator {
 				}
 			}
 		}
-		foreach ( array( 'zones' => array( 'floor_id' => 'floors' ), 'sections' => array( 'floor_id' => 'floors', 'zone_id' => 'zones' ), 'objects' => array( 'floor_id' => 'floors', 'zone_id' => 'zones', 'section_id' => 'sections', 'row_id' => 'objects' ) ) as $group => $references ) {
+		foreach ( array( 'zones' => array( 'floor_id' => 'floors' ), 'sections' => array( 'floor_id' => 'floors', 'zone_id' => 'zones' ), 'objects' => array( 'floor_id' => 'floors', 'zone_id' => 'zones', 'section_id' => 'sections' ) ) as $group => $references ) {
 			foreach ( $document[ $group ] as $item ) {
 				foreach ( $references as $field => $target_group ) {
 					if ( isset( $item[ $field ] ) && ( ! isset( $ids[ strtolower( $item[ $field ] ) ] ) || $target_group !== $ids[ strtolower( $item[ $field ] ) ] ) ) {
 						return new \WP_Error( 'seatcanvas_invalid_reference', sprintf( __( 'The %1$s reference must point to an existing %2$s record.', 'seatcanvas' ), $field, $target_group ) );
+					}
+				}
+				if ( isset( $item['row_id'] ) ) {
+					$row_key = strtolower( (string) $item['row_id'] );
+					if ( ! isset( $records[ $row_key ]['type'] ) || 'row' !== $records[ $row_key ]['type'] ) {
+						return new \WP_Error( 'seatcanvas_invalid_reference', __( 'row_id must reference an existing row object.', 'seatcanvas' ) );
 					}
 				}
 				if ( isset( $item['seat_ids'] ) ) {
