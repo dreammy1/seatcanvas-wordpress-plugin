@@ -110,3 +110,11 @@ Standalone 2D editor → templates/import/export → buyer 2D → inventory/hold
 - The editor curve slider updates the rendered section boundary. Section hit-testing and bulk-fill use the same sampled boundary so filled seats stay inside the actual curved outline with the existing seat-footprint clearance.
 - Polygon sections continue using explicit vertices and point editing; the rectangle curve slider is disabled for custom polygons rather than silently ignoring their points.
 - Added Node tests for positive/negative curves, bounds and boundary-aware bulk fill, plus PHPUnit regression fixtures for curve endpoints/null/out-of-range values. PHPUnit remains unexecuted in CI.
+
+## SC-04 follow-up — rectangular and round section cut-outs
+- Added schema-v1 geometry.cutouts for up to 50 normalized rectangular or round holes inside a rectangular section. Every cut-out has a globally unique UUID and positive bounds contained within its parent.
+- PHP and editor validation reject malformed/unknown fields, duplicate IDs, overlapping or out-of-bounds holes, unsupported parent geometry (custom polygon, curved or rotated section), and cut-outs that intersect linked seat footprints.
+- The editor inspector can add/remove rectangular and round cut-outs. Canvas rendering uses an even-odd fill so the holes are visibly empty; section hit-testing ignores the hole area.
+- Bulk fill preflight checks each proposed seat footprint against cut-outs. Adding a hole also avoids preset positions occupied by linked seats. Rotation and curve editing are disabled while holes exist.
+- Node geometry tests and PHPUnit regression cases cover normalized coordinates, round/rect hit testing, seat clearance, invalid bounds/types/IDs and unsupported parent geometry. The current GitHub workflow executes the Node geometry tests and PHP syntax lint, but still does not run PHPUnit.
+- Scope is intentionally limited: custom polygon, curved and rotated section cut-outs, freeform drag/resize, buyer preview behavior and WordPress/browser visual QA remain open.
