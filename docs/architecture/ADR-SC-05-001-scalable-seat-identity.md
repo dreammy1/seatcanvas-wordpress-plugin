@@ -88,3 +88,19 @@ Decision: preferred candidate to prototype together with option B.
 - No truncation or lossy conversion.
 - No LatePoint or other booking-provider integration in this phase.
 - No live WordPress deployment as part of this development task.
+
+
+## Prototype result — 2026-12-22
+
+A PHP-only identity prototype now exists in `includes/class-seatcanvas-seat-run.php`:
+
+- `Seat_Run::seat_id(row_uuid, ordinal)` derives a UUIDv5 from the immutable row UUID and zero-based ordinal, with an explicit identity namespace/version string.
+- `Seat_Run::virtual_seats(row_run)` yields one seat reference at a time rather than allocating an expanded array.
+- The prototype rejects invalid row UUIDs, non-integer/negative ordinals and row counts outside 1–100,000.
+- PHPUnit cases cover deterministic IDs, UUID validity, independence from label/geometry/category edits, row count append/reduction behavior, row separation and invalid input.
+
+**Important boundary:** this is an isolated algorithm prototype, not a schema-v2 implementation. The editor, REST chart validator, buyer renderer, inventory/availability services and persistence still use schema-v1 individual seat objects. The preview endpoint remains read-only and the 12,540-object Hockey Arena fixture is still blocked. No existing limits have been raised.
+
+The deterministic UUIDv5 key is a candidate identity contract only. Before adoption, review collision/namespace policy, deletion/re-add semantics, import source-ID mapping, sparse override persistence, and cross-language parity (PHP and JavaScript must produce identical keys). Add fixed test vectors in both languages before any consumer depends on the keys. Benchmark actual chart payload, rendering, hit testing, validation, history and buyer interaction before enabling large imports.
+
+Current verification is limited to the repository's CI syntax/test workflow once it runs. The configured PHPUnit suite still requires a WordPress test environment and has not been executed locally.
