@@ -52,3 +52,12 @@
 #seatcanvas-editor .sc-section-curve input[type=range]{width:100%;min-width:0;accent-color:var(--blue)}
 #seatcanvas-editor .sc-section-curve input[type=range]:disabled{opacity:.5;cursor:not-allowed}
 #seatcanvas-editor .sc-section-curve output{min-width:34px;text-align:right;font-variant-numeric:tabular-nums;font-size:11px;color:#475569}
+
+#seatcanvas-editor .sc-section-cutout-tools{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:10px 0;padding:10px 0;border-top:1px solid var(--line)}
+#seatcanvas-editor .sc-section-cutout-tools>strong{grid-column:1/-1;font-size:12px;color:#344054}
+#seatcanvas-editor .sc-section-cutout-tools>.description{grid-column:1/-1;margin:0;color:#718096;font-size:11px;line-height:1.45}
+#seatcanvas-editor .sc-section-cutout-tools .button{white-space:normal}
+#seatcanvas-editor .sc-section-cutout-list{grid-column:1/-1;display:grid;gap:5px}
+#seatcanvas-editor .sc-section-cutout-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#f8fafc;font-size:11px}
+#seatcanvas-editor .sc-section-cutout-item .button-link-delete{color:#b42318;text-decoration:none;cursor:pointer}
+@media(max-width:640px){#seatcanvas-editor .sc-section-cutout-tools{grid-template-columns:1fr 1fr}}
