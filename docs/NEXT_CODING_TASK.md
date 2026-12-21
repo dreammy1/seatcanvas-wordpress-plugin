@@ -1,29 +1,37 @@
-# Next coding task: Phase 0 compatibility spike
+# Next coding task: SC-02 canonical chart schema and validation
 
-**Task ID:** P0-01 / P0-02
-**Status:** Ready for planning; external sample dependencies may block execution.
+**Task ID:** SC-02  
+**Status:** In progress  
+**Branch:** `feature/sc-02-chart-schema`
 
 ## Objective
 
-Produce evidence that SeatCanvas can import the requested SeatLayer published-chart export and correlate a seat hold through LatePoint Events without replacing LatePoint checkout or modifying LatePoint core files. This is a compatibility spike, not production plugin implementation.
+Define and enforce the canonical SeatCanvas chart document v1 used by the standalone editor, saved revisions, buyer-facing 2D renderer and 3D renderer. This contract must preserve stable seat identities and keep live inventory/provider state outside chart geometry.
 
 ## Scope
 
-1. Read the approved development plan and current task board.
-2. Identify the exact SeatLayer JSON sample files available to the project. If no real published-chart export is present, record the required sample as a blocker; do not fabricate a fixture and call it compatible.
-3. Draft a field-mapping matrix for supported chart objects and unsupported properties. Separate full chart export from Venue Spec JSON.
-4. With a clean official, licensed LatePoint package, prototype the custom seat-step insertion and the cart/order-intent/order/paid-registration correlation. Keep all SeatCanvas data in a sidecar; do not patch LatePoint files or store credentials.
-5. Write a concise Phase 0 decision report with the hook/version matrix, diagrams or sequence notes, test cases and remaining risks. Update `docs/TASKS.md` with evidence-based statuses.
+1. Define the canonical JSON document, required fields, geometry units, object types, relationships and versioning/migration policy.
+2. Add a machine-readable JSON Schema.
+3. Add a server-side PHP validator and route all chart draft creation/update through it.
+4. Enforce document size/count limits, UUID uniqueness, supported object types, finite geometry and valid floor/zone/section/row/seat references.
+5. Add tests for valid documents, stable seat ID preservation, duplicate IDs, invalid geometry and dangling references.
+6. Update the task board and write a dated development report.
 
 ## Acceptance criteria
 
-- The report distinguishes observed behavior from assumptions and links exact source or test evidence.
-- A real SeatLayer published JSON export has either been validated against the proposed import mapping or is clearly marked **Blocked pending sample**.
-- LatePoint flow is traced through event ID, selected ticket quantity, server hold reference, order, paid registration and cancellation/refund. `latepoint_booking_created` is not used as proof of payment.
-- The modified uploaded LatePoint archive is not executed, committed or used as the clean integration dependency.
-- No production data, credentials, license keys or customer data are added to the repository.
-- A development report is saved under `reports/development/` and the work is pushed on a task branch with a pull request.
+- The schema contract clearly separates chart geometry from live inventory, buyer selection, holds, price, orders and payment.
+- IDs are stable across geometry/label/number changes; published revisions remain immutable.
+- The JSON Schema and PHP validator agree on the documented required fields and supported types.
+- Invalid documents are rejected before a revision is written.
+- Valid documents preserve supplied stable IDs exactly.
+- Unit/integration tests cover success and rejection cases.
+- No LatePoint or other booking integration code is added.
+- The report states exactly which checks were run and which remain Not run.
 
 ## Out of scope
 
-Do not build the full chart editor, templates, importer UI, payment system, ticketing system, 3D renderer or future Booknetic/Amelia/Jet Appointment/form adapters in this spike. Do not change the product plan or plugin license without manager/user approval.
+Do not build the visual editor, template library, SeatLayer compatibility claim, buyer picker, 3D renderer, inventory holds or LatePoint adapter in this task. Do not merge any pull request. Do not change the approved standalone-first product direction.
+
+## Next task after SC-02
+
+SC-03: complete the standalone chart/floor/zone/section data model, ownership/capability rules and editor-facing REST API contract.
