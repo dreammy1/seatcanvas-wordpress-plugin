@@ -60,6 +60,7 @@ final class Editor_Admin {
 						</div>
 						<div class="sc-tool-group"><span><?php esc_html_e( 'DRAW', 'seatcanvas' ); ?></span>
 							<button type="button" class="sc-tool" data-tool="section" title="Section (O)" aria-pressed="false">▱ <small>O</small><b><?php esc_html_e( 'Section', 'seatcanvas' ); ?></b></button>
+							<button type="button" class="sc-tool" data-tool="polygon" title="Polygon section (P)" aria-pressed="false">⬠ <small>P</small><b><?php esc_html_e( 'Polygon', 'seatcanvas' ); ?></b></button>
 							<button type="button" class="sc-tool" data-tool="row" title="Row (R)" aria-pressed="false">☷ <small>R</small><b><?php esc_html_e( 'Row', 'seatcanvas' ); ?></b></button>
 							<button type="button" class="sc-tool" data-tool="seat" title="Seat select / place (C)" aria-pressed="false">● <small>C</small><b><?php esc_html_e( 'Seat', 'seatcanvas' ); ?></b></button>
 							<button type="button" class="sc-tool" data-tool="stage" title="Stage / focal point (F)" aria-pressed="false">▰ <small>F</small><b><?php esc_html_e( 'Stage', 'seatcanvas' ); ?></b></button>
