@@ -11,7 +11,7 @@ First implementation slice: authenticated, read-only preview endpoint and source
 - No chart, revision, UUID mapping, or database record is created.
 
 ## Fixture facts and hard limits
-The original Hockey Arena fixture contains 510 rows, 45 sections, 37 shapes, 11,948 described seats, 6 categories, 3 zones, and 48 wheelchair-accessibility overrides. The current canonical chart validator permits at most 10,000 objects and 1 MB of serialized chart data. Expanding every row to individual seat objects plus row and shape objects estimates 12,540 canonical objects before any additional wayfinding or metadata objects. Therefore this fixture cannot be safely committed under the current object-count limit. The preview must surface this blocker and must never truncate seats.
+The original Hockey Arena fixture contains 510 rows, 45 sections, 37 shapes, 11,948 described seats, 6 categories, 3 zones, and 48 wheelchair-accessibility overrides. The current canonical chart validator permits at most 10,000 objects and 1 MB of serialized chart data. Expanding every row to individual seat objects plus row, section and shape objects estimates 12,540 canonical objects before any additional wayfinding or metadata objects. Therefore this fixture cannot be safely committed under the current object-count limit. The preview must surface this blocker and must never truncate seats.
 
 ## Required next work
 1. Resolve the canonical scale contract: either a deliberate schema/validator/storage limit increase with performance tests, or a supported compact row/seat-run representation that buyer rendering and selection can consume without lossy expansion. Do not simply raise limits without memory, request-size, and editor performance tests.
