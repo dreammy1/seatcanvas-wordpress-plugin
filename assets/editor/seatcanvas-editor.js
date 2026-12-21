@@ -184,6 +184,9 @@ const curve=Number(section?.curve)||0;
 if(curve!==0&&polygonGeometry?.curvedSectionPoints)return polygonGeometry.curvedSectionPoints(g.x,g.y,g.width,g.height,curve,24,g.rotation||0);
 return null;
 }
+function cutoutHandlePoints(cutout,geometry){const b=polygonGeometry?.normalizedCutoutBounds(cutout,geometry);if(!b)return[];const x=b.x,y=b.y,w=b.width,h=b.height,mx=x+w/2,my=y+h/2;return[{id:'nw',x,y},{id:'n',x:mx,y},{id:'ne',x:x+w,y},{id:'e',x:x+w,y:my},{id:'se',x:x+w,y:y+h},{id:'s',x:mx,y:y+h},{id:'sw',x,y:y+h},{id:'w',x,y:my}].map(p=>({...p,...screen(p)}))}
+function cutoutHandleAt(pointer,cutout,geometry){let found=null,distance=10;cutoutHandlePoints(cutout,geometry).forEach(h=>{const d=Math.hypot(pointer.x-h.x,pointer.y-h.y);if(d<distance){distance=d;found=h.id}});return found}
+function resizeCutoutFromPointer(original,geometry,handle,startPointer,currentPointer){const dx=(currentPointer.x-startPointer.x)/Number(geometry.width),dy=(currentPointer.y-startPointer.y)/Number(geometry.height);let left=original.x,top=original.y,right=left+original.width,bottom=top+original.height;const min=.01;if(handle.includes('w'))left=Math.max(0,Math.min(right-min,original.x+dx));if(handle.includes('e'))right=Math.min(1,Math.max(left+min,original.x+original.width+dx));if(handle.includes('n'))top=Math.max(0,Math.min(bottom-min,original.y+dy));if(handle.includes('s'))bottom=Math.min(1,Math.max(top+min,original.y+original.height+dy));return{...original,x:left,y:top,width:right-left,height:bottom-top}}
 function drawSection(section){
 const g=section.geometry||{},points=sectionBoundaryPoints(section),cutouts=Array.isArray(g.cutouts)?g.cutouts:[];
 if(!points&&!cutouts.length){drawBox(g,section.style?.fill||'#eaf0ff',section.style?.stroke||'#8a9ce9');return}
@@ -204,6 +207,11 @@ else ctx.rect(p.x,p.y,width,height);
 ctx.fillStyle=section.style?.fill||'#eaf0ff';ctx.strokeStyle=section.style?.stroke||'#8a9ce9';ctx.lineWidth=1.2;
 if(cutouts.length)ctx.fill('evenodd');else ctx.fill();
 ctx.stroke();
+if(section.id===S.selected&&S.cutoutSectionId===section.id&&Number.isInteger(S.cutoutIndex)&&cutouts[S.cutoutIndex]){
+const selectedBounds=polygonGeometry?.normalizedCutoutBounds(cutouts[S.cutoutIndex],g);
+if(selectedBounds){const q=screen({x:selectedBounds.x,y:selectedBounds.y});ctx.save();ctx.strokeStyle='#f59e0b';ctx.lineWidth=2;ctx.setLineDash([4,3]);if(cutouts[S.cutoutIndex].type==='round'){ctx.beginPath();ctx.ellipse(q.x+selectedBounds.width*S.scale/2,q.y+selectedBounds.height*S.scale/2,selectedBounds.width*S.scale/2,selectedBounds.height*S.scale/2,0,0,Math.PI*2);ctx.stroke()}else ctx.strokeRect(q.x,q.y,selectedBounds.width*S.scale,selectedBounds.height*S.scale);ctx.restore()}
+}
+if(section.id===S.selected&&Number.isInteger(S.cutoutIndex)&&cutouts[S.cutoutIndex]){cutoutHandlePoints(cutouts[S.cutoutIndex],g).forEach(handle=>{ctx.beginPath();ctx.rect(handle.x-4,handle.y-4,8,8);ctx.fillStyle='#fff';ctx.fill();ctx.strokeStyle='#d97706';ctx.lineWidth=1.5;ctx.stroke()})}
 if(Array.isArray(g.points)&&section.id===S.selected){g.points.forEach((pt,i)=>{const q=screen(pt);ctx.beginPath();ctx.arc(q.x,q.y,5.5,0,Math.PI*2);ctx.fillStyle=i===S.vertexIndex?'#f59e0b':'#fff';ctx.fill();ctx.strokeStyle='#263ed1';ctx.lineWidth=1.5;ctx.stroke()})}
 }
 function drawBox(g,fill,stroke){const p=screen(g),w=(g.width||0)*S.scale,h=(g.height||0)*S.scale;ctx.save();ctx.translate(p.x+w/2,p.y+h/2);ctx.rotate((Number(g.rotation)||0)*Math.PI/180);ctx.fillStyle=fill;ctx.strokeStyle=stroke;ctx.lineWidth=1.2;ctx.fillRect(-w/2,-h/2,w,h);ctx.strokeRect(-w/2,-h/2,w,h);ctx.restore()}
@@ -648,10 +656,11 @@ if(S.tool==='select'){
 const section=S.doc.sections.find(x=>x.id===S.selected);
 if(section&&Array.isArray(section.geometry?.cutouts)){
 const g=section.geometry,wp=world(p);
+if(S.cutoutSectionId===section.id&&Number.isInteger(S.cutoutIndex)&&g.cutouts[S.cutoutIndex]){const selectedCutout=g.cutouts[S.cutoutIndex],handle=cutoutHandleAt(p,selectedCutout,g);if(handle){checkpoint();S.drag={mode:'cutout-resize',sectionId:section.id,index:S.cutoutIndex,handle,start:wp,original:copy(selectedCutout)};return}}
 const index=g.cutouts.findIndex(c=>polygonGeometry?.pointInSectionCutout(wp.x,wp.y,c,g));
 if(index>=0){
-S.cutoutIndex=index;checkpoint();
-S.drag={mode:'cutout-move',sectionId:section.id,index,last:wp,original:copy(g.cutouts[index])};
+S.cutoutIndex=index;S.cutoutSectionId=section.id;checkpoint();
+S.drag={mode:'cutout-move',sectionId:section.id,index,start:wp,original:copy(g.cutouts[index])};
 return;
 }
 }
@@ -682,20 +691,19 @@ else if(o){S.selected=o.id;S.selectedIds=[o.id];S.vertexIndex=null;checkpoint();
 else{S.selected=null;S.selectedIds=[];S.drag={mode:'marquee',start:p,last:p}}
 render()
 });
-canvas.addEventListener('pointermove',e=>{if(!S.drag)return;const p=pos(e);if(S.drag.mode==='cutout-move'){
+canvas.addEventListener('pointermove',e=>{if(!S.drag)return;const p=pos(e);if(S.drag.mode==='cutout-move'||S.drag.mode==='cutout-resize'){
 const section=S.doc.sections.find(x=>x.id===S.drag.sectionId),cutout=section?.geometry?.cutouts?.[S.drag.index];
 if(section&&cutout){
-const q=world(p),dx=(q.x-S.drag.last.x)/Number(section.geometry.width),dy=(q.y-S.drag.last.y)/Number(section.geometry.height);
-const candidate={...cutout,x:Math.max(0,Math.min(1-cutout.width,cutout.x+dx)),y:Math.max(0,Math.min(1-cutout.height,cutout.y+dy))};
+const q=world(p),origin=S.drag.start,original=S.drag.original,dx=(q.x-origin.x)/Number(section.geometry.width),dy=(q.y-origin.y)/Number(section.geometry.height);
+const candidate=S.drag.mode==='cutout-resize'?resizeCutoutFromPointer(original,section.geometry,S.drag.handle,origin,q):{...original,x:Math.max(0,Math.min(1-original.width,original.x+dx)),y:Math.max(0,Math.min(1-original.height,original.y+dy))};
 const holes=section.geometry.cutouts.map((item,i)=>i===S.drag.index?candidate:item);
 const valid=polygonGeometry?.cutoutsValid?.(holes);
 const seats=S.doc.objects.filter(o=>o.type==='seat'&&String(o.section_id||'').toLowerCase()===String(section.id).toLowerCase());
 const clear=!seats.some(seat=>polygonGeometry?.seatFootprintIntersectsCutout?.(seat.geometry,candidate,section.geometry));
 if(valid?.ok&&clear){Object.assign(cutout,candidate);S.dirty=true;render()}
-S.drag.last=q;
 }
 }else if(S.drag.mode==='resize'||S.drag.mode==='rotate'){const o=S.doc.objects.find(x=>x.id===S.drag.id)||S.doc.sections.find(x=>x.id===S.drag.id);if(o){const start={geometry:S.drag.start.geometry};if(S.drag.mode==='resize')applyResize(o,start,S.drag.handle,p);else applyRotation(o,start,p);S.dirty=true;render()}}else if(S.drag.mode==='vertex'){const o=selectedPolygon();if(o){o.geometry.points[S.drag.index]=world(p);S.vertexIndex=S.drag.index;updatePolygonBounds(o);S.dirty=true;render()}}else if(S.drag.mode==='pan'){S.offset.x+=p.x-S.drag.last.x;S.offset.y+=p.y-S.drag.last.y;S.drag.last=p;render()}else if(S.drag.mode==='draw'){S.drag.last=p;render();ctx.save();ctx.strokeStyle='#536dfe';ctx.setLineDash([5,3]);ctx.strokeRect(Math.min(S.drag.start.x,p.x),Math.min(S.drag.start.y,p.y),Math.abs(p.x-S.drag.start.x),Math.abs(p.y-S.drag.start.y));ctx.restore()}else if(S.drag.mode==='marquee'||S.drag.mode==='brush'){S.drag.last=p;render()}else if(S.drag.mode==='paint_category'){paintCategoryAt(p,S.drag);S.drag.last=p;render()}else if(S.drag.mode==='paint_seat_type'){paintSeatTypeAt(p,S.drag);S.drag.last=p;render()}else if(S.drag.mode==='move'||S.drag.mode==='move-group'){const q=world(p),dx=q.x-S.drag.last.x,dy=q.y-S.drag.last.y,roots=S.drag.mode==='move-group'?S.drag.ids:[S.drag.id],moving=new Set(roots);roots.forEach(id=>{const rootObj=S.doc.objects.find(x=>x.id===id)||S.doc.sections.find(x=>x.id===id);if(rootObj?.type==='row'||rootObj?.type==='table')(rootObj.seat_ids||[]).forEach(x=>moving.add(x));if(!rootObj?.type)S.doc.objects.filter(x=>x.section_id===id).forEach(child=>{moving.add(child.id);if(child.type==='row')(child.seat_ids||[]).forEach(x=>moving.add(x))})});moving.forEach(id=>{const item=S.doc.objects.find(x=>x.id===id)||S.doc.sections.find(x=>x.id===id);if(item?.geometry){item.geometry.x+=dx;item.geometry.y+=dy;if(Array.isArray(item.geometry.points))item.geometry.points.forEach(pt=>{pt.x+=dx;pt.y+=dy})}});S.drag.last=q;S.dirty=true;render()}});
-canvas.addEventListener('pointerup',e=>{if(!S.drag)return;const d=S.drag;S.drag=null;if((d.mode==='resize'||d.mode==='rotate'||d.mode==='vertex'||d.mode==='cutout-move')&&S.dirty)dirty();else if(d.mode==='draw'){if(d.tool==='wayfinding')createWayfinding(d.start,pos(e));else draw(d.start,pos(e))}else if(d.mode==='brush')selectBrushRect(d.start,pos(e));else if((d.mode==='paint_category'||d.mode==='paint_seat_type')&&d.changed.size)dirty();else if(d.mode==='marquee'){const a=world(d.start),b=world(pos(e)),x1=Math.min(a.x,b.x),x2=Math.max(a.x,b.x),y1=Math.min(a.y,b.y),y2=Math.max(a.y,b.y),ids=[];[...S.doc.sections,...objects()].forEach(item=>{const g=item.geometry||{};if(g.x>=x1&&g.x<=x2&&(g.y>=y1&&g.y<=y2))ids.push(item.id)});S.selectedIds=ids;S.selected=ids[ids.length-1]||null;render()}else if((d.mode==='move'||d.mode==='move-group')&&S.dirty)dirty()});
+canvas.addEventListener('pointerup',e=>{if(!S.drag)return;const d=S.drag;S.drag=null;if((d.mode==='resize'||d.mode==='rotate'||d.mode==='vertex'||d.mode==='cutout-move'||d.mode==='cutout-resize')&&S.dirty)dirty();else if(d.mode==='draw'){if(d.tool==='wayfinding')createWayfinding(d.start,pos(e));else draw(d.start,pos(e))}else if(d.mode==='brush')selectBrushRect(d.start,pos(e));else if((d.mode==='paint_category'||d.mode==='paint_seat_type')&&d.changed.size)dirty();else if(d.mode==='marquee'){const a=world(d.start),b=world(pos(e)),x1=Math.min(a.x,b.x),x2=Math.max(a.x,b.x),y1=Math.min(a.y,b.y),y2=Math.max(a.y,b.y),ids=[];[...S.doc.sections,...objects()].forEach(item=>{const g=item.geometry||{};if(g.x>=x1&&g.x<=x2&&(g.y>=y1&&g.y<=y2))ids.push(item.id)});S.selectedIds=ids;S.selected=ids[ids.length-1]||null;render()}else if((d.mode==='move'||d.mode==='move-group')&&S.dirty)dirty()});
 canvas.addEventListener('wheel',e=>{e.preventDefault();const p=pos(e),before=world(p);S.scale=Math.max(.12,Math.min(3,S.scale*(e.deltaY<0?1.1:.9)));S.offset={x:p.x-before.x*S.scale,y:p.y-before.y*S.scale};render()},{passive:false});
 canvas.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;const o=selected();if(!o?.geometry)return;e.preventDefault();checkpoint();const n=e.shiftKey?10:1;o.geometry.x+=e.key==='ArrowLeft'?-n:e.key==='ArrowRight'?n:0;o.geometry.y+=e.key==='ArrowUp'?-n:e.key==='ArrowDown'?n:0;dirty()});
 async function save(){if(!S.dirty||S.saving||!S.id||S.conflict)return;S.saving=true;status('Saving…');try{const r=await api('charts/'+S.id+'/draft',{method:'POST',body:JSON.stringify({title:$('sc-chart-title').value,document:S.doc,expected_draft_revision_id:S.rev})});S.rev=r.revision_id;S.dirty=false;status('All changes saved','saved')}catch(e){if(e.status===409){S.conflict=true;status('Save conflict','error');notice(cfg.strings?.conflict||'Reload the latest draft.',true)}else{status('Save failed','error');notice(e.message,true)}}finally{S.saving=false}}
