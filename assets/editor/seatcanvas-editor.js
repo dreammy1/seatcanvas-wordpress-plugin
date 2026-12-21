@@ -38,6 +38,7 @@ ids.set(key,group);records.set(key,item);
 ['floors','zones','sections'].forEach(group=>d[group].forEach(item=>{
 if(!isRecord(item))return;
 if(typeof item.name!=='string'||!item.name.trim()||item.name.length>190)errors.push('Every floor, zone and section requires a name up to 190 characters.');
+if(group==='sections'&&item.curve!==undefined&&(!isFiniteNumber(item.curve)||Number(item.curve)<-100||Number(item.curve)>100))errors.push('Section curve must be a finite number from -100 to 100.');
 }));
 const floors=new Map(d.floors.filter(isRecord).map(x=>[String(x.id||'').toLowerCase(),x]));
 const zones=new Map(d.zones.filter(isRecord).map(x=>[String(x.id||'').toLowerCase(),x]));
@@ -155,6 +156,20 @@ function floor(){return S.doc?.floors.find(f=>f.id===S.floor)||S.doc?.floors[0]|
 function objects(){const f=floor();return S.doc.objects.filter(o=>!o.floor_id||!f||o.floor_id===f.id)}
 function world(p){return{x:(p.x-S.offset.x)/S.scale,y:(p.y-S.offset.y)/S.scale}}function screen(p){return{x:p.x*S.scale+S.offset.x,y:p.y*S.scale+S.offset.y}}function pos(e){const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
 function fit(){const r=canvas.getBoundingClientRect(),w=+S.doc.chart.width||1600,h=+S.doc.chart.height||1000;S.scale=Math.min((r.width-70)/w,(r.height-70)/h);S.offset={x:(r.width-w*S.scale)/2,y:(r.height-h*S.scale)/2};render()}
+function sectionBoundaryPoints(section){
+const g=section?.geometry||{};
+if(Array.isArray(g.points)&&g.points.length>=3)return g.points;
+const curve=Number(section?.curve)||0;
+if(curve!==0&&polygonGeometry?.curvedSectionPoints)return polygonGeometry.curvedSectionPoints(g.x,g.y,g.width,g.height,curve,24);
+return null;
+}
+function drawSection(section){
+const g=section.geometry||{},points=sectionBoundaryPoints(section);
+if(!points){drawBox(g,section.style?.fill||'#eaf0ff',section.style?.stroke||'#8a9ce9');return}
+ctx.beginPath();points.forEach((pt,i)=>{const q=screen(pt);i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y)});ctx.closePath();
+ctx.fillStyle=section.style?.fill||'#eaf0ff';ctx.strokeStyle=section.style?.stroke||'#8a9ce9';ctx.lineWidth=1.2;ctx.fill();ctx.stroke();
+if(Array.isArray(g.points)&&section.id===S.selected){g.points.forEach((pt,i)=>{const q=screen(pt);ctx.beginPath();ctx.arc(q.x,q.y,5.5,0,Math.PI*2);ctx.fillStyle=i===S.vertexIndex?'#f59e0b':'#fff';ctx.fill();ctx.strokeStyle='#263ed1';ctx.lineWidth=1.5;ctx.stroke()})}
+}
 function drawBox(g,fill,stroke){const p=screen(g),w=(g.width||0)*S.scale,h=(g.height||0)*S.scale;ctx.save();ctx.translate(p.x+w/2,p.y+h/2);ctx.rotate((Number(g.rotation)||0)*Math.PI/180);ctx.fillStyle=fill;ctx.strokeStyle=stroke;ctx.lineWidth=1.2;ctx.fillRect(-w/2,-h/2,w,h);ctx.strokeRect(-w/2,-h/2,w,h);ctx.restore()}
 function transformTarget(){return S.selectedIds.length===1?S.doc.objects.find(x=>x.id===S.selected)||S.doc.sections.find(x=>x.id===S.selected):null}
 function transformBounds(o){const g=o?.geometry||{};if(Array.isArray(g.points)&&g.points.length){const xs=g.points.map(p=>p.x),ys=g.points.map(p=>p.y);return{x:Math.min(...xs),y:Math.min(...ys),width:Math.max(...xs)-Math.min(...xs),height:Math.max(...ys)-Math.min(...ys)}}const x=Number(g.x)||0,y=Number(g.y)||0,w=Number(g.width)||0,h=Number(g.height)||0,a=(Number(g.rotation)||0)*Math.PI/180,cx=x+w/2,cy=y+h/2,pts=[{x,y},{x:x+w,y},{x:x+w,y:y+h},{x,y:y+h}].map(pt=>rotatePoint(pt,cx,cy,a)),xs=pts.map(pt=>pt.x),ys=pts.map(pt=>pt.y);return{x:Math.min(...xs),y:Math.min(...ys),width:Math.max(...xs)-Math.min(...xs),height:Math.max(...ys)-Math.min(...ys)}}
@@ -193,8 +208,8 @@ ctx.beginPath();ctx.arc(p.x,p.y,13,0,Math.PI*2);ctx.fill();ctx.stroke();
 ctx.beginPath();ctx.moveTo(p.x-20,p.y);ctx.lineTo(p.x+20,p.y);ctx.moveTo(p.x,p.y-20);ctx.lineTo(p.x,p.y+20);ctx.stroke();
 ctx.font='bold 10px sans-serif';ctx.fillStyle='#92400e';ctx.textAlign='center';ctx.fillText('FOCAL POINT',p.x,p.y+29);ctx.restore();
 }
-function render(){if(!S.doc)return;const r=canvas.getBoundingClientRect();ctx.clearRect(0,0,r.width,r.height);const w=+S.doc.chart.width||1600,h=+S.doc.chart.height||1000,p=screen({x:0,y:0});ctx.fillStyle='#fff';ctx.fillRect(p.x,p.y,w*S.scale,h*S.scale);ctx.strokeStyle='#d9e1eb';ctx.strokeRect(p.x,p.y,w*S.scale,h*S.scale);
-S.doc.sections.filter(s=>!floor()||s.floor_id===floor().id).forEach(s=>{const g=s.geometry||{x:0,y:0,width:180,height:120};if(Array.isArray(g.points)&&g.points.length>=3){ctx.beginPath();g.points.forEach((pt,i)=>{const q=screen(pt);i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y)});ctx.closePath();ctx.fillStyle=s.style?.fill||'#eaf0ff';ctx.strokeStyle=s.style?.stroke||'#8a9ce9';ctx.fill();ctx.stroke();if(s.id===S.selected){g.points.forEach((pt,i)=>{const q=screen(pt);ctx.beginPath();ctx.arc(q.x,q.y,5.5,0,Math.PI*2);ctx.fillStyle=i===S.vertexIndex?'#f59e0b':'#fff';ctx.fill();ctx.strokeStyle='#263ed1';ctx.lineWidth=1.5;ctx.stroke()})}}else drawBox(g,s.style?.fill||'#eaf0ff',s.style?.stroke||'#8a9ce9')});
+function render(previewOnly=false){if(!S.doc)return;const r=canvas.getBoundingClientRect();ctx.clearRect(0,0,r.width,r.height);const w=+S.doc.chart.width||1600,h=+S.doc.chart.height||1000,p=screen({x:0,y:0});ctx.fillStyle='#fff';ctx.fillRect(p.x,p.y,w*S.scale,h*S.scale);ctx.strokeStyle='#d9e1eb';ctx.strokeRect(p.x,p.y,w*S.scale,h*S.scale);
+S.doc.sections.filter(s=>!floor()||s.floor_id===floor().id).forEach(drawSection);
 objects().filter(o=>['stage','shape','booth','aisle','entrance'].includes(o.type)).forEach(o=>drawBox(o.geometry,o.style?.fill||(o.type==='booth'?'#fff1d6':'#dbe5f0'),o.style?.stroke||'#71839a'));
 objects().filter(o=>o.type==='wayfinding').forEach(drawWayfinding);
 objects().filter(o=>o.type==='general_admission').forEach(o=>{drawBox(o.geometry,o.style?.fill||'#e8f5e9',o.style?.stroke||'#2e7d32');const p=screen(o.geometry);ctx.save();ctx.fillStyle='#1b5e20';ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillText((o.label||'General Admission')+' · '+o.capacity+' capacity',p.x+(o.geometry.width||0)*S.scale/2,p.y+(o.geometry.height||0)*S.scale/2-(o.entry_label?7:0));if(o.entry_label){ctx.font='11px sans-serif';ctx.fillText('Entry: '+o.entry_label,p.x+(o.geometry.width||0)*S.scale/2,p.y+(o.geometry.height||0)*S.scale/2+11)}ctx.restore()});
@@ -204,7 +219,7 @@ objects().filter(o=>o.type==='row').forEach(row=>{(row.seat_ids||[]).forEach(id=
 objects().filter(o=>o.type==='seat'&&!o.row_id&&!o.table_id).forEach(s=>{const p=screen(s.geometry);ctx.beginPath();ctx.arc(p.x,p.y,Math.max(4,8*S.scale),0,Math.PI*2);ctx.fillStyle=s.style?.fill||'#536dfe';ctx.fill();drawSeatTag(s,p)});
 objects().filter(o=>o.type==='label').forEach(o=>{const p=screen(o.geometry);ctx.fillStyle='#243247';ctx.font='600 14px sans-serif';ctx.fillText(o.label||'Label',p.x,p.y)});
 const selectedItems=S.selectedIds.length?S.selectedIds:[S.selected];selectedItems.filter(Boolean).forEach(id=>{const o=S.doc.objects.find(x=>x.id===id)||S.doc.sections.find(x=>x.id===id);if(!o?.geometry)return;const b=transformBounds(o),p=screen(b);ctx.save();ctx.strokeStyle='#263ed1';ctx.lineWidth=2;ctx.setLineDash([5,3]);ctx.strokeRect(p.x-4,p.y-4,b.width*S.scale+8,b.height*S.scale+8);ctx.restore();if(selectedItems.length===1)drawTransformHandles(o)});if(S.drag?.mode==='marquee'||S.drag?.mode==='brush'){const a=S.drag.start,b=S.drag.last;ctx.save();ctx.fillStyle='rgba(83,109,254,.10)';ctx.strokeStyle='#536dfe';ctx.setLineDash([4,3]);ctx.fillRect(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.abs(b.x-a.x),Math.abs(b.y-a.y));ctx.strokeRect(Math.min(a.x,b.x),Math.min(b.y,a.y),Math.abs(b.x-a.x),Math.abs(b.y-a.y));ctx.restore()}
-$('sc-canvas-empty').style.display=S.doc.floors.length?'none':'block';$('sc-zoom-level').textContent=Math.round(S.scale*100)+'%';updateValidationChip();renderInspector();renderFloors();renderCategories()}
+$('sc-canvas-empty').style.display=S.doc.floors.length?'none':'block';$('sc-zoom-level').textContent=Math.round(S.scale*100)+'%';if(previewOnly)return;updateValidationChip();renderInspector();renderFloors();renderCategories()}
 function renderCategories(){
 const el=$('sc-category-bar');if(!el)return;el.innerHTML='';
 const cats=Array.isArray(S.doc.metadata?.categories)?S.doc.metadata.categories:[];
@@ -231,6 +246,21 @@ function zoneControl(section){const zones=S.doc.zones.filter(z=>z.floor_id===sec
 function splitSelectedRow(){const row=selected();if(!row||row.type!=='row')return;const ids=(row.seat_ids||[]).slice(),seats=ids.map(id=>S.doc.objects.find(x=>x.id===id)).filter(Boolean);if(seats.length<4){notice('A row needs at least four linked seats to split.',true);return}const cut=Math.floor(seats.length/2),firstSeats=seats.slice(0,cut),secondSeats=seats.slice(cut);checkpoint();const next=copy(row);next.id=uuid();next.label=(row.label||'Row')+' B';row.label=(row.label||'Row')+' A';row.seat_ids=firstSeats.map(x=>x.id);next.seat_ids=secondSeats.map(x=>x.id);const setGeometry=(target,items)=>{const xs=items.map(x=>Number(x.geometry.x)||0),ys=items.map(x=>Number(x.geometry.y)||0);target.geometry={...target.geometry,x:Math.min(...xs),y:ys.reduce((a,b)=>a+b,0)/ys.length,width:Math.max(16,Math.max(...xs)-Math.min(...xs)),height:0}};setGeometry(row,firstSeats);setGeometry(next,secondSeats);firstSeats.forEach(seat=>{seat.row_id=row.id});secondSeats.forEach(seat=>{seat.row_id=next.id});row.start_seat_number=Math.min(...firstSeats.map(x=>Number(x.seat_number)||1));next.start_seat_number=Math.min(...secondSeats.map(x=>Number(x.seat_number)||1));S.doc.objects.push(next);S.selected=next.id;S.selectedIds=[next.id];notice('Row split into two linked rows.');dirty()}
 function mirrorSelectedRow(){const row=selected();if(!row||row.type!=='row')return;const seats=(row.seat_ids||[]).map(id=>S.doc.objects.find(x=>x.id===id)).filter(Boolean);if(seats.length<2){notice('This row needs at least two linked seats to mirror.',true);return}checkpoint();const center=(Number(row.geometry?.x)||0)+(Number(row.geometry?.width)||0)/2;seats.forEach(seat=>{seat.geometry.x=2*center-Number(seat.geometry.x||0);seat.geometry.rotation=-(Number(seat.geometry.rotation)||0)});seats.sort((a,b)=>a.geometry.x-b.geometry.x);const existingNumbers=seats.map(seat=>Number(seat.seat_number)).filter(Number.isFinite),first=Math.max(1,Number(row.start_seat_number)|| (existingNumbers.length?Math.min(...existingNumbers):1));row.seat_ids=seats.map((seat,index)=>{seat.seat_number=first+index;seat.label=String(first+index);return seat.id});row.numbering_direction='left-to-right';notice('Row mirrored; seat numbering remains left-to-right.');dirty()}
 function repeatSelectedRow(){const source=selected();if(!source||source.type!=='row')return;const rawCount=prompt('How many additional copies?','2');if(rawCount===null)return;const count=Math.max(1,Math.min(20,Math.floor(Number(rawCount)||0)));if(!count){notice('Enter a copy count from 1 to 20.',true);return}const rawGap=prompt('Vertical spacing between row centers (px)?','60');if(rawGap===null)return;const gap=Math.max(20,Math.min(500,Number(rawGap)||60));checkpoint();for(let copyIndex=1;copyIndex<=count;copyIndex++){const row=copy(source),newId=uuid(),seatIds=[];row.id=newId;row.label=(source.label||'Row')+' copy '+copyIndex;row.geometry={...row.geometry,y:(Number(source.geometry?.y)||0)+gap*copyIndex};(source.seat_ids||[]).forEach(oldId=>{const original=S.doc.objects.find(x=>x.id===oldId);if(!original)return;const seat=copy(original);seat.id=uuid();seat.row_id=newId;seat.geometry={...seat.geometry,y:(Number(seat.geometry?.y)||0)+gap*copyIndex};seatIds.push(seat.id);S.doc.objects.push(seat)});row.seat_ids=seatIds;S.doc.objects.push(row)}notice(count+' row copy/copies added.');dirty()}
+function sectionCurveControl(section){
+const wrap=document.createElement('div');wrap.className='sc-field sc-section-curve';
+const label=document.createElement('label');label.textContent='Boundary curve (-100 to 100)';
+const range=document.createElement('input');range.type='range';range.min='-100';range.max='100';range.step='1';range.value=String(Number(section.curve)||0);
+const value=document.createElement('output');value.className='sc-range-value';value.textContent=String(Number(section.curve)||0);
+let checkpointed=false;
+range.addEventListener('input',()=>{
+if(!checkpointed){checkpoint();checkpointed=true}
+section.curve=Number(range.value);value.textContent=String(section.curve);render(true);
+});
+range.addEventListener('change',()=>{
+if(checkpointed){checkpointed=false;dirty()}
+});
+wrap.append(label,range,value);return wrap;
+}
 function section3DRecord(section,create=false){
 const list=S.doc.pluginExtensions?.sections3D;
 const found=Array.isArray(list)?list.find(x=>x.sectionId===section.id):null;
@@ -252,7 +282,7 @@ return wrap;
 }
 function renderInspector(){const o=selected(),el=$('sc-inspector-fields');el.innerHTML='';const count=(S.selectedIds.length|| (o?1:0));$('sc-selection-type').textContent=count>1?count+' items selected':o?(o.type||'Section'):'Nothing selected';$('sc-duplicate').disabled=!o||count>1;$('sc-delete').disabled=!o||count>1;if(count>1){el.textContent='Multiple items selected. Drag any selected item to move the group; select one item to edit its properties.';return}if(!o){el.textContent='Select an object on the canvas to edit its properties.';return}
 if(!o.type){
-el.append(field('Section name','name',o.name),zoneControl(o),categoryControl(o));
+el.append(field('Section name','name',o.name),zoneControl(o),categoryControl(o));el.append(sectionCurveControl(o));
 const spatial=document.createElement('div');spatial.className='sc-inspector-group';const spatialTitle=document.createElement('strong');spatialTitle.textContent='3D height & seating slope';spatial.append(spatialTitle);
 const settings=section3DRecord(o,false);
 spatial.append(section3DPresetField(o,settings),section3DField('Seating slope (°)',o,'slopeDegrees',settings.slopeDegrees??0,'number',{min:0,max:45}),selectField('Tier','tier',String(settings.tier??0),[{value:'0',label:'Floor level'},{value:'1',label:'1 tier'},{value:'2',label:'2 tiers'},{value:'3',label:'3 tiers'}],(target,value)=>{section3DRecord(target,true).tier=Number(value)}),section3DField('Front elevation (m)',o,'frontElevationM',settings.frontElevationM??'','number',{min:0}));
@@ -415,7 +445,7 @@ if(!confirm('Delete floor "'+f.name+'" and its '+zones.length+' zone(s)?'))retur
 checkpoint();S.doc.floors=S.doc.floors.filter(x=>x.id!==f.id);S.doc.zones=S.doc.zones.filter(x=>x.floor_id!==f.id);S.floor=S.doc.floors[0].id;S.selected=null;dirty();
 }else{notice('Unknown action. Use rename-floor, add-zone, rename-zone, delete-zone, or delete-floor.',true)}
 }
-function hit(p){const q=world(p),insideBox=g=>{const cx=(Number(g.x)||0)+(Number(g.width)||0)/2,cy=(Number(g.y)||0)+(Number(g.height)||0)/2,a=-(Number(g.rotation)||0)*Math.PI/180,l=rotatePoint(q,cx,cy,a);return l.x>=(Number(g.x)||0)&&l.x<=(Number(g.x)||0)+(Number(g.width)||0)&&l.y>=(Number(g.y)||0)&&l.y<=(Number(g.y)||0)+(Number(g.height)||0)};for(const o of objects().slice().reverse()){const g=o.geometry||{};if(g.width&&insideBox(g))return o;if(o.type==='row'){if(q.x>=g.x&&q.x<=g.x+(g.width||0)&&Math.abs(q.y-g.y)<18)return o;for(const id of o.seat_ids||[]){const s=S.doc.objects.find(x=>x.id===id);if(s&&Math.hypot(q.x-s.geometry.x,q.y-s.geometry.y)<16)return s}}}for(const s of S.doc.sections.slice().reverse()){const g=s.geometry||{};if(s.floor_id!==floor()?.id)continue;if(Array.isArray(g.points)&&g.points.length>=3){let inside=false;for(let i=0,j=g.points.length-1;i<g.points.length;j=i++){const a=g.points[i],b=g.points[j];if(((a.y>q.y)!==(b.y>q.y))&&(q.x<(b.x-a.x)*(q.y-a.y)/(b.y-a.y)+a.x))inside=!inside}if(inside)return s}else if(g.width&&insideBox(g))return s}return null}
+function hit(p){const q=world(p),insideBox=g=>{const cx=(Number(g.x)||0)+(Number(g.width)||0)/2,cy=(Number(g.y)||0)+(Number(g.height)||0)/2,a=-(Number(g.rotation)||0)*Math.PI/180,l=rotatePoint(q,cx,cy,a);return l.x>=(Number(g.x)||0)&&l.x<=(Number(g.x)||0)+(Number(g.width)||0)&&l.y>=(Number(g.y)||0)&&l.y<=(Number(g.y)||0)+(Number(g.height)||0)};for(const o of objects().slice().reverse()){const g=o.geometry||{};if(g.width&&insideBox(g))return o;if(o.type==='row'){if(q.x>=g.x&&q.x<=g.x+(g.width||0)&&Math.abs(q.y-g.y)<18)return o;for(const id of o.seat_ids||[]){const s=S.doc.objects.find(x=>x.id===id);if(s&&Math.hypot(q.x-s.geometry.x,q.y-s.geometry.y)<16)return s}}}for(const s of S.doc.sections.slice().reverse()){const g=s.geometry||{};if(s.floor_id!==floor()?.id)continue;const boundary=sectionBoundaryPoints(s);if(boundary&&polygonGeometry?.containsPoint){if(polygonGeometry.containsPoint(q.x,q.y,boundary))return s}else if(Array.isArray(g.points)&&g.points.length>=3){let inside=false;for(let i=0,j=g.points.length-1;i<g.points.length;j=i++){const a=g.points[i],b=g.points[j];if(((a.y>q.y)!==(b.y>q.y))&&(q.x<(b.x-a.x)*(q.y-a.y)/(b.y-a.y)+a.x))inside=!inside}if(inside)return s}else if(g.width&&insideBox(g))return s}return null}
 function selectedPolygon(){const o=S.doc?.sections.find(x=>x.id===S.selected);return o&&Array.isArray(o.geometry?.points)?o:null}
 function polygonVertexAt(p){const o=selectedPolygon();if(!o)return -1;let best=-1,dist=12; o.geometry.points.forEach((pt,i)=>{const q=screen(pt),d=Math.hypot(q.x-p.x,q.y-p.y);if(d<dist){dist=d;best=i}});return best}
 function updatePolygonBounds(o){const pts=o.geometry.points,xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);o.geometry.x=Math.min(...xs);o.geometry.y=Math.min(...ys);o.geometry.width=Math.max(...xs)-o.geometry.x;o.geometry.height=Math.max(...ys)-o.geometry.y}
@@ -427,7 +457,7 @@ function placeRow(p){const f=floor();if(!f){notice('Add a floor and zone first.'
 function fillSelectedSection(){
 const section=selected();
 if(!section||section.type){notice('Select a section first.',true);return}
-const g=section.geometry||{},isPolygon=Array.isArray(g.points)&&g.points.length>=3;
+const g=section.geometry||{},isPolygon=Array.isArray(g.points)&&g.points.length>=3,curve=Number(section.curve)||0,isCurved=!isPolygon&&curve!==0;
 const x=Number(g.x)||0,y=Number(g.y)||0,w=Number(g.width)||0,h=Number(g.height)||0;
 if(!isPolygon&&(w<40||h<40)){notice('Give this section more width and height before filling it.',true);return}
 const rowsInput=prompt('Number of rows to create?','5');if(rowsInput===null)return;
@@ -441,9 +471,11 @@ const f=floor();if(!f){notice('Add a floor before filling a section.',true);retu
 const targetFloorId=section.floor_id||f.id;
 if(S.doc.objects.length+rows*(seats+1)>10000){notice('This fill would exceed the chart limit of 10,000 objects. Reduce the number of rows or seats.',true);return}
 let rowLayouts=[];
-if(isPolygon){
-if(!polygonGeometry||typeof polygonGeometry.planPolygonFill!=='function'){notice('Polygon placement tools are not available. Reload the editor and try again.',true);return}
-const plan=polygonGeometry.planPolygonFill(g.points,rows,seats,spacing,rowSpacing,16);
+if(isPolygon||isCurved){
+if(!polygonGeometry||typeof polygonGeometry.planPolygonFill!=='function'){notice('Boundary-aware placement tools are not available. Reload the editor and try again.',true);return}
+const boundary=isPolygon?g.points:polygonGeometry.curvedSectionPoints(x,y,w,h,curve,24);
+if(!boundary){notice('This section curve is invalid. Adjust the curve value before filling.',true);return}
+const plan=polygonGeometry.planPolygonFill(boundary,rows,seats,spacing,rowSpacing,16);
 if(!plan.ok){notice(plan.error||'The requested rows do not fit inside this polygon.',true);return}
 rowLayouts=plan.rows;
 }else{
@@ -451,7 +483,7 @@ if(neededWidth>w||neededHeight>h){notice('The requested grid does not fit inside
 const firstSeatCenterX=x+(w-rowSpan)/2,firstRowCenterY=y+(h-neededHeight)/2+8;
 for(let r=0;r<rows;r++)rowLayouts.push({firstSeatCenterX,centerY:firstRowCenterY+r*rowSpacing});
 }
-const confirmText='Create '+rows+' rows and '+(rows*seats)+' seats in '+(section.name||'this section')+'?'+(isPolygon?' Every seat footprint will be kept inside the polygon boundary.':'');
+const confirmText='Create '+rows+' rows and '+(rows*seats)+' seats in '+(section.name||'this section')+'?'+((isPolygon||isCurved)?' Every seat footprint will be kept inside the section boundary.':'');
 if(!confirm(confirmText))return;
 // Keep generated seat footprints clear of existing seats on the same floor. Nothing is
 // written to the chart until every new seat has passed this check.
@@ -495,7 +527,7 @@ if(section.category_id)row.category_id=section.category_id;
 S.doc.objects.push(row);lastRowId=rid;
 }
 S.selected=lastRowId;S.selectedIds=lastRowId?[lastRowId]:[];
-notice('Created '+rows+' rows and '+(rows*seats)+' linked seats'+(isPolygon?' inside the polygon boundary.':'.'));
+notice('Created '+rows+' rows and '+(rows*seats)+' linked seats'+((isPolygon||isCurved)?' inside the section boundary.':'.'));
 dirty();
 }
 function placeSeat(p){const f=floor();if(!f)return;const at=world(p);checkpoint();const id=uuid();S.doc.objects.push({id,type:'seat',label:'Seat '+(S.doc.objects.filter(x=>x.type==='seat').length+1),floor_id:f.id,geometry:{x:at.x,y:at.y,width:18,height:18,rotation:0}});S.selected=id;S.selectedIds=[id];dirty()}
