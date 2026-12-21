@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://seatcanvas.invalid/schemas/chart-v1.schema.json",
+  "$id": "urn:seatcanvas:chart:1",
   "title": "SeatCanvas canonical chart document v1",
   "type": "object",
   "additionalProperties": false,
