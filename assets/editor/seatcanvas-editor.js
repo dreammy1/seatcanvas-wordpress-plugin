@@ -213,26 +213,30 @@ const confirmText='Create '+rows+' rows and '+(rows*seats)+' seats in '+(section
 if(!confirm(confirmText))return;
 // Keep generated seats clear of existing seat centers on the same floor. Nothing is
 // written to the chart until every new seat has passed this check.
-const occupancy=new Map(),cellSize=32,minDistanceSquared=256;
+const occupancy=new Map(),cellSize=64;
+const existingSeats=S.doc.objects.filter(o=>o.type==='seat'&&(o.floor_id===targetFloorId||(!o.floor_id&&o.section_id===section.id))).map(o=>{
+const sg=o.geometry||{},sw=Number(sg.width)||16,sh=Number(sg.height)||16,sx=Number(sg.x),sy=Number(sg.y),rotation=(Number(sg.rotation)||0)*Math.PI/180;
+const cosine=Math.abs(Math.cos(rotation)),sine=Math.abs(Math.sin(rotation));
+return Number.isFinite(sx)&&Number.isFinite(sy)?{x:sx+sw/2,y:sy+sh/2,halfWidth:(cosine*sw+sine*sh)/2,halfHeight:(sine*sw+cosine*sh)/2}:null;
+}).filter(Boolean);
+const maxSeatHalf=existingSeats.reduce((max,p)=>Math.max(max,p.halfWidth,p.halfHeight),8);
+const searchCells=Math.max(1,Math.ceil((8+maxSeatHalf)/cellSize)+1);
 const cellKey=(cx,cy)=>Math.floor(cx/cellSize)+','+Math.floor(cy/cellSize);
-const addOccupied=(cx,cy)=>{const key=cellKey(cx,cy),bucket=occupancy.get(key)||[];bucket.push({x:cx,y:cy});occupancy.set(key,bucket)};
+const addOccupied=(cx,cy,halfWidth=8,halfHeight=8)=>{const key=cellKey(cx,cy),bucket=occupancy.get(key)||[];bucket.push({x:cx,y:cy,halfWidth,halfHeight});occupancy.set(key,bucket)};
 const collides=(cx,cy)=>{
 const gx=Math.floor(cx/cellSize),gy=Math.floor(cy/cellSize);
-for(let ox=-1;ox<=1;ox++)for(let oy=-1;oy<=1;oy++){
+for(let ox=-searchCells;ox<=searchCells;ox++)for(let oy=-searchCells;oy<=searchCells;oy++){
 const bucket=occupancy.get((gx+ox)+','+(gy+oy))||[];
-for(const p of bucket){const dx=p.x-cx,dy=p.y-cy;if(dx*dx+dy*dy<minDistanceSquared)return true}
+for(const p of bucket){if(Math.abs(p.x-cx)<8+p.halfWidth&&Math.abs(p.y-cy)<8+p.halfHeight)return true}
 }
 return false;
 };
-S.doc.objects.filter(o=>o.type==='seat'&&(o.floor_id===targetFloorId||(!o.floor_id&&o.section_id===section.id))).forEach(o=>{
-const sg=o.geometry||{},sw=Number(sg.width)||16,sh=Number(sg.height)||16,sx=Number(sg.x),sy=Number(sg.y);
-if(Number.isFinite(sx)&&Number.isFinite(sy))addOccupied(sx+sw/2,sy+sh/2);
-});
+existingSeats.forEach(p=>addOccupied(p.x,p.y,p.halfWidth,p.halfHeight));
 for(let r=0;r<rowLayouts.length;r++){
 for(let c=0;c<seats;c++){
 const cx=rowLayouts[r].firstSeatCenterX+c*spacing,cy=rowLayouts[r].centerY;
 if(collides(cx,cy)){notice('Row '+(r+1)+' would overlap an existing seat. No changes were made; move the existing seats or adjust the fill spacing.',true);return}
-addOccupied(cx,cy);
+addOccupied(cx,cy,8,8);
 }
 }
 const existingRows=S.doc.objects.filter(o=>o.type==='row'&&o.section_id===section.id).length;
