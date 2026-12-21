@@ -10,7 +10,7 @@ Use `docs/product/editor-designer-panel-requirements.md` and `docs/product/front
 - Responsive WordPress editor shell and chart picker.
 - Polygon vertex insertion/deletion and single-object resize/rotate handles.
 - Contextual inspectors for sections, rows, seats, tables, booths, stages, aisles and entrances.
-- Table placement with linked chair objects; booth placement.
+- Table placement with linked chair objects; booth placement; General Admission, aisle and entrance placement.
 - General Admission placement with canonical schema-v1 capacity, accessible-capacity, per-order limit and entry-label fields; G keyboard shortcut.
 - Authenticated chart list/create/load using the SC-03 REST API.
 - 2D canvas with fit, zoom, pan, rectangular and polygon section drawing, stage drawing, row/seat placement and selection.
