@@ -257,4 +257,58 @@ class SeatCanvas_Foundation_Test extends WP_UnitTestCase {
 		$this->assertWPError( SeatCanvas\Chart_Validator::validate( $document, 'Out of range curve' ) );
 	}
 
+
+	private function seatcanvas_cutout_fixture() {
+		$document = $this->seatcanvas_extension_fixture();
+		$document['sections'][0]['geometry'] = array(
+			'x' => 0,
+			'y' => 0,
+			'width' => 400,
+			'height' => 200,
+			'rotation' => 0,
+			'cutouts' => array(
+				array( 'id' => '550e8400-e29b-41d4-a716-446655440105', 'type' => 'rect', 'x' => 0.1, 'y' => 0.1, 'width' => 0.2, 'height' => 0.2 ),
+				array( 'id' => '550e8400-e29b-41d4-a716-446655440106', 'type' => 'round', 'x' => 0.7, 'y' => 0.7, 'width' => 0.2, 'height' => 0.2 ),
+			),
+		);
+		return $document;
+	}
+
+	public function test_chart_validator_accepts_rectangular_and_round_section_cutouts() {
+		$document = $this->seatcanvas_cutout_fixture();
+		$result = SeatCanvas\\Chart_Validator::validate( $document, 'Section cut-outs' );
+		$this->assertNotWPError( $result );
+		$this->assertSame( 'rect', $result['sections'][0]['geometry']['cutouts'][0]['type'] );
+		$this->assertSame( 'round', $result['sections'][0]['geometry']['cutouts'][1]['type'] );
+	}
+
+	public function test_chart_validator_rejects_cutouts_outside_parent_section() {
+		$document = $this->seatcanvas_cutout_fixture();
+		$document['sections'][0]['geometry']['cutouts'][0]['x'] = 0.9;
+		$this->assertWPError( SeatCanvas\\Chart_Validator::validate( $document, 'Cut-out outside section' ) );
+	}
+
+	public function test_chart_validator_rejects_overlapping_section_cutouts() {
+		$document = $this->seatcanvas_cutout_fixture();
+		$document['sections'][0]['geometry']['cutouts'][1]['x'] = 0.2;
+		$document['sections'][0]['geometry']['cutouts'][1]['y'] = 0.2;
+		$this->assertWPError( SeatCanvas\\Chart_Validator::validate( $document, 'Overlapping cut-outs' ) );
+	}
+
+	public function test_chart_validator_rejects_cutouts_on_polygon_curved_or_rotated_sections() {
+		$document = $this->seatcanvas_cutout_fixture();
+		$document['sections'][0]['geometry']['points'] = array(
+			array( 'x' => 0, 'y' => 0 ),
+			array( 'x' => 400, 'y' => 0 ),
+			array( 'x' => 400, 'y' => 200 ),
+		);
+		$this->assertWPError( SeatCanvas\\Chart_Validator::validate( $document, 'Polygon cut-outs' ) );
+		unset( $document['sections'][0]['geometry']['points'] );
+		$document['sections'][0]['curve'] = 10;
+		$this->assertWPError( SeatCanvas\\Chart_Validator::validate( $document, 'Curved cut-outs' ) );
+		unset( $document['sections'][0]['curve'] );
+		$document['sections'][0]['geometry']['rotation'] = 15;
+		$this->assertWPError( SeatCanvas\\Chart_Validator::validate( $document, 'Rotated cut-outs' ) );
+	}
+
 }
