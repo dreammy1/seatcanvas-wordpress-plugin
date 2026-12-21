@@ -316,11 +316,26 @@ if(cutouts.length){
 const list=document.createElement('div');list.className='sc-section-cutout-list';
 cutouts.forEach((cutout,index)=>{
 const item=document.createElement('div');item.className='sc-section-cutout-item';
-const label=document.createElement('span');label.textContent=(index+1)+'. '+(cutout.type==='round'?'Round':'Rectangle')+' empty space';
+const label=document.createElement('strong');label.textContent=(index+1)+'. '+(cutout.type==='round'?'Round':'Rectangle')+' empty space';
+const controls=document.createElement('div');controls.className='sc-section-cutout-fields';
+['x','y','width','height'].forEach(key=>{
+const fieldWrap=document.createElement('label');fieldWrap.textContent=key.toUpperCase();
+const input=document.createElement('input');input.type='number';input.min=key==='width'||key==='height'?'0.01':'0';input.max='1';input.step='0.01';input.value=String(cutout[key]);input.setAttribute('aria-label','Cut-out '+(index+1)+' '+key);
+input.addEventListener('change',()=>{
+const candidate={...cutout,[key]:Number(input.value)};
+const next=cutouts.map(existing=>existing.id===cutout.id?candidate:existing);
+const checked=polygonGeometry?.cutoutsValid?.(next)||{ok:false,error:'Cut-out geometry validation is unavailable.'};
+if(!checked.ok){notice(checked.error,true);input.value=String(cutout[key]);return}
+const overlappingSeat=S.doc.objects.find(o=>o.type==='seat'&&o.section_id===section.id&&polygonGeometry?.seatFootprintIntersectsCutout(o.geometry,candidate,g));
+if(overlappingSeat){notice('This cut-out would cover an existing seat. Move or delete that seat first.',true);input.value=String(cutout[key]);return}
+checkpoint();Object.assign(cutout,candidate);dirty();render();
+});
+fieldWrap.append(input);controls.append(fieldWrap);
+});
 const remove=document.createElement('button');remove.type='button';remove.className='button-link-delete';remove.textContent='Remove';remove.onclick=()=>{
 checkpoint();g.cutouts=cutouts.filter(c=>c.id!==cutout.id);if(!g.cutouts.length)delete g.cutouts;dirty();
 };
-item.append(label,remove);list.append(item);
+item.append(label,controls,remove);list.append(item);
 });
 wrap.append(list);
 }
