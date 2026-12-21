@@ -67,6 +67,11 @@ const key=cutout.id.toLowerCase();
 if(ids.has(key))errors.push('Duplicate element ID: '+cutout.id);
 ids.set(key,'cutouts');records.set(key,cutout);
 });
+if(polygonGeometry?.seatFootprintIntersectsCutout){
+d.objects.filter(seat=>isRecord(seat)&&seat.type==='seat'&&String(seat.section_id||'').toLowerCase()===String(section.id).toLowerCase()).forEach(seat=>{
+if(cutouts.some(cutout=>polygonGeometry.seatFootprintIntersectsCutout(seat.geometry,cutout,section.geometry)))errors.push('A section cut-out cannot cover an existing seat.');
+});
+}
 }
 }
 if(section.zone_id!==undefined&&section.zone_id!==null&&section.zone_id!==''){
