@@ -104,6 +104,9 @@ final class Chart_Validator {
 			}
 			$cutout_boxes = array();
 			foreach ( $cutouts as $cutout ) {
+				if ( ! is_array( $cutout ) || array_diff( array_keys( $cutout ), array( 'id', 'type', 'x', 'y', 'width', 'height' ) ) ) {
+					return new \WP_Error( 'seatcanvas_invalid_cutout_fields', __( 'Cut-outs contain an unsupported field or value.', 'seatcanvas' ) );
+				}
 				if ( ! is_array( $cutout ) || empty( $cutout['id'] ) || ! preg_match( self::ID_PATTERN, (string) $cutout['id'] ) ) {
 					return new \WP_Error( 'seatcanvas_invalid_cutout_id', __( 'Every cut-out requires a valid UUID.', 'seatcanvas' ) );
 				}
@@ -133,6 +136,39 @@ final class Chart_Validator {
 					}
 				}
 				$cutout_boxes[] = array( 'x' => $x, 'y' => $y, 'width' => $width, 'height' => $height );
+				$cutout_left = (float) $geometry['x'] + $x * (float) $geometry['width'];
+				$cutout_top = (float) $geometry['y'] + $y * (float) $geometry['height'];
+				$cutout_width = $width * (float) $geometry['width'];
+				$cutout_height = $height * (float) $geometry['height'];
+				foreach ( $document['objects'] as $seat ) {
+					if ( empty( $seat['type'] ) || 'seat' !== $seat['type'] || empty( $seat['section_id'] ) || strtolower( (string) $section['id'] ) !== strtolower( (string) $seat['section_id'] ) || empty( $seat['geometry'] ) || ! is_array( $seat['geometry'] ) ) {
+						continue;
+					}
+					$seat_geometry = $seat['geometry'];
+					if ( ! isset( $seat_geometry['x'], $seat_geometry['y'] ) || ! is_numeric( $seat_geometry['x'] ) || ! is_numeric( $seat_geometry['y'] ) || ! is_finite( (float) $seat_geometry['x'] ) || ! is_finite( (float) $seat_geometry['y'] ) ) {
+						continue;
+					}
+					$seat_width = isset( $seat_geometry['width'] ) && is_numeric( $seat_geometry['width'] ) ? (float) $seat_geometry['width'] : 0.0;
+					$seat_height = isset( $seat_geometry['height'] ) && is_numeric( $seat_geometry['height'] ) ? (float) $seat_geometry['height'] : 0.0;
+					$angle = isset( $seat_geometry['rotation'] ) && is_numeric( $seat_geometry['rotation'] ) ? deg2rad( (float) $seat_geometry['rotation'] ) : 0.0;
+					$half_width = ( abs( cos( $angle ) ) * $seat_width + abs( sin( $angle ) ) * $seat_height ) / 2;
+					$half_height = ( abs( sin( $angle ) ) * $seat_width + abs( cos( $angle ) ) * $seat_height ) / 2;
+					$center_x = (float) $seat_geometry['x'] + $seat_width / 2;
+					$center_y = (float) $seat_geometry['y'] + $seat_height / 2;
+					$nearest_x = max( $center_x - $half_width, min( $cutout_left + $cutout_width / 2, $center_x + $half_width ) );
+					$nearest_y = max( $center_y - $half_height, min( $cutout_top + $cutout_height / 2, $center_y + $half_height ) );
+					if ( 'rect' === $cutout['type'] ) {
+						$intersects = $center_x + $half_width > $cutout_left && $center_x - $half_width < $cutout_left + $cutout_width && $center_y + $half_height > $cutout_top && $center_y - $half_height < $cutout_top + $cutout_height;
+					} else {
+						$radius_x = $cutout_width / 2;
+						$radius_y = $cutout_height / 2;
+						$distance = ( ( $nearest_x - ( $cutout_left + $radius_x ) ) ** 2 / ( $radius_x ** 2 ) ) + ( ( $nearest_y - ( $cutout_top + $radius_y ) ) ** 2 / ( $radius_y ** 2 ) );
+						$intersects = $distance <= 1;
+					}
+					if ( $intersects ) {
+						return new \WP_Error( 'seatcanvas_cutout_intersects_seat', __( 'A section cut-out cannot cover an existing seat.', 'seatcanvas' ) );
+					}
+				}
 			}
 		}
 		$valid_types = array( 'seat', 'row', 'table', 'booth', 'general_admission', 'aisle', 'stage', 'shape', 'label', 'entrance', 'wayfinding' );
