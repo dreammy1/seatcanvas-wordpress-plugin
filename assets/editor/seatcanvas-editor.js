@@ -43,7 +43,7 @@ const floors=new Map(d.floors.filter(isRecord).map(x=>[String(x.id||'').toLowerC
 const zones=new Map(d.zones.filter(isRecord).map(x=>[String(x.id||'').toLowerCase(),x]));
 const sections=new Map(d.sections.filter(isRecord).map(x=>[String(x.id||'').toLowerCase(),x]));
 const categories=new Map((Array.isArray(d.metadata.categories)?d.metadata.categories:[]).filter(isRecord).map(x=>[x.id,x]));
-const validTypes=['seat','row','table','booth','general_admission','aisle','stage','shape','label','entrance'];
+const validTypes=['seat','row','table','booth','general_admission','aisle','stage','shape','label','entrance','wayfinding'];
 const checkReference=(item,field,targetGroup,targetMap,required=false)=>{
 if(required&&(item[field]===undefined||item[field]===null||item[field]==='')){errors.push('Every '+targetGroup.slice(0,-1)+' record requires '+field+'.');return}
 if(item[field]!==undefined&&item[field]!==null&&item[field]!==''&&!targetMap.has(String(item[field]).toLowerCase()))errors.push('The '+field+' reference must point to an existing '+targetGroup+' record.');
@@ -88,6 +88,15 @@ if(o.max_per_order!==undefined&&(!Number.isInteger(o.max_per_order)||o.max_per_o
 const min=o.min_per_order===undefined?1:o.min_per_order,max=o.max_per_order===undefined?o.capacity:o.max_per_order;
 if(Number.isInteger(min)&&Number.isInteger(max)&&min>max)errors.push('General Admission "'+(o.label||o.id)+'" has a minimum above its maximum.');
 }
+if(o.type==='wayfinding'){
+const types=['gate','step_free_route','exit','stairs','lift','toilet','other'];
+if(!types.includes(o.wayfinding_type))errors.push('Wayfinding objects need a supported wayfinding type.');
+if(o.wayfinding_type==='step_free_route'){
+const points=g.points;
+if(!Array.isArray(points)||points.length<2)errors.push('A step-free route needs at least two coordinate points.');
+else if(points.some(p=>!isRecord(p)||!isFiniteNumber(p.x)||!isFiniteNumber(p.y)))errors.push('Step-free route points must have finite x and y coordinates.');
+}
+}
 if(o.entry_label!==undefined&&(typeof o.entry_label!=='string'||o.entry_label.length>80))errors.push('Entry label cannot exceed 80 characters.');
 if(o.category_id&&!categories.has(o.category_id))warnings.push('Object "'+(o.label||o.id)+'" uses a category that is not in the chart category list.');
 if(o.type==='row'&&Array.isArray(o.seat_ids)){
@@ -99,6 +108,37 @@ rowSeats.forEach(seat=>{if(seat.row_id&&String(seat.row_id).toLowerCase()!==Stri
 }
 if(o.type==='seat'&&o.row_id){const row=objects.get(String(o.row_id).toLowerCase());if(row&&Array.isArray(row.seat_ids)&&!row.seat_ids.some(id=>String(id).toLowerCase()===String(o.id).toLowerCase()))errors.push('Seat "'+(o.label||o.id)+'" is not listed by its parent row.')}
 });
+if(d.pluginExtensions!==undefined){
+const ext=d.pluginExtensions;
+if(!isRecord(ext))errors.push('Chart pluginExtensions must be an object.');
+else{
+const fp=ext.focalPoint;
+if(fp!==undefined&&(!isRecord(fp)||!['x','y','z'].every(k=>isFiniteNumber(fp[k]))))errors.push('Focal point must contain finite x, y and z coordinates.');
+const validSeatTypes=['standard','wheelchair','companion','aisle_transfer','limited_view','premium'];
+if(ext.seatAttributes!==undefined){
+if(!isRecord(ext.seatAttributes))errors.push('Seat attributes must be an object keyed by seat UUID.');
+else Object.entries(ext.seatAttributes).forEach(([seatId,attributes])=>{
+const seat=objects.get(String(seatId).toLowerCase());
+if(!idPattern.test(seatId)||!seat||seat.type!=='seat'||!isRecord(attributes)){errors.push('Seat attributes must reference an existing seat object by UUID.');return}
+if(attributes.types!==undefined){
+if(!Array.isArray(attributes.types)||attributes.types.some(v=>typeof v!=='string'||!validSeatTypes.includes(v))||new Set(attributes.types).size!==attributes.types.length)errors.push('Seat types contain an unsupported or duplicate value.');
+}
+if(attributes.aisle!==undefined&&typeof attributes.aisle!=='boolean')errors.push('The aisle seat attribute must be a boolean.');
+if(attributes.viewFromSeatUrl!==undefined&&attributes.viewFromSeatUrl!==null&&(typeof attributes.viewFromSeatUrl!=='string'||attributes.viewFromSeatUrl.length>2048))errors.push('The view-from-seat URL must be null or a string up to 2,048 characters.');
+});
+}
+if(ext.sections3D!==undefined){
+if(!Array.isArray(ext.sections3D))errors.push('Section 3D settings must be an array.');
+else ext.sections3D.forEach(settings=>{
+if(!isRecord(settings)||typeof settings.sectionId!=='string'||!sections.has(settings.sectionId.toLowerCase())){errors.push('Each section 3D settings record must reference an existing section.');return}
+if(settings.tier!==undefined&&(!Number.isInteger(settings.tier)||settings.tier<0||settings.tier>3))errors.push('Section tier must be an integer from zero to three.');
+if(settings.slopePreset!==undefined&&!['flat','gentle','stadium','steep'].includes(settings.slopePreset))errors.push('Section slope preset is unsupported.');
+if(settings.slopeDegrees!==undefined&&(!isFiniteNumber(settings.slopeDegrees)||Number(settings.slopeDegrees)<0||Number(settings.slopeDegrees)>45))errors.push('Section slope must be between zero and 45 degrees.');
+if(settings.frontElevationM!==undefined&&(!isFiniteNumber(settings.frontElevationM)||Number(settings.frontElevationM)<0))errors.push('Section front elevation must be a nonnegative finite number.');
+});
+}
+}
+}
 return{errors:[...new Set(errors)],warnings:[...new Set(warnings)]};
 }
 function updateValidationChip(){const el=$('sc-validation-chip');if(!el||!S.doc)return;const v=validateChart(),n=v.errors.length,w=v.warnings.length;el.textContent=n?n+' issue'+(n===1?'':'s'):w?w+' warning'+(w===1?'':'s'):'Valid';el.className='button sc-validation-chip '+(n?'is-invalid':w?'is-warning':'is-valid');el.setAttribute('aria-label',n+' validation issues and '+w+' warnings. Activate for details.')}function checkpoint(){S.undo.push(copy(S.doc));if(S.undo.length>50)S.undo.shift();S.redo=[];historyButtons()}
