@@ -22,6 +22,7 @@ class SeatCanvas_Hockey_Arena_Importer_Test extends WP_UnitTestCase {
 		$this->assertFalse( $preview['can_commit'] );
 		$this->assertFalse( $preview['commit_supported'] );
 		$this->assertSame( 12, $preview['counts']['seats_described'] );
+		$this->assertSame( 15, $preview['estimated_canonical_object_count'] );
 		$this->assertSame( 'z-lower', $preview['floor_mapping_required'][0]['zone_id'] );
 	}
 	public function test_preview_accepts_confirmed_floor_mapping_but_never_claims_commit_support() {
