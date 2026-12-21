@@ -382,8 +382,8 @@ drag.changed.add(entry.id);
 S.dirty=true;return true;
 }
 function setFocalPoint(p){
-const f=world(p);S.doc.pluginExtensions=S.doc.pluginExtensions||{};
-checkpoint();S.doc.pluginExtensions.focalPoint={x:f.x,y:f.y,z:0};tool('select');notice('Focal point updated. Seating and the future 3D renderer can use this shared anchor.');dirty();
+const f=world(p);checkpoint();S.doc.pluginExtensions=S.doc.pluginExtensions||{};
+S.doc.pluginExtensions.focalPoint={x:f.x,y:f.y,z:0};tool('select');notice('Focal point updated. Seating and the future 3D renderer can use this shared anchor.');dirty();
 }
 function createWayfinding(start,end=null){
 const f=floor();if(!f){notice('Add a floor before placing wayfinding.',true);return}
