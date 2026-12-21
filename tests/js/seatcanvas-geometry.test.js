@@ -69,3 +69,15 @@ test('bulk fill uses curved section boundary points for inward and outward bends
     }
   }
 });
+
+test('rotates curved section boundaries around their center', () => {
+  const unrotated = curvedSectionPoints(0, 0, 300, 120, 75, 24, 0);
+  const rotated = curvedSectionPoints(0, 0, 300, 120, 75, 24, 90);
+  assert.equal(rotated.length, unrotated.length);
+  const center = {x:150,y:60};
+  const original = unrotated[12];
+  const actual = rotated[12];
+  const dx = original.x-center.x, dy=original.y-center.y;
+  assert.ok(Math.abs(actual.x-(center.x-dy))<0.001);
+  assert.ok(Math.abs(actual.y-(center.y+dx))<0.001);
+});
