@@ -65,7 +65,7 @@ final class Editor_Admin {
 							<button type="button" class="sc-tool" data-tool="stage" title="Stage / focal point (F)" aria-pressed="false">▰ <small>F</small><b><?php esc_html_e( 'Stage', 'seatcanvas' ); ?></b></button>
 							<button type="button" class="sc-tool" data-tool="label" title="Text (X)" aria-pressed="false">T <small>X</small><b><?php esc_html_e( 'Text', 'seatcanvas' ); ?></b></button>
 						</div>
-						<div class="sc-tool-group"><span><?php esc_html_e( 'VIEW', 'seatcanvas' ); ?></span><button type="button" class="button" id="sc-fit"><?php esc_html_e( 'Fit canvas', 'seatcanvas' ); ?></button><button type="button" class="button" id="sc-add-floor"><?php esc_html_e( '+ Floor & zone', 'seatcanvas' ); ?></button></div>
+						<div class="sc-tool-group"><span><?php esc_html_e( 'VIEW', 'seatcanvas' ); ?></span><button type="button" class="button" id="sc-fit"><?php esc_html_e( 'Fit canvas', 'seatcanvas' ); ?></button><button type="button" class="button" id="sc-add-floor"><?php esc_html_e( '+ Floor & zone', 'seatcanvas' ); ?></button><button type="button" class="button" id="sc-manage-floor"><?php esc_html_e( 'Manage floor / zone', 'seatcanvas' ); ?></button></div>
 					</aside>
 					<main class="sc-canvas-area">
 						<div class="sc-canvas-toolbar"><span id="sc-tool-hint"><?php esc_html_e( 'Select objects or choose a drawing tool.', 'seatcanvas' ); ?></span><div><button type="button" class="button" id="sc-zoom-out" aria-label="<?php esc_attr_e( 'Zoom out', 'seatcanvas' ); ?>">−</button><span id="sc-zoom-level">100%</span><button type="button" class="button" id="sc-zoom-in" aria-label="<?php esc_attr_e( 'Zoom in', 'seatcanvas' ); ?>">+</button></div></div>
