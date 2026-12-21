@@ -2,24 +2,30 @@
 
 ![SeatCanvas premium 3D logo mark](assets/seatcanvas-logo-mark-3d.png)
 
-SeatCanvas is being developed as a standalone WordPress plugin for reusable seating charts and accessible buyer-facing 2D/3D seat experiences. The standalone plugin is built first. LatePoint and other booking integrations are deferred until the final project phase and are not required to install, activate, or use the standalone core.
+SeatCanvas is a standalone-first WordPress plugin for creating reusable seating charts and delivering accessible buyer-facing 2D/3D seat previews and selection. The editor, chart lifecycle, buyer preview and SeatCanvas-owned inventory must work without any booking plugin. LatePoint integration is deferred to the final project phase.
 
 ## Current implementation status
 
-The first foundation branch includes the plugin bootstrap, versioned plugin-owned database tables, administrator capabilities, chart draft/revision persistence, an initial admin dashboard/settings page, authenticated REST routes and WordPress integration tests. The full visual editor, buyer picker, inventory/holds and 3D renderer are not implemented yet.
+The SC-01 foundation branch adds the plugin bootstrap, versioned plugin-owned database tables, administrator capabilities, chart draft/revision persistence, an initial admin dashboard/settings page, authenticated REST routes and WordPress integration tests. Static PHP syntax and Composer checks have passed. WordPress activation/runtime and PHPUnit have not yet been executed because no isolated WordPress test environment is connected. The visual editor, buyer picker, inventory/holds and 3D renderer are subsequent phases.
 
 ## Install and development
 
-- The plugin entry point is seatcanvas.php at the repository root.
+- The plugin entry point is `seatcanvas.php` at the repository root.
 - Requires WordPress 6.2+ and PHP 7.4+.
-- Install by placing the repository contents in wp-content/plugins/seatcanvas/ and activating SeatCanvas in WordPress.
+- Install by placing the repository contents in `wp-content/plugins/seatcanvas/` and activating SeatCanvas in WordPress.
 - Deactivation preserves all SeatCanvas data. No destructive uninstall routine is included.
-- Install development dependencies with composer install.
-- Configure the WordPress PHPUnit test suite and set WP_TESTS_DIR, then run composer test.
+- Install development dependencies with `composer install`.
+- Configure the WordPress PHPUnit test suite and set `WP_TESTS_DIR`, then run `composer test`.
 
-## Project documentation
+## Product specifications
 
-- [Bengali development plan](docs/seatcanvas-wordpress-plugin-development-plan-bn.md)
+- [Standalone-first roadmap amendment](docs/standalone-roadmap-amendment.md) — authoritative phases, boundaries and acceptance gates.
+- [Editor Designer Panel specification](docs/editor-designer-panel-plan.md) — editor workspace, tools/shortcuts, inspectors, geometry, categories, accessibility, templates, import/export and lifecycle.
+- [Frontend Buyer 2D/3D specification](docs/frontend-3d-buyer-ux-plan.md) — buyer map, responsive HUD, 3D progressive enhancement, seat details, selection, accessibility and performance.
+- [Bengali development plan](docs/seatcanvas-wordpress-plugin-development-plan-bn.md) — original product/technical plan, subject to standalone-first amendment.
+
+## Project workflow
+
 - [Coding agent instructions](AGENTS.md)
 - [Project manager instructions](PROJECT_MANAGER_AGENT.md)
 - [Task board](docs/TASKS.md)
@@ -28,13 +34,13 @@ The first foundation branch includes the plugin bootstrap, versioned plugin-owne
 
 ## Brand assets
 
-- assets/seatcanvas-logo-mark-3d.png — primary transparent 3D symbol.
-- assets/seatcanvas-logo-mark-compact.png — compact transparent app/icon variant.
+- `assets/seatcanvas-logo-mark-3d.png` — primary transparent 3D symbol.
+- `assets/seatcanvas-logo-mark-compact.png` — compact transparent app/icon variant.
 
-Both files are symbol marks without generated lettering. Render the exact SeatCanvas wordmark as normal text in product interfaces and documentation.
+Both are symbol marks without generated lettering. Render the exact `SeatCanvas` wordmark as normal text.
 
 ## Working agreement
 
-Implementation work uses task-specific branches and pull requests. Run available checks, record exact results in a dated report, and request review before merging. Do not commit credentials, WordPress configuration, private customer data, or vendor plugin archives.
+Work on task-specific branches, run relevant checks, write dated development reports, push branches and open pull requests. Never commit credentials, WordPress configuration, private customer data, or vendor plugin archives. Do not push directly to `main`.
 
 The final plugin license has not been selected. No license file or distribution terms are implied by this repository.
