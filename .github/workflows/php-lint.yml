@@ -1,4 +1,4 @@
-name: SeatCanvas PHP checks
+name: SeatCanvas code checks
 
 on:
   push:
@@ -10,8 +10,8 @@ on:
       - main
 
 jobs:
-  php-lint:
-    name: PHP syntax and Composer validation
+  code-checks:
+    name: PHP, JavaScript syntax and Composer validation
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,5 +22,11 @@ jobs:
           tools: composer:v2
       - name: Lint PHP files
         run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check editor JavaScript syntax
+        run: node --check assets/editor/seatcanvas-editor.js
       - name: Validate Composer manifest
         run: composer validate --no-check-publish
