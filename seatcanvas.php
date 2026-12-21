@@ -23,4 +23,4 @@ require_once SEATCANVAS_PATH . 'includes/class-seatcanvas-rest-controller.php';
 require_once SEATCANVAS_PATH . 'includes/class-seatcanvas.php';
 register_activation_hook( __FILE__, array( 'SeatCanvas\\Activator', 'activate' ) );
 register_deactivation_hook( __FILE__, array( 'SeatCanvas\\Activator', 'deactivate' ) );
-add_action( 'plugins_loaded', static function () { SeatCanvas\\Plugin::instance()->boot(); } );
+add_action( 'plugins_loaded', static function () { SeatCanvas\Plugin::instance()->boot(); } );
