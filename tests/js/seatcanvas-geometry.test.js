@@ -92,13 +92,13 @@ test('maps normalized rectangular and round cut-outs into parent section coordin
   assert.equal(pointInSectionCutout(150,80,validRectCutout,cutoutSection),true);
   assert.equal(pointInSectionCutout(250,150,validRectCutout,cutoutSection),false);
   assert.equal(pointInSectionCutout(460,210,validRoundCutout,cutoutSection),true);
-  assert.equal(pointInSectionCutout(400,210,validRoundCutout,cutoutSection),false);
+  assert.equal(pointInSectionCutout(379,210,validRoundCutout,cutoutSection),false);
 });
 
 test('rejects seat footprints that intersect rectangular or round cut-outs', () => {
   const rectSeat = {x:145,y:75,width:16,height:16,rotation:0};
   const safeSeat = {x:250,y:100,width:16,height:16,rotation:0};
-  const roundSeat = {x:450,y:190,width:16,height:16,rotation:0};
+  const roundSeat = {x:414,y:194,width:16,height:16,rotation:0};
   assert.equal(seatFootprintIntersectsCutout(rectSeat,validRectCutout,cutoutSection),true);
   assert.equal(seatFootprintIntersectsCutout(safeSeat,validRectCutout,cutoutSection),false);
   assert.equal(seatFootprintIntersectsCutout(roundSeat,validRoundCutout,cutoutSection),true);
@@ -110,4 +110,5 @@ test('validates cut-out UUIDs, bounds, types and non-overlap', () => {
   assert.equal(cutoutsValid([{...validRectCutout},{...validRoundCutout,x:.2,y:.2,width:.2,height:.2}]).ok,false);
   assert.equal(cutoutsValid([{...validRectCutout,id:'not-a-uuid'}]).ok,false);
   assert.equal(cutoutsValid([{...validRectCutout,type:'ellipse'}]).ok,false);
+  assert.equal(cutoutsValid([{...validRectCutout,unexpected:true}]).ok,false);
 });
