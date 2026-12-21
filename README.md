@@ -17,7 +17,7 @@ The first foundation branch includes the plugin bootstrap, versioned plugin-owne
 - Install development dependencies with composer install.
 - Configure the WordPress PHPUnit test suite and set WP_TESTS_DIR, then run composer test.
 
-## Project documentation
+## Canonical chart data\n\nThe editor and buyer renderers share the versioned chart contract in [canonical chart schema v1](docs/architecture/canonical-chart-schema-v1.md) and its [machine-readable JSON Schema](schemas/seatcanvas-chart-v1.schema.json). Live inventory, holds, purchases and payment data are deliberately excluded from chart geometry.\n\n## Project documentation
 
 - [Bengali development plan](docs/seatcanvas-wordpress-plugin-development-plan-bn.md)
 - [Coding agent instructions](AGENTS.md)
