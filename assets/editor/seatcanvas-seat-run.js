@@ -6,7 +6,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const IDENTITY_VERSION = 1;
+  const KEY_VERSION = 1;
   const MAX_SEATS_PER_RUN = 100000;
   const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -68,12 +68,12 @@
     return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
   }
 
-  function seatId(rowId, ordinal) {
+  function derivedSeatKey(rowId, ordinal) {
     if (typeof rowId !== 'string' || !UUID_PATTERN.test(rowId)) throw new TypeError('A virtual seat requires a valid canonical row UUID.');
     if (!Number.isSafeInteger(ordinal) || ordinal < 0 || ordinal >= MAX_SEATS_PER_RUN) {
       throw new RangeError('Seat ordinal is outside the supported row-run range.');
     }
-    const name = 'seatcanvas:virtual-seat:v' + IDENTITY_VERSION + ':' + ordinal;
+    const name = 'seatcanvas:virtual-seat:v' + KEY_VERSION + ':' + ordinal;
     const digest = sha1(uuidBytes(rowId.toLowerCase()).concat(utf8Bytes(name))).slice(0, 16);
     digest[6] = (digest[6] & 0x0f) | 0x50;
     digest[8] = (digest[8] & 0x3f) | 0x80;
@@ -88,9 +88,9 @@
     }
     if (!UUID_PATTERN.test(row.id)) throw new TypeError('A virtual seat requires a valid canonical row UUID.');
     for (let ordinal = 0; ordinal < row.seat_count; ordinal++) {
-      yield { id: seatId(row.id, ordinal), row_id: row.id.toLowerCase(), ordinal };
+      yield { key: derivedSeatKey(row.id, ordinal), row_id: row.id.toLowerCase(), ordinal };
     }
   }
 
-  return Object.freeze({ IDENTITY_VERSION, MAX_SEATS_PER_RUN, seatId, virtualSeats });
+  return Object.freeze({ KEY_VERSION, MAX_SEATS_PER_RUN, derivedSeatKey, virtualSeats });
 });
