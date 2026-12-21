@@ -188,18 +188,19 @@ if(!section||section.type){notice('Select a rectangular section first.',true);re
 if(Array.isArray(section.geometry?.points)){notice('Bulk fill currently supports rectangular sections only; polygon fill needs a boundary-aware placement preview.',true);return}
 const g=section.geometry||{},x=Number(g.x)||0,y=Number(g.y)||0,w=Number(g.width)||0,h=Number(g.height)||0;
 if(w<40||h<40){notice('Give this section more width and height before filling it.',true);return}
-const rows=Math.max(1,Math.min(30,Number(prompt('Number of rows to create?','5'))||0));
-if(!rows)return;
-const seats=Math.max(2,Math.min(80,Number(prompt('Seats per row?','12'))||0));
-if(!seats)return;
-const spacing=Math.max(16,Math.min(100,Number(prompt('Seat center spacing (px)?','25'))||25));
-const rowSpacing=Math.max(24,Math.min(160,Number(prompt('Row center spacing (px)?','42'))||42));
+const rowsInput=prompt('Number of rows to create?','5');if(rowsInput===null)return;
+const seatsInput=prompt('Seats per row?','12');if(seatsInput===null)return;
+const spacingInput=prompt('Seat center spacing (px)?','25');if(spacingInput===null)return;
+const rowSpacingInput=prompt('Row center spacing (px)?','42');if(rowSpacingInput===null)return;
+const rows=Number(rowsInput),seats=Number(seatsInput),spacing=Number(spacingInput),rowSpacing=Number(rowSpacingInput);
+if(!Number.isInteger(rows)||rows<1||rows>30||!Number.isInteger(seats)||seats<2||seats>80||!Number.isFinite(spacing)||spacing<16||spacing>100||!Number.isFinite(rowSpacing)||rowSpacing<24||rowSpacing>160){notice('Use 1–30 rows, 2–80 seats per row, 16–100 px seat spacing and 24–160 px row spacing.',true);return}
 const rowSpan=(seats-1)*spacing,neededWidth=rowSpan+16,neededHeight=(rows-1)*rowSpacing+32;
 if(neededWidth>w||neededHeight>h){notice('The requested grid does not fit inside this section. Reduce rows, seats or spacing, or enlarge the section.',true);return}
 if(!confirm('Create '+rows+' rows and '+(rows*seats)+' seats in '+(section.name||'this section')+'?'))return;
 const f=floor();if(!f)return;
 checkpoint();
 const startX=x+(w-rowSpan)/2,startY=y+(h-neededHeight)/2+8;
+let lastRowId=null;
 for(let r=0;r<rows;r++){
 const rid=uuid(),seatIds=[],rowY=startY+r*rowSpacing;
 for(let c=0;c<seats;c++){
@@ -210,10 +211,9 @@ S.doc.objects.push(seat);
 }
 const row={id:rid,type:'row',label:'Row '+(S.doc.objects.filter(o=>o.type==='row'&&o.section_id===section.id).length+1),seat_ids:seatIds,section_id:section.id,floor_id:section.floor_id||f.id,geometry:{x:startX-8,y:rowY,width:rowSpan+16,height:0,rotation:0}};
 if(section.category_id)row.category_id=section.category_id;
-S.doc.objects.push(row);
+S.doc.objects.push(row);lastRowId=rid;
 }
-S.selected=S.doc.objects.find(o=>o.type==='row'&&o.section_id===section.id&&o.seat_ids?.length===seats)?.id||null;
-S.selectedIds=S.selected?[S.selected]:[];
+S.selected=lastRowId;S.selectedIds=lastRowId?[lastRowId]:[];
 notice('Created '+rows+' rows and '+(rows*seats)+' linked seats.');
 dirty();
 }
