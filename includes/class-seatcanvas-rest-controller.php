@@ -10,6 +10,14 @@ use WP_REST_Response;
 defined( 'ABSPATH' ) || exit;
 final class REST_Controller {
 	public function register_routes() {
+		register_rest_route( 'seatcanvas/v1', '/imports/hockey-arena/preview', array(
+			'methods' => 'POST', 'callback' => array( $this, 'preview_hockey_arena_import' ),
+			'permission_callback' => array( $this, 'can_edit_charts' ),
+			'args' => array(
+				'source' => array( 'required' => true, 'type' => 'object' ),
+				'floor_mapping' => array( 'required' => false, 'type' => 'object' ),
+			),
+		) );
 		register_rest_route( 'seatcanvas/v1', '/charts', array(
 			array( 'methods' => 'GET', 'callback' => array( $this, 'list_charts' ), 'permission_callback' => array( $this, 'can_edit_charts' ) ),
 			array(
@@ -46,6 +54,15 @@ final class REST_Controller {
 			'args' => array( 'id' => array( 'required' => true, 'sanitize_callback' => 'absint' ), 'title' => array( 'required' => false, 'type' => 'string', 'sanitize_callback' => 'sanitize_text_field' ) ),
 		) );
 	}
+	public function preview_hockey_arena_import( WP_REST_Request $request ) {
+		$source = $request->get_param( 'source' );
+		$floor_mapping = $request->get_param( 'floor_mapping' );
+		if ( ! is_array( $floor_mapping ) ) { $floor_mapping = array(); }
+		$preview = Hockey_Arena_Importer::preview( $source, $floor_mapping );
+		if ( is_wp_error( $preview ) ) { return $preview; }
+		return new WP_REST_Response( $preview, 200 );
+	}
+
 	public function can_edit_charts() { return current_user_can( 'edit_seatcanvas_charts' ); }
 	public function can_publish_charts() { return current_user_can( 'publish_seatcanvas_charts' ); }
 	private function can_manage_all() { return current_user_can( 'manage_seatcanvas' ); }

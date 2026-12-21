@@ -1,0 +1,71 @@
+<?php
+/**
+ * Compact row-run virtual seat identity prototype tests.
+ * @package SeatCanvas
+ */
+class SeatCanvas_Seat_Run_Test extends WP_UnitTestCase {
+	private function row( $seat_count = 4 ) {
+		return array(
+			'id' => '550e8400-e29b-51d4-a716-446655440002',
+			'seat_count' => $seat_count,
+			'label' => 'Row A',
+			'origin' => array( 'x' => 10, 'y' => 20 ),
+		);
+	}
+
+	public function test_virtual_seat_ids_are_deterministic_and_valid_uuids() {
+		$row = $this->row();
+		$first = SeatCanvas\Seat_Run::seat_id( $row['id'], 0 );
+		$again = SeatCanvas\Seat_Run::seat_id( $row['id'], 0 );
+
+		$this->assertSame( $first, $again );
+		$this->assertSame( 1, preg_match( SeatCanvas\Chart_Validator::ID_PATTERN, $first ) );
+		$this->assertNotSame( $first, SeatCanvas\Seat_Run::seat_id( $row['id'], 1 ) );
+	}
+
+	public function test_identity_is_independent_of_label_geometry_and_category_edits() {
+		$row = $this->row();
+		$before = SeatCanvas\Seat_Run::seat_id( $row['id'], 2 );
+		$row['label'] = 'Renamed row';
+		$row['origin'] = array( 'x' => 900, 'y' => 400 );
+		$row['category_id'] = 'premium';
+		$after = SeatCanvas\Seat_Run::seat_id( $row['id'], 2 );
+
+		$this->assertSame( $before, $after );
+	}
+
+	public function test_count_changes_preserve_surviving_ordinals_and_yield_lazily() {
+		$original = iterator_to_array( SeatCanvas\Seat_Run::virtual_seats( $this->row( 4 ) ) );
+		$expanded = iterator_to_array( SeatCanvas\Seat_Run::virtual_seats( $this->row( 6 ) ) );
+		$reduced = iterator_to_array( SeatCanvas\Seat_Run::virtual_seats( $this->row( 3 ) ) );
+
+		$this->assertCount( 4, $original );
+		$this->assertCount( 6, $expanded );
+		$this->assertCount( 3, $reduced );
+		$this->assertSame( $original[0]['id'], $expanded[0]['id'] );
+		$this->assertSame( $original[3]['id'], $expanded[3]['id'] );
+		$this->assertSame( $original[2]['id'], $reduced[2]['id'] );
+		$this->assertSame( 5, $expanded[5]['ordinal'] );
+	}
+
+	public function test_different_row_ids_produce_different_seat_ids() {
+		$first = $this->row();
+		$second = $this->row();
+		$second['id'] = '550e8400-e29b-51d4-a716-446655440003';
+
+		$this->assertNotSame(
+			SeatCanvas\Seat_Run::seat_id( $first['id'], 0 ),
+			SeatCanvas\Seat_Run::seat_id( $second['id'], 0 )
+		);
+	}
+
+	public function test_invalid_row_and_ordinal_are_rejected() {
+		$this->expectException( InvalidArgumentException::class );
+		SeatCanvas\Seat_Run::seat_id( 'not-a-uuid', 0 );
+	}
+
+	public function test_invalid_run_count_is_rejected() {
+		$this->expectException( InvalidArgumentException::class );
+		iterator_to_array( SeatCanvas\Seat_Run::virtual_seats( $this->row( 0 ) ) );
+	}
+}
