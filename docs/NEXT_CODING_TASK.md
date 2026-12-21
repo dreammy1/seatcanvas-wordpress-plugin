@@ -7,7 +7,11 @@
 Use `docs/product/editor-designer-panel-requirements.md` and `docs/product/frontend-3d-buyer-ux-requirements.md`, transcribed from the user's uploaded PDF. Use the uploaded Hockey Arena JSON as a real fixture. The fixture is a SeatLayer-style export, not yet proven compatible with SeatCanvas schema v1; do not claim direct import until an explicit adapter and round-trip tests exist.
 
 ## Implemented in this vertical slice
-- Responsive WordPress editor shell and chart picker.\n- Polygon vertex insertion/deletion and single-object resize/rotate handles.\n- Contextual inspectors for sections, rows, seats, tables, booths, stages, aisles and entrances.\n- Table placement with linked chair objects; booth placement.\n- General Admission placement with canonical schema-v1 capacity, accessible-capacity, per-order limit and entry-label fields; G keyboard shortcut.
+- Responsive WordPress editor shell and chart picker.
+- Polygon vertex insertion/deletion and single-object resize/rotate handles.
+- Contextual inspectors for sections, rows, seats, tables, booths, stages, aisles and entrances.
+- Table placement with linked chair objects; booth placement.
+- General Admission placement with canonical schema-v1 capacity, accessible-capacity, per-order limit and entry-label fields; G keyboard shortcut.
 - Authenticated chart list/create/load using the SC-03 REST API.
 - 2D canvas with fit, zoom, pan, rectangular and polygon section drawing, stage drawing, row/seat placement and selection.
 - Stable UUIDs for created editor elements; contextual label/geometry inspector.
