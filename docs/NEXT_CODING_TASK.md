@@ -31,13 +31,13 @@ Use `docs/product/editor-designer-panel-requirements.md` and `docs/product/front
 ## Remaining SC-04 work
 - Full 19-tool rail and shortcut coverage; curved section controls.
 - Floor/zone management: rename floors, add/rename/delete zones, and guarded deletion of empty floors. Full section reassignment preview and richer CRUD UI remain open.
-- Live validation chip and publish readiness checks for missing floors/sections, duplicate IDs/names, broken floor/zone/section/row references, polygon degeneracy and General Admission capacity constraints; warnings for unassigned categories and duplicate seat numbers.
+- Live validation chip and publish readiness checks now mirror the canonical PHP validator's UUID, record-name, object-type, geometry, capacity, reference and linked-seat rules, plus editor readiness checks for empty floors/sections and degenerate section polygons; category and duplicate seat-number warnings remain editor guidance.
 - Bulk category assignment across multi-selection, including propagation to linked row/table seats.
 - Brush/select-similar and remaining group property editing.
 - Category model and category bar are a basic vertical slice; price tiers and buyer-side GA availability/capacity enforcement remain open.
 - Parametric row seat generation supports count, spacing and a simple arc; repeat/mirror/split row operations are implemented. Bulk fill, cut-outs and advanced curve controls remain open.
 - Reference plan/PDF tracing, import modal, wayfinding, media hierarchy and accessibility tags.
-- Buyer preview wrapper and editor E2E test suite. The live validation chip is implemented, but its rule coverage still needs expansion against the full canonical PHP validator.
+- Buyer preview wrapper and editor E2E test suite. The live validation chip now covers the canonical PHP validator's principal record and relationship rules; parity still requires automated fixture tests and WordPress/browser runtime verification.
 
 ## Validation limitations
 Static lint and browser automation must be reported separately. No WordPress staging environment is connected, so do not deploy or modify the user's live site. No LatePoint or booking integration is in this task.
