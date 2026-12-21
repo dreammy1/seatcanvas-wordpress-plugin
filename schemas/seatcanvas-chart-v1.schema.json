@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:seatcanvas:chart:1",
+  "title": "SeatCanvas canonical chart document v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "chart", "floors", "zones", "sections", "objects", "metadata"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "chart": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "unit"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 190 },
+        "unit": { "enum": ["px", "m"] },
+        "width": { "type": "number", "exclusiveMinimum": 0 },
+        "height": { "type": "number", "exclusiveMinimum": 0 },
+        "description": { "type": "string", "maxLength": 2000 }
+      }
+    },
+    "floors": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/container" } },
+    "zones": { "type": "array", "maxItems": 1000, "items": { "$ref": "#/$defs/zone" } },
+    "sections": { "type": "array", "maxItems": 2000, "items": { "$ref": "#/$defs/section" } },
+    "objects": { "type": "array", "maxItems": 10000, "items": { "$ref": "#/$defs/object" } },
+    "metadata": { "type": "object" }
+  },
+  "$defs": {
+    "id": { "type": "string", "format": "uuid" },
+    "container": {
+      "type": "object",
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 190 },
+        "elevation": { "type": "number" },
+        "metadata": { "type": "object" }
+      },
+      "additionalProperties": true
+    },
+    "zone": {
+      "type": "object",
+      "required": ["id", "name", "floor_id"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 190 },
+        "floor_id": { "$ref": "#/$defs/id" },
+        "metadata": { "type": "object" }
+      },
+      "additionalProperties": true
+    },
+    "section": {
+      "type": "object",
+      "required": ["id", "name", "floor_id"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 190 },
+        "floor_id": { "$ref": "#/$defs/id" },
+        "zone_id": { "$ref": "#/$defs/id" },
+        "category_id": { "type": "string", "maxLength": 100 },
+        "metadata": { "type": "object" }
+      },
+      "additionalProperties": true
+    },
+    "geometry": {
+      "type": "object",
+      "required": ["x", "y"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "width": { "type": "number", "minimum": 0 },
+        "height": { "type": "number", "minimum": 0 },
+        "rotation": { "type": "number" }
+      },
+      "additionalProperties": true
+    },
+    "object": {
+      "type": "object",
+      "required": ["id", "type", "geometry"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "type": { "enum": ["seat", "row", "table", "booth", "aisle", "stage", "shape", "label", "entrance"] },
+        "geometry": { "$ref": "#/$defs/geometry" },
+        "floor_id": { "$ref": "#/$defs/id" },
+        "zone_id": { "$ref": "#/$defs/id" },
+        "section_id": { "$ref": "#/$defs/id" },
+        "row_id": { "$ref": "#/$defs/id" },
+        "seat_ids": { "type": "array", "items": { "$ref": "#/$defs/id" }, "uniqueItems": true },
+        "label": { "type": "string", "maxLength": 190 },
+        "seat_number": { "type": ["string", "integer"] },
+        "category_id": { "type": "string", "maxLength": 100 },
+        "accessible": { "type": "boolean" },
+        "capacity": { "type": "integer", "minimum": 1 },
+        "locked": { "type": "boolean" },
+        "visible": { "type": "boolean" },
+        "z_index": { "type": "integer" },
+        "style": { "type": "object" },
+        "metadata": { "type": "object" }
+      },
+      "additionalProperties": true
+    }
+  }
+}

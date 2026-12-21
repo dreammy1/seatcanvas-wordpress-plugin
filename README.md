@@ -24,6 +24,10 @@ The SC-01 foundation branch adds the plugin bootstrap, versioned plugin-owned da
 - [Frontend Buyer 2D/3D specification](docs/frontend-3d-buyer-ux-plan.md) — buyer map, responsive HUD, 3D progressive enhancement, seat details, selection, accessibility and performance.
 - [Bengali development plan](docs/seatcanvas-wordpress-plugin-development-plan-bn.md) — original product/technical plan, subject to standalone-first amendment.
 
+## Canonical chart data
+
+The editor and buyer renderers share the versioned chart contract in [canonical chart schema v1](docs/architecture/canonical-chart-schema-v1.md) and its [machine-readable JSON Schema](schemas/seatcanvas-chart-v1.schema.json). Live inventory, holds, purchases and payment data are deliberately excluded from chart geometry.
+
 ## Project workflow
 
 - [Coding agent instructions](AGENTS.md)

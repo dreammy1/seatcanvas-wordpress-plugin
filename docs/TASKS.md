@@ -1,61 +1,47 @@
 # SeatCanvas task board
 
-## Project status
-**Approved direction:** Build a fully functional standalone SeatCanvas plugin first. LatePoint and all booking-platform integrations are deferred to the final phase. Plugin implementation has not yet started. The two detailed product specifications and standalone-first amendment are authoritative.
+## Project direction
 
-## Phase 1 — Standalone foundation
+Build SeatCanvas as a complete standalone WordPress plugin first. Do not add LatePoint, another booking plugin, checkout, payment or ticketing integration until the standalone editor and buyer-facing 2D/3D experiences are functional and have passed their own QA gates. This current user-approved direction overrides the earlier Phase 0 sequencing that placed LatePoint compatibility work first.
+
+## Current implementation status
+
+- SC-01 foundation is merged into `main`; WordPress runtime and PHPUnit QA remain pending.
+- SC-02 canonical chart schema and validator are being implemented on `feature/sc-02-chart-schema`.
+- Full visual editor, templates/importer, buyer picker, 3D renderer and inventory/holds are not yet implemented.
+- No LatePoint integration has been started.
+
+## Standalone-first backlog
+
 | ID | Priority | Status | Task | Acceptance evidence |
 |---|---|---|---|---|
-| SC-01 | P0 | Ready | Implement plugin bootstrap, namespaced structure, activation/deactivation, versioned migrations, canonical chart/revision schema, capabilities, REST skeleton, admin menu/shell, settings and smoke tests. | Clean WordPress install activates with LatePoint absent; only SeatCanvas-owned tables created; REST permission callbacks and input validation; draft and immutable published revision persistence; tests and report. |
-| SC-02 | P1 | Blocked by SC-01 | Define and implement canonical chart JSON schema, stable IDs, validation and revision migrations. | JSON schema, fixtures, migration tests, stable-ID invariants. |
-| SC-03 | P1 | Blocked by SC-01 | Implement chart CRUD/revision service, admin REST endpoints, ownership/capability checks and audit trail. | Unit/integration tests for create/edit/save/publish/rollback-as-new-revision. |
-| SC-04 | P1 | Blocked by SC-01 | Establish automated WordPress test harness and coding standards. | Repeatable local setup, PHP lint, static checks, PHPUnit smoke tests. |
+| SC-01 | P0 | PR open; QA pending | Plugin bootstrap, plugin-owned tables, capabilities, chart/revision repository, initial admin shell and authenticated REST foundation. | PR review plus clean WordPress activation, migration, permission and draft/publish tests. |
+| SC-02 | P0 | In progress | Canonical chart JSON schema v1, stable IDs, geometry contract, structural/reference validator and validation fixtures. | Schema document, machine-readable JSON Schema, PHP validator tests and documented migration/version rules. |
+| SC-03 | P0 | Planned | Complete chart/floor/zone/section data model, ownership/permissions, safe CRUD and editor-facing REST contract. | API contract, capability matrix, integration tests and concurrency-safe revision handling. |
+| SC-04 | P0 | Planned | Functional responsive 2D editor MVP: canvas, selection, pan/zoom, floor/section, shapes, rows/seats, inspector, undo/redo, save/publish. | Browser E2E, keyboard/touch checks, persistence tests and responsive evidence. |
+| SC-05 | P1 | Planned | Original starter templates, duplicate/clone, import preview and export pipeline. | Template CRUD tests, import validation, unsupported-field report and round-trip fixtures. |
+| SC-06 | P0 | Planned | Buyer-facing 2D seat preview/selection foundation, accessible seat list and non-WebGL path. | Anonymous/public endpoint privacy tests, keyboard/screen-reader and mobile E2E. |
+| SC-07 | P1 | Planned | Buyer-facing 3D rendering and synchronized 2D/3D selection using identical stable IDs. | WebGL/browser matrix, 2D fallback, performance and interaction tests. |
+| SC-08 | P0 | Planned | Standalone inventory/temporary holds, server-authoritative state and concurrency-safe multi-seat selection. | Race tests, expiry, all-or-none holds, idempotency and privacy/security tests. |
+| SC-09 | P0 | Planned | Standalone security, accessibility, performance, upgrade and release hardening. | Independent QA report and all release acceptance gates passed. |
+| INT-01 | Final phase only | Deferred by user direction | LatePoint Events adapter and seat-selection flow. | Separate approved integration plan, supported-version matrix and tested event/order/paid-registration/cancel/refund correlation. |
+| INT-02 | Later | Deferred | Other booking/form adapters such as Booknetic, Amelia and Jet Appointment. | Separate adapter contracts and compatibility evidence. |
 
-## Phase 2 — Editor core
-| ID | Priority | Status | Task | Acceptance evidence |
-|---|---|---|---|---|
-| SC-10 | P0 | Planned | Build editor workspace shell: header, tool rail, canvas, category bar, contextual inspector, responsive property drawer. | Functional React/TypeScript UI and interaction tests. |
-| SC-11 | P0 | Planned | Build 2D canvas selection, pan, zoom, grid, snapping, multi-select, lasso, undo/redo and autosave. | Browser tests and recovery tests. |
-| SC-12 | P0 | Planned | Build floors, zones, sections, rows, individual seats, categories and stable-ID geometry editing. | Save/reload/edit tests; sold/held identity preservation tests. |
-| SC-13 | P1 | Planned | Add tables, booths, GA, venue objects, wayfinding and accessibility tags. | Object inspector, buyer-safe serialization and accessibility tests. |
-| SC-14 | P1 | Planned | Add bulk fill, capacity planner, row naming/numbering, cut-outs, geometry operations and shortcuts. | Boundary/capacity tests, one-step undo for bulk operations. |
+## Deferred discovery items
 
-## Phase 3 — Complete editor tools
-| ID | Priority | Status | Task | Acceptance evidence |
-|---|---|---|---|---|
-| SC-20 | P1 | Planned | Original starter blocks and searchable template library. | Create/preview/duplicate/place/edit template tests. |
-| SC-21 | P1 | Planned | Versioned JSON/SVG/DXF import/export with strict validation and unsupported-field reports. | Real fixtures, malicious/oversized input rejection, round-trip tests. |
-| SC-22 | P1 | Planned | Private reference plans, buyer-visible media and plan tracing/seat detection assistance. | Access-control and media handling tests. |
-| SC-23 | P1 | Planned | 3D editor inspection preview from canonical chart JSON. | 2D/3D stable-ID parity and WebGL fallback tests. |
+- SeatLayer published-chart export compatibility remains unverified until the user supplies a real export fixture. It must be handled as a standalone importer task, not as a blocker to the core editor.
+- Plugin slug, final supported WordPress/PHP matrix and license need a separate decision. Do not add a license file or publish distribution terms without approval.
+- LatePoint version/hook research is deferred until the final integration phase.
 
-## Phase 4 — Buyer 2D experience
-| ID | Priority | Status | Task | Acceptance evidence |
-|---|---|---|---|---|
-| SC-30 | P0 | Planned | Public buyer-safe published-chart API and frontend 2D venue overview/drilldown. | No drafts/private fields exposed; API permission/privacy tests. |
-| SC-31 | P0 | Planned | Seat detail card, filters, floor/zone navigation, selection dock and accessible seat list. | Keyboard, screen-reader and responsive browser tests. |
-| SC-32 | P1 | Planned | Standalone selection/availability and shortcode/Gutenberg buyer preview. | Works without any booking plugin. |
+## Delivery phases
 
-## Phase 5 — Buyer 3D experience
-| ID | Priority | Status | Task | Acceptance evidence |
-|---|---|---|---|---|
-| SC-40 | P1 | Planned | Lazy WebGL2 procedural venue, camera/touch controls, instanced geometry and culling. | Performance budgets and low-capability device fallback. |
-| SC-41 | P1 | Planned | 3D seat picking, View-from-Here/panorama and URL view state. | Same seat IDs/selection as 2D; accessible alternatives. |
+1. Standalone foundation and canonical schema.
+2. 2D editor and chart lifecycle.
+3. Templates and import/export.
+4. Buyer-facing 2D experience.
+5. Standalone inventory and holds.
+6. Buyer-facing 3D experience.
+7. Security, accessibility, performance and release QA.
+8. LatePoint integration (final phase).
 
-## Phase 6 — Standalone inventory and release
-| ID | Priority | Status | Task | Acceptance evidence |
-|---|---|---|---|---|
-| SC-50 | P0 | Planned | Server-authoritative seat/GA inventory, expiring holds, idempotency and concurrency-safe all-or-none multi-seat holds. | Race tests, expiry, duplicate request and recovery tests. |
-| SC-51 | P0 | Planned | Security, accessibility, performance, import fuzzing, responsive/E2E QA and installable ZIP. | Reviewed QA report; standalone suite passes with LatePoint absent. |
-
-## Phase 7 — Final integrations (deferred)
-| ID | Priority | Status | Task | Acceptance evidence |
-|---|---|---|---|---|
-| INT-01 | P2 | Deferred | LatePoint adapter and booking/payment lifecycle correlation. | Clean official package, supported-version matrix, isolated adapter tests. |
-| INT-02 | P3 | Deferred | Other approved booking/form adapters. | Separate scope, API/version research and provider-specific tests. |
-
-## Non-negotiable sequencing
-- No LatePoint compatibility spike, package requirement, provider hooks or provider-specific schema during Phases 1–6.
-- Standalone chart editing, 2D/3D preview, selection and SeatCanvas-owned inventory must work with LatePoint absent.
-- 2D remains fully functional when WebGL is unavailable; 3D is progressive enhancement.
-- The uploaded Hockey Arena JSON is a real-world import fixture, not proof of universal SeatLayer format support.
-- Never mark a task complete without code, tests and evidence. Use task branches and PRs; never push directly to main.
+A task is complete only when its acceptance criteria are supported by implementation and test evidence in a QA report. A merged PR or passing PHP lint alone does not establish functional completion.
