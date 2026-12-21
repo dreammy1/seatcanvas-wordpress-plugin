@@ -11,13 +11,15 @@ Use `docs/product/editor-designer-panel-requirements.md` and `docs/product/front
 - Authenticated chart list/create/load using the SC-03 REST API.
 - 2D canvas with fit, zoom, pan, section/stage drawing, row/seat placement and selection.
 - Stable UUIDs for created editor elements; contextual label/geometry inspector.
+- Floor/zone management actions with guards against deleting referenced zones or non-empty floors.
+- Seat deletion updates parent row references to keep the canonical document graph consistent.
 - Duplicate/delete, undo/redo, keyboard shortcuts for core tools.
 - Autosave using expected_draft_revision_id and explicit HTTP 409 conflict handling.
 - Publish gate requiring a floor and section.
 
 ## Remaining SC-04 work
 - Full 19-tool rail and shortcut coverage; polygon/curved section and point editing.
-- Floor/zone/section CRUD with reassignment preview and delete safety.
+- Floor/zone management: rename floors, add/rename/delete zones, and guarded deletion of empty floors. Full section reassignment preview and richer CRUD UI remain open.
 - Resize/rotate handles, multi-select, brush/select-similar.
 - Category model and category bar; section/row/table/booth/GA inspectors.
 - Parametric fill, bulk fill, repeat/mirror/split, aisles, cut-outs and curve controls.
