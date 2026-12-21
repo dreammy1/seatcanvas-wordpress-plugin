@@ -88,6 +88,6 @@ Standalone 2D editor → templates/import/export → buyer 2D → inventory/hold
 - Added a shared, pure geometry module for polygon bounds, point containment, edge clearance and row placement; the editor loads it before the main editor script.
 - Bulk fill now supports polygon sections as well as rectangles. Each proposed seat center must remain inside the polygon with a conservative clearance sufficient for the 16×16 seat footprint.
 - Scanline placement handles tapered and concave boundaries; a row that cannot fit is rejected before any chart mutation.
-- Batch creation is bounded by the canonical 10,000-object limit, avoids same-floor seat-center collisions, uses fresh UUIDs, preserves section/category/floor links and remains a single undo checkpoint.
-- Added Node tests for rectangular polygon placement, a concave polygon that cannot fit the requested row, and degenerate/invalid inputs. The three tests passed in a local Node 22 run.
+- Batch creation is bounded by the canonical 10,000-object limit, avoids same-floor seat-footprint collisions using rotation-aware AABBs (including diagonal overlaps), uses fresh UUIDs, preserves section/category/floor links and remains a single undo checkpoint.
+- Added Node tests for rectangular polygon placement, concave-boundary rejection, degenerate/invalid inputs, diagonal seat overlap and rotated seat footprints. All four tests passed in a local Node 22 run.
 - CI workflow now runs `node --test tests/js/*.test.js` alongside PHP/JS syntax and Composer checks. WordPress runtime, browser E2E, touch and visual QA remain outstanding.
