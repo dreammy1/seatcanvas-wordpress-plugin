@@ -32,7 +32,8 @@ Use `docs/product/editor-designer-panel-requirements.md` and `docs/product/front
 - Full 19-tool rail and shortcut coverage; curved section controls.
 - Floor/zone management: rename floors, add/rename/delete zones, and guarded deletion of empty floors. Full section reassignment preview and richer CRUD UI remain open.
 - Live validation chip and publish readiness checks for missing floors/sections, duplicate IDs/names, broken floor/zone/section/row references, polygon degeneracy and General Admission capacity constraints; warnings for unassigned categories and duplicate seat numbers.
-- Brush/select-similar and group property editing.
+- Bulk category assignment across multi-selection, including propagation to linked row/table seats.
+- Brush/select-similar and remaining group property editing.
 - Category model and category bar are a basic vertical slice; price tiers and buyer-side GA availability/capacity enforcement remain open.
 - Parametric row seat generation supports count, spacing and a simple arc; bulk fill, repeat/mirror/split, cut-outs and advanced curve controls remain open.
 - Reference plan/PDF tracing, import modal, wayfinding, media hierarchy and accessibility tags.
