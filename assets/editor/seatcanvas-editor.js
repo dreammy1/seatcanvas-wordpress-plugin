@@ -1,7 +1,7 @@
 (function(){
 'use strict';const root=document.getElementById('seatcanvas-editor');if(!root)return;
 const cfg=window.SeatCanvasEditorConfig||{},polygonGeometry=window.SeatCanvasGeometry||null,$=id=>document.getElementById(id),canvas=$('sc-canvas'),ctx=canvas.getContext('2d');
-const S={id:0,rev:0,doc:null,selected:null,selectedIds:[],tool:'select',floor:null,scale:.5,offset:{x:0,y:0},undo:[],redo:[],dirty:false,saving:false,conflict:false,drag:null,polygonPoints:[],vertexIndex:null,timer:null};
+const S={id:0,rev:0,doc:null,selected:null,selectedIds:[],tool:'select',floor:null,scale:.5,offset:{x:0,y:0},undo:[],redo:[],dirty:false,saving:false,conflict:false,drag:null,polygonPoints:[],vertexIndex:null,timer:null,activeCategoryId:null,activeSeatType:'wheelchair',activeWayfindingType:'gate',spacePanTool:null};
 const uuid=()=> 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)}),copy=o=>JSON.parse(JSON.stringify(o));
 async function api(path,opts={}){const r=await fetch(cfg.apiRoot+path,{...opts,headers:{'Content-Type':'application/json','X-WP-Nonce':cfg.nonce,...opts.headers}});let d={};try{d=await r.json()}catch(e){}if(!r.ok){const x=new Error(d.message||'Request failed');x.status=r.status;throw x}return d}
 function notice(t,bad=false){const n=$('sc-editor-notice');n.textContent=t;n.className='sc-editor-notice is-visible'+(bad?' is-error':'')}
@@ -152,7 +152,130 @@ else if(o.type==='stage'||o.type==='shape'){o.style=o.style||{};el.append(proper
 else if(o.type==='label'){el.append(propertyField('Text','label',o.label||'','text',{maxLength:190}))}
 else if(o.type==='entrance'){el.append(selectField('Entrance type','entrance_type',o.entrance_type||'gate',[{value:'gate',label:'Gate'},{value:'door',label:'Door'},{value:'accessible',label:'Accessible entrance'}]),propertyField('Public label','public_label',o.public_label||'','text',{maxLength:80}))}
 if(o.geometry){const grid=document.createElement('div');grid.className='sc-field-grid';['x','y','width','height','rotation'].forEach(k=>grid.append(field(k.toUpperCase(),k,o.geometry[k]??0,'number')));el.append(grid)}
-}function tool(t){S.tool=t;document.querySelectorAll('.sc-tool').forEach(b=>{const on=b.dataset.tool===t;b.classList.toggle('is-active',on);b.setAttribute('aria-pressed',String(on))});$('sc-tool-hint').textContent=({select:'Click to select; drag empty canvas to marquee-select; Shift-click to add/remove. Drag selected items to move as a group.',pan:'Drag to pan the canvas.',section:'Drag to draw a rectangular section.',polygon:'Click points; double-click to finish a polygon section.',row:'Click to place a row of seats.',seat:'Click to place a seat.',table:'Click to place a round table and linked chairs.',booth:'Click to place a bookable booth area.',general_admission:'Click to place a capacity-limited General Admission area.',aisle:'Click to place an aisle; adjust its width in the inspector.',entrance:'Click to place an entrance marker.',stage:'Drag to draw the stage.',label:'Click to place a text label.'})[t]||''}
+}function tool(t){
+if(t==='select_similar'){selectSimilar();return}
+if(t==='paint_category'&&!S.activeCategoryId){
+const cats=Array.isArray(S.doc?.metadata?.categories)?S.doc.metadata.categories:[];
+if(!cats.length){notice('Create a category first, then activate Paint category.',true);manageCategories();return}
+const n=Number(prompt('Choose category to paint:\n'+cats.map((c,i)=>(i+1)+'. '+c.name).join('\\n'),'1'))-1;
+if(!cats[n])return;S.activeCategoryId=cats[n].id;
+}
+if(t==='paint_seat_type'){
+const choices=[['wheelchair','Wheelchair space'],['companion','Companion seat'],['aisle_transfer','Aisle transfer'],['limited_view','Limited view'],['premium','Premium'],['standard','Standard']];
+const answer=prompt('Seat type to paint:\n'+choices.map((c,i)=>(i+1)+'. '+c[1]).join('\\n'),'1');
+if(answer===null)return;
+const n=Number(answer)-1;if(!choices[n]){notice('Choose a valid seat type number.',true);return}
+S.activeSeatType=choices[n][0];
+}
+if(t==='wayfinding'){
+const choices=[['gate','Gate'],['step_free_route','Step-free route'],['exit','Exit'],['stairs','Stairs'],['lift','Lift'],['toilet','Toilet'],['other','Other sign']];
+const answer=prompt('Wayfinding marker type:\n'+choices.map((c,i)=>(i+1)+'. '+c[1]).join('\\n'),'1');
+if(answer===null)return;const n=Number(answer)-1;if(!choices[n]){notice('Choose a valid wayfinding type number.',true);return}
+S.activeWayfindingType=choices[n][0];
+}
+S.tool=t;
+document.querySelectorAll('.sc-tool').forEach(b=>{const on=b.dataset.tool===t;b.classList.toggle('is-active',on);b.setAttribute('aria-pressed',String(on))});
+$('sc-tool-hint').textContent=({
+select:'Select, move, resize and rotate items. Drag empty canvas to marquee-select; Shift-click adds or removes items.',
+seat_select:'Click an individual seat or table chair without selecting its parent row or table.',
+select_similar:'Select all items matching the selected item type and, when present, its ticket category.',
+brush_select:'Drag a rectangle across the canvas to brush-select overlapping objects and seats.',
+pan:'Drag to pan the canvas.',
+section:'Drag to draw a rectangular section.',
+polygon:'Click points; double-click to finish a polygon section.',
+edit_points:'Select a polygon section, then drag its vertex handles. Use the inspector to insert or delete vertices.',
+row:'Click to place a row of seats.',
+seat:'Click to place a single seat.',
+table:'Click to place a round table and linked chairs.',
+booth:'Click to place a bookable booth area.',
+general_admission:'Click to place a capacity-limited General Admission area.',
+aisle:'Click to place an aisle; adjust its width in the inspector.',
+entrance:'Click to place an entrance marker.',
+wayfinding:S.activeWayfindingType==='step_free_route'?'Drag to draw a step-free route.':'Click to place a '+(S.activeWayfindingType||'wayfinding')+' marker.',
+focal_point:'Click the chart to set the shared 2D/3D focal point.',
+paint_category:'Drag across seats, rows, tables, sections or GA areas to apply the selected ticket category.',
+paint_seat_type:'Drag across seats or linked rows/tables to apply the selected accessibility/view tag.',
+stage:'Drag to draw a stage or fixture.',
+label:'Click to place a text label.'
+})[t]||''
+}
+function seatAttributeMap(){S.doc.pluginExtensions=S.doc.pluginExtensions||{};S.doc.pluginExtensions.seatAttributes=S.doc.pluginExtensions.seatAttributes||{};return S.doc.pluginExtensions.seatAttributes}
+function seatAttributes(id){return S.doc?.pluginExtensions?.seatAttributes?.[id]||{}}
+function selectSimilar(source=selected()){
+if(!source){notice('Select an item first, then use Select similar (M).',true);tool('select');return}
+const kind=source.type||'section',category=source.category_id||null;
+const all=[...S.doc.sections,...objects()];
+const matches=all.filter(item=>(item.type||'section')===kind&&(!category||item.category_id===category));
+S.selectedIds=matches.map(item=>item.id);S.selected=matches[matches.length-1]?.id||null;
+tool('select');notice('Selected '+matches.length+' matching '+kind+(category?' item(s) in the same category.':' item(s).'));render();
+}
+function hitSeat(p){
+const q=world(p),list=objects().filter(o=>o.type==='seat').slice().reverse();
+for(const seat of list){const g=seat.geometry||{},w=Number(g.width)||16,h=Number(g.height)||16,cx=(Number(g.x)||0)+w/2,cy=(Number(g.y)||0)+h/2,a=-(Number(g.rotation)||0)*Math.PI/180,l=rotatePoint(q,cx,cy,a);if(l.x>=Number(g.x)&&l.x<=Number(g.x)+w&&l.y>=Number(g.y)&&l.y<=Number(g.y)+h)return seat}
+return null;
+}
+function selectionRectHits(item,rect){
+const b=transformBounds(item);return b.x<=rect.x2&&b.x+b.width>=rect.x1&&b.y<=rect.y2&&b.y+b.height>=rect.y1;
+}
+function selectBrushRect(start,end){
+const a=world(start),b=world(end),rect={x1:Math.min(a.x,b.x),x2:Math.max(a.x,b.x),y1:Math.min(a.y,b.y),y2:Math.max(a.y,b.y)};
+const selectedItems=[...S.doc.sections,...objects()].filter(item=>selectionRectHits(item,{...rect}));
+S.selectedIds=selectedItems.map(item=>item.id);S.selected=selectedItems[selectedItems.length-1]?.id||null;tool('select');notice('Brush-selected '+selectedItems.length+' item(s).');render();
+}
+function seatIdsForTarget(target){
+if(!target)return[];
+if(target.type==='seat')return[target.id];
+if(target.type==='row'||target.type==='table')return(target.seat_ids||[]).filter(id=>S.doc.objects.some(o=>o.id===id&&o.type==='seat'));
+if(!target.type){return S.doc.objects.filter(o=>o.type==='seat'&&o.section_id===target.id).map(o=>o.id)}
+return[];
+}
+function paintCategoryAt(p,drag){
+const target=hit(p);if(!target||!S.activeCategoryId)return false;
+const targets=[target];
+if(target.type==='row'||target.type==='table')(target.seat_ids||[]).forEach(id=>{const seat=S.doc.objects.find(o=>o.id===id);if(seat)targets.push(seat)});
+if(!target.type){S.doc.objects.filter(o=>o.type==='seat'&&o.section_id===target.id).forEach(seat=>targets.push(seat))}
+const changed=targets.filter(item=>item.category_id!==S.activeCategoryId&&!drag.changed.has(item.id));
+if(!changed.length)return false;
+if(!drag.checkpointed){checkpoint();drag.checkpointed=true}
+changed.forEach(item=>{item.category_id=S.activeCategoryId;drag.changed.add(item.id)});
+S.dirty=true;return true;
+}
+function paintSeatTypeAt(p,drag){
+const target=hitSeat(p)||hit(p);if(!target)return false;
+const ids=seatIdsForTarget(target);if(!ids.length)return false;
+const attributes=seatAttributeMap(),changed=[];
+ids.forEach(id=>{
+if(drag.changed.has(id))return;
+const current=attributes[id]||{types:['standard'],aisle:false,viewFromSeatUrl:null};
+const types=Array.isArray(current.types)?current.types.slice():['standard'];
+const has=types.includes(S.activeSeatType),next=has?types.filter(v=>v!==S.activeSeatType):[...types.filter(v=>v!=='standard'),S.activeSeatType];
+if(!next.length)next.push('standard');
+if(JSON.stringify(next)===JSON.stringify(types))return;
+changed.push({id,types:next,aisle:S.activeSeatType==='aisle_transfer'?true:!!current.aisle,viewFromSeatUrl:current.viewFromSeatUrl??null});
+});
+if(!changed.length)return false;
+if(!drag.checkpointed){checkpoint();drag.checkpointed=true}
+changed.forEach(entry=>{
+attributes[entry.id]={types:entry.types,aisle:entry.aisle,viewFromSeatUrl:entry.viewFromSeatUrl};
+const seat=S.doc.objects.find(o=>o.id===entry.id);if(seat)seat.accessible=entry.types.some(v=>['wheelchair','companion','aisle_transfer'].includes(v));
+drag.changed.add(entry.id);
+});
+S.dirty=true;return true;
+}
+function setFocalPoint(p){
+const f=world(p);S.doc.pluginExtensions=S.doc.pluginExtensions||{};
+checkpoint();S.doc.pluginExtensions.focalPoint={x:f.x,y:f.y,z:0};tool('select');notice('Focal point updated. Seating and the future 3D renderer can use this shared anchor.');dirty();
+}
+function createWayfinding(start,end=null){
+const f=floor();if(!f){notice('Add a floor before placing wayfinding.',true);return}
+const a=world(start),b=end?world(end):{x:a.x+24,y:a.y+24},isRoute=S.activeWayfindingType==='step_free_route';
+const minX=Math.min(a.x,b.x),minY=Math.min(a.y,b.y),width=Math.max(1,Math.abs(b.x-a.x)),height=Math.max(1,Math.abs(b.y-a.y));
+const labels={gate:'Gate',step_free_route:'Step-free route',exit:'Exit',stairs:'Stairs',lift:'Lift',toilet:'Toilet',other:'Wayfinding'};
+checkpoint();const object={id:uuid(),type:'wayfinding',wayfinding_type:S.activeWayfindingType,label:labels[S.activeWayfindingType]||'Wayfinding',floor_id:f.id,geometry:{x:minX,y:minY,width,height,rotation:0}};
+if(isRoute)object.geometry.points=[a,b];
+S.doc.objects.push(object);S.selected=object.id;S.selectedIds=[object.id];tool('select');dirty();
+}
+
 function addFloor(){checkpoint();const id=uuid();S.doc.floors.push({id,name:'Floor '+(S.doc.floors.length+1)});S.doc.zones.push({id:uuid(),name:'Main zone',floor_id:id});S.floor=id;dirty()}
 function manageFloorZone(){
 const f=floor();if(!f){notice('Create a floor first.',true);return}
