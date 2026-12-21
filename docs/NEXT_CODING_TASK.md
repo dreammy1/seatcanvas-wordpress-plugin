@@ -1,29 +1,44 @@
-# Next coding task: Phase 0 compatibility spike
+# Next coding task: SC-01 — Standalone SeatCanvas foundation
 
-**Task ID:** P0-01 / P0-02
-**Status:** Ready for planning; external sample dependencies may block execution.
+**Task ID:** SC-01  
+**Priority:** P0  
+**Status:** Ready  
+**Branch:** `feature/sc-01-standalone-foundation` (create from current approved base)  
+**Scope authority:** `docs/standalone-roadmap-amendment.md`, `docs/seatcanvas-wordpress-plugin-development-plan-bn.md`, `AGENTS.md`.
 
 ## Objective
+Implement the first installable standalone SeatCanvas WordPress plugin foundation. LatePoint and all other booking integrations are explicitly out of scope and must not be required for activation or tests.
 
-Produce evidence that SeatCanvas can import the requested SeatLayer published-chart export and correlate a seat hold through LatePoint Events without replacing LatePoint checkout or modifying LatePoint core files. This is a compatibility spike, not production plugin implementation.
-
-## Scope
-
-1. Read the approved development plan and current task board.
-2. Identify the exact SeatLayer JSON sample files available to the project. If no real published-chart export is present, record the required sample as a blocker; do not fabricate a fixture and call it compatible.
-3. Draft a field-mapping matrix for supported chart objects and unsupported properties. Separate full chart export from Venue Spec JSON.
-4. With a clean official, licensed LatePoint package, prototype the custom seat-step insertion and the cart/order-intent/order/paid-registration correlation. Keep all SeatCanvas data in a sidecar; do not patch LatePoint files or store credentials.
-5. Write a concise Phase 0 decision report with the hook/version matrix, diagrams or sequence notes, test cases and remaining risks. Update `docs/TASKS.md` with evidence-based statuses.
+## Allowed scope
+1. Establish plugin bootstrap, unique namespace/prefix, constants, autoloading or explicit module loading.
+2. Add activation/deactivation hooks and versioned, idempotent migrations using SeatCanvas-owned tables only.
+3. Define the initial canonical chart and immutable published-revision persistence model.
+4. Register explicit capabilities and protect admin pages/actions.
+5. Register a `seatcanvas/v1` REST namespace skeleton. Every route must define a permission callback and validate/sanitize inputs.
+6. Add the WordPress admin menu and a functional foundation/settings shell.
+7. Add smoke tests and developer setup instructions.
+8. Add a dated development report under `reports/development/`.
 
 ## Acceptance criteria
+- Plugin installs and activates on a clean supported WordPress site with LatePoint absent.
+- Activation creates only SeatCanvas-prefixed tables and records the schema version.
+- Re-running migrations is safe and does not destroy chart data.
+- Admin page and write actions enforce SeatCanvas capabilities.
+- Every REST route has a permission callback; input is validated and output is appropriately escaped.
+- A chart draft can be saved and a published revision is immutable.
+- Deactivation does not delete user data. Uninstall/data-retention behavior is explicit and conservative.
+- Automated tests prove the standalone foundation works without LatePoint.
+- Exact commands and results are recorded; browser/E2E tests are marked Not run unless actually executed.
 
-- The report distinguishes observed behavior from assumptions and links exact source or test evidence.
-- A real SeatLayer published JSON export has either been validated against the proposed import mapping or is clearly marked **Blocked pending sample**.
-- LatePoint flow is traced through event ID, selected ticket quantity, server hold reference, order, paid registration and cancellation/refund. `latepoint_booking_created` is not used as proof of payment.
-- The modified uploaded LatePoint archive is not executed, committed or used as the clean integration dependency.
-- No production data, credentials, license keys or customer data are added to the repository.
-- A development report is saved under `reports/development/` and the work is pushed on a task branch with a pull request.
+## Prohibited
+- No LatePoint code, hooks, classes, tables, package, or compatibility prototype.
+- No booking/payment/ticketing implementation.
+- No hardcoded credentials, secrets, private customer data or vendor archives.
+- No direct push to `main`; use a task branch and pull request.
+- Do not claim features are complete if they are only UI placeholders.
 
-## Out of scope
-
-Do not build the full chart editor, templates, importer UI, payment system, ticketing system, 3D renderer or future Booknetic/Amelia/Jet Appointment/form adapters in this spike. Do not change the product plan or plugin license without manager/user approval.
+## Required delivery
+- Working code and tests.
+- Updated task board with evidence-based status.
+- `reports/development/YYYY-MM-DD-sc-01-standalone-foundation.md`.
+- Commit on task branch and pull request; do not merge.
