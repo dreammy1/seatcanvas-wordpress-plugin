@@ -46,5 +46,14 @@ Use `docs/product/editor-designer-panel-requirements.md` and `docs/product/front
 - Section inspectors expose Flat 0°, Gentle 8°, Stadium 22°, Steep 30°, slope 0–45°, tier 0–3 and explicit/automatic front elevation. These are design metadata for future 3D rendering, not a 3D renderer.
 - Help (?) now displays the 19 documented shortcuts and Quick search (Ctrl+K) searches editor actions. Trace from plan (K) remains disabled pending a secure private PDF/image upload and tracing pipeline.
 
+
+## SC-04 follow-up — rectangular and round section cut-outs
+- Added schema-v1 geometry.cutouts for up to 50 normalized rectangular or round holes inside a rectangular section. Every cut-out has a globally unique UUID and positive bounds contained within its parent.
+- PHP and editor validation reject malformed/unknown fields, duplicate IDs, overlapping or out-of-bounds holes, unsupported parent geometry (custom polygon, curved or rotated section), and cut-outs that intersect linked seat footprints.
+- The editor inspector can add/remove rectangular and round cut-outs. Canvas rendering uses an even-odd fill so the holes are visibly empty; section hit-testing ignores the hole area.
+- Bulk fill preflight checks each proposed seat footprint against cut-outs. Adding a hole also avoids preset positions occupied by linked seats. Rotation and curve editing are disabled while holes exist.
+- Node geometry tests and PHPUnit regression cases cover normalized coordinates, round/rect hit testing, seat clearance, invalid bounds/types/IDs and unsupported parent geometry. The current GitHub workflow executes the Node geometry tests and PHP syntax lint, but still does not run PHPUnit.
+- Scope is intentionally limited: custom polygon, curved and rotated section cut-outs, freeform drag/resize, buyer preview behavior and WordPress/browser visual QA remain open.
+
 ## Validation limitations
 Static lint and browser automation must be reported separately. No WordPress staging environment is connected, so do not deploy or modify the user's live site. No LatePoint or booking integration is in this task.
