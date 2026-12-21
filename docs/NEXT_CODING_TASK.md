@@ -71,3 +71,11 @@ Static lint and browser automation must be reported separately. No WordPress sta
 - Browser/touch QA and direct cut-out resize handles remain outstanding.
 
 - Direct cut-out resizing is now available from eight canvas handles (four corners and four edge midpoints). Resize candidates preserve a minimum normalized width/height, stay inside the parent section, and are accepted only when cut-out geometry and linked-seat clearance validation pass. The active cut-out handles are scoped to their owning section. Browser/touch QA remains required.
+
+
+## SC-04 follow-up — direct cut-out resize handles
+- Each selected rectangular-section cut-out now displays eight direct canvas resize handles: four corners and four edge midpoints. Handles are active only for the selected cut-out in its owning section.
+- Dragging a handle computes a candidate from the original bounds and pointer-down coordinates, enforces a 0.01 minimum normalized width/height, and clamps the result within the parent section.
+- Candidates are applied only after `cutoutsValid` and linked-seat footprint checks pass. Round cut-outs resize as ellipses using the resulting rectangular bounds.
+- GitHub Actions passed for the current PR head (run 50918773369). This remains static/syntax and Node geometry validation; no WordPress runtime or browser/touch QA has been performed.
+- Next: run actual browser/touch QA, add interaction-level tests where the harness permits, then begin SC-05 preview-first Hockey Arena import adapter. No direct import or schema bypass; preserve source-ID mapping and user-confirmed floor mapping.
