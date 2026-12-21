@@ -108,7 +108,7 @@ final class Hockey_Arena_Importer {
 				$missing_floor_mappings[] = array( 'zone_id' => $zone_id, 'zone_label' => $zone_label );
 			}
 		}
-		$expanded_object_count = $counts['row'] + $counts['shape'] + $counts['seats_described'];
+		$expanded_object_count = $counts['row'] + $counts['section'] + $counts['shape'] + $counts['seats_described'];
 		if ( $expanded_object_count > self::MAX_CANONICAL_OBJECTS ) {
 			$issues[] = sprintf(
 				__( 'Expanded import would create approximately %1$d canonical objects, exceeding the current %2$d-object limit. No seats may be silently omitted.', 'seatcanvas' ),
