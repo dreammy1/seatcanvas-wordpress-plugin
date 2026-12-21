@@ -9,8 +9,11 @@ Use `docs/product/editor-designer-panel-requirements.md` and `docs/product/front
 ## Implemented in this vertical slice
 - Responsive WordPress editor shell and chart picker.
 - Authenticated chart list/create/load using the SC-03 REST API.
-- 2D canvas with fit, zoom, pan, section/stage drawing, row/seat placement and selection.
+- 2D canvas with fit, zoom, pan, rectangular and polygon section drawing, stage drawing, row/seat placement and selection.
 - Stable UUIDs for created editor elements; contextual label/geometry inspector.
+- Polygon section geometry with point-in-polygon selection and vertex-preserving move/duplicate.
+- Chart-local ticket category model (name, color, base price), category chips and guarded rename/delete; assign categories to selected elements and propagate row assignment to its seats.
+- Parametric row generator with configurable seat count, center spacing and optional curved radius.
 - Floor/zone management actions with guards against deleting referenced zones or non-empty floors.
 - Seat deletion updates parent row references to keep the canonical document graph consistent.
 - Duplicate/delete, undo/redo, keyboard shortcuts for core tools.
@@ -18,11 +21,11 @@ Use `docs/product/editor-designer-panel-requirements.md` and `docs/product/front
 - Publish gate requiring a floor and section.
 
 ## Remaining SC-04 work
-- Full 19-tool rail and shortcut coverage; polygon/curved section and point editing.
+- Full 19-tool rail and shortcut coverage; polygon vertex editing and curved section controls.
 - Floor/zone management: rename floors, add/rename/delete zones, and guarded deletion of empty floors. Full section reassignment preview and richer CRUD UI remain open.
 - Resize/rotate handles, multi-select, brush/select-similar.
-- Category model and category bar; section/row/table/booth/GA inspectors.
-- Parametric fill, bulk fill, repeat/mirror/split, aisles, cut-outs and curve controls.
+- Category model and category bar are now a basic vertical slice; full section/row/table/booth/GA inspectors, price tiers and inventory integration remain open.
+- Parametric row seat generation supports count, spacing and a simple arc; bulk fill, repeat/mirror/split, aisles, cut-outs and advanced curve controls remain open.
 - Reference plan/PDF tracing, import modal, wayfinding, media hierarchy and accessibility tags.
 - Live checks chip, buyer preview wrapper and editor E2E test suite.
 
