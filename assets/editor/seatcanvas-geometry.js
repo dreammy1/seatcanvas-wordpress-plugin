@@ -90,6 +90,47 @@ return points.map(point=>{const dx=point.x-cx,dy=point.y-cy;return{x:cx+dx*cos-d
 }
 return points;
 }
+function normalizedCutoutBounds(cutout,sectionGeometry){
+if(!cutout||!sectionGeometry)return null;
+const x=Number(cutout.x),y=Number(cutout.y),width=Number(cutout.width),height=Number(cutout.height);
+const sx=Number(sectionGeometry.x),sy=Number(sectionGeometry.y),sw=Number(sectionGeometry.width),sh=Number(sectionGeometry.height);
+if(![x,y,width,height,sx,sy,sw,sh].every(Number.isFinite)||width<=0||height<=0||x<0||y<0||x+width>1||y+height>1||sw<=0||sh<=0)return null;
+if(!['rect','round'].includes(cutout.type))return null;
+return{x:sx+x*sw,y:sy+y*sh,width:width*sw,height:height*sh,type:cutout.type};
+}
+function pointInSectionCutout(px,py,cutout,sectionGeometry){
+const b=normalizedCutoutBounds(cutout,sectionGeometry);if(!b)return false;
+if(b.type==='rect')return px>=b.x&&px<=b.x+b.width&&py>=b.y&&py<=b.y+b.height;
+const rx=b.width/2,ry=b.height/2,cx=b.x+rx,cy=b.y+ry;
+return((px-cx)*(px-cx))/(rx*rx)+((py-cy)*(py-cy))/(ry*ry)<=1;
+}
+function seatFootprintIntersectsCutout(seatGeometry,cutout,sectionGeometry){
+const seat=seatFootprintBounds(seatGeometry),hole=normalizedCutoutBounds(cutout,sectionGeometry);
+if(!seat||!hole)return false;
+if(hole.type==='rect')return seat.centerX+seat.halfWidth>hole.x&&seat.centerX-seat.halfWidth<hole.x+hole.width&&seat.centerY+seat.halfHeight>hole.y&&seat.centerY-seat.halfHeight<hole.y+hole.height;
+const rx=hole.width/2,ry=hole.height/2,cx=hole.x+rx,cy=hole.y+ry;
+const nearestX=Math.max(seat.centerX-seat.halfWidth,Math.min(cx,seat.centerX+seat.halfWidth));
+const nearestY=Math.max(seat.centerY-seat.halfHeight,Math.min(cy,seat.centerY+seat.halfHeight));
+return((nearestX-cx)*(nearestX-cx))/(rx*rx)+((nearestY-cy)*(nearestY-cy))/(ry*ry)<=1;
+}
+function cutoutsValid(cutouts){
+if(cutouts===undefined)return{ok:true};
+if(!Array.isArray(cutouts))return{ok:false,error:'Section cut-outs must be an array.'};
+const ids=new Set(),boxes=[];
+for(const hole of cutouts){
+if(!hole||typeof hole!=='object'||Array.isArray(hole)||typeof hole.id!=='string'||!/^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.test(hole.id))return{ok:false,error:'Each cut-out needs a valid UUID.'};
+if(ids.has(hole.id.toLowerCase()))return{ok:false,error:'Cut-out IDs must be unique within a section.'};
+ids.add(hole.id.toLowerCase());
+if(!['rect','round'].includes(hole.type))return{ok:false,error:'Cut-outs must be rectangular or round.'};
+const x=Number(hole.x),y=Number(hole.y),width=Number(hole.width),height=Number(hole.height);
+if(![x,y,width,height].every(Number.isFinite)||width<=0||height<=0||x<0||y<0||x+width>1||y+height>1)return{ok:false,error:'Cut-outs must have positive dimensions and remain inside their section.'};
+for(const b of boxes){
+if(x<b.x+b.width&&x+width>b.x&&y<b.y+b.height&&y+height>b.y)return{ok:false,error:'Section cut-outs cannot overlap.'};
+}
+boxes.push({x,y,width,height});
+}
+return{ok:true};
+}
 function planPolygonFill(points,rows,seats,spacing,rowSpacing,seatSize){
 const clean=normalizePoints(points);
 if(!clean)return{ok:false,error:'The polygon needs at least three finite vertices.'};
@@ -122,5 +163,5 @@ function seatFootprintsOverlap(first,second){
 const a=seatFootprintBounds(first),b=seatFootprintBounds(second);
 return!!(a&&b&&Math.abs(a.centerX-b.centerX)<a.halfWidth+b.halfWidth-0.001&&Math.abs(a.centerY-b.centerY)<a.halfHeight+b.halfHeight-0.001);
 }
-return{normalizePoints,getBounds,containsPoint,distanceToSegment,curvedSectionPoints,planPolygonFill,seatFootprintBounds,seatFootprintsOverlap};
+return{normalizePoints,getBounds,containsPoint,distanceToSegment,curvedSectionPoints,planPolygonFill,seatFootprintBounds,seatFootprintsOverlap,normalizedCutoutBounds,pointInSectionCutout,seatFootprintIntersectsCutout,cutoutsValid};
 });
