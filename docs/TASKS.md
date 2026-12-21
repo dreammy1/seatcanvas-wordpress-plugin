@@ -102,3 +102,11 @@ Standalone 2D editor → templates/import/export → buyer 2D → inventory/hold
 - Added editor-side validation for all extension and wayfinding fields, basic renderer tags/markers, Help shortcut rows and accessible modal focus handling.
 - Added PHPUnit regression cases for extension round-trip, unknown seat UUIDs, invalid slope, incomplete step-free routes and null pluginExtensions. PHPUnit is not currently run by CI because no WordPress test bootstrap is connected.
 - This is editor/schema groundwork only. No buyer-side 3D renderer, panorama ingest, route solver, private plan uploader or 360 media pipeline has been implemented.
+
+
+## SC-04 follow-up — rectangular section curves
+- Added an optional schema-v1 section `curve` value bounded from -100 to 100; PHP and live editor validators reject null, non-finite and out-of-range values.
+- Added pure sampled section-boundary geometry. Positive values bow top/bottom edges outward; negative values bow them inward; zero retains the rectangle.
+- The editor curve slider updates the rendered section boundary. Section hit-testing and bulk-fill use the same sampled boundary so filled seats stay inside the actual curved outline with the existing seat-footprint clearance.
+- Polygon sections continue using explicit vertices and point editing; the rectangle curve slider is disabled for custom polygons rather than silently ignoring their points.
+- Added Node tests for positive/negative curves, bounds and boundary-aware bulk fill, plus PHPUnit regression fixtures for curve endpoints/null/out-of-range values. PHPUnit remains unexecuted in CI.
