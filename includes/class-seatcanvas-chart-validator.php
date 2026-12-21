@@ -82,7 +82,7 @@ final class Chart_Validator {
 			}
 		}
 		foreach ( $document['sections'] as $section ) {
-			if ( isset( $section['curve'] ) && ( ! is_numeric( $section['curve'] ) || ! is_finite( (float) $section['curve'] ) || (float) $section['curve'] < -100 || (float) $section['curve'] > 100 ) ) {
+			if ( array_key_exists( 'curve', $section ) && ( ! is_numeric( $section['curve'] ) || ! is_finite( (float) $section['curve'] ) || (float) $section['curve'] < -100 || (float) $section['curve'] > 100 ) ) {
 				return new \WP_Error( 'seatcanvas_invalid_section_curve', __( 'Section curve must be a finite number from -100 to 100.', 'seatcanvas' ) );
 			}
 		}
