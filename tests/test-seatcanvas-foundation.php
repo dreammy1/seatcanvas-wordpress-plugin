@@ -267,7 +267,7 @@ class SeatCanvas_Foundation_Test extends WP_UnitTestCase {
 			'height' => 200,
 			'rotation' => 0,
 			'cutouts' => array(
-				array( 'id' => '550e8400-e29b-41d4-a716-446655440105', 'type' => 'rect', 'x' => 0.1, 'y' => 0.1, 'width' => 0.2, 'height' => 0.2 ),
+				array( 'id' => '550e8400-e29b-41d4-a716-446655440105', 'type' => 'rect', 'x' => 0.3, 'y' => 0.1, 'width' => 0.2, 'height' => 0.2 ),
 				array( 'id' => '550e8400-e29b-41d4-a716-446655440106', 'type' => 'round', 'x' => 0.7, 'y' => 0.7, 'width' => 0.2, 'height' => 0.2 ),
 			),
 		);
@@ -290,7 +290,7 @@ class SeatCanvas_Foundation_Test extends WP_UnitTestCase {
 
 	public function test_chart_validator_rejects_overlapping_section_cutouts() {
 		$document = $this->seatcanvas_cutout_fixture();
-		$document['sections'][0]['geometry']['cutouts'][1]['x'] = 0.2;
+		$document['sections'][0]['geometry']['cutouts'][1]['x'] = 0.4;
 		$document['sections'][0]['geometry']['cutouts'][1]['y'] = 0.2;
 		$this->assertWPError( SeatCanvas\Chart_Validator::validate( $document, 'Overlapping cut-outs' ) );
 	}
@@ -309,6 +309,14 @@ class SeatCanvas_Foundation_Test extends WP_UnitTestCase {
 		unset( $document['sections'][0]['curve'] );
 		$document['sections'][0]['geometry']['rotation'] = 15;
 		$this->assertWPError( SeatCanvas\Chart_Validator::validate( $document, 'Rotated cut-outs' ) );
+	}
+
+
+	public function test_chart_validator_rejects_cutouts_that_cover_existing_seats() {
+		$document = $this->seatcanvas_cutout_fixture();
+		$document['sections'][0]['geometry']['cutouts'][0]['x'] = 0.08;
+		$document['sections'][0]['geometry']['cutouts'][0]['y'] = 0.2;
+		$this->assertWPError( SeatCanvas\Chart_Validator::validate( $document, 'Cut-out covers seat' ) );
 	}
 
 }
