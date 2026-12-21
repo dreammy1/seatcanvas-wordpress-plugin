@@ -46,3 +46,9 @@
 #seatcanvas-editor .sc-inspector-group>strong{grid-column:1}
 }
 @media(prefers-reduced-motion:reduce){#sc-command-dialog *{transition:none!important;animation:none!important}}
+
+#seatcanvas-editor .sc-section-curve{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 10px}
+#seatcanvas-editor .sc-section-curve label{grid-column:1/-1;font-size:11px;font-weight:600;color:#344054}
+#seatcanvas-editor .sc-section-curve input[type=range]{width:100%;min-width:0;accent-color:var(--blue)}
+#seatcanvas-editor .sc-section-curve input[type=range]:disabled{opacity:.5;cursor:not-allowed}
+#seatcanvas-editor .sc-section-curve output{min-width:34px;text-align:right;font-variant-numeric:tabular-nums;font-size:11px;color:#475569}
