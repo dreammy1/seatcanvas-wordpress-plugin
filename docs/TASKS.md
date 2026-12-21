@@ -91,3 +91,14 @@ Standalone 2D editor → templates/import/export → buyer 2D → inventory/hold
 - Batch creation is bounded by the canonical 10,000-object limit, avoids same-floor seat-footprint collisions using rotation-aware AABBs (including diagonal overlaps), uses fresh UUIDs, preserves section/category/floor links and remains a single undo checkpoint.
 - Added Node tests for rectangular polygon placement, concave-boundary rejection, degenerate/invalid inputs, diagonal seat overlap and rotated seat footprints. All four tests passed in a local Node 22 run.
 - CI workflow now runs `node --test tests/js/*.test.js` alongside PHP/JS syntax and Composer checks. WordPress runtime, browser E2E, touch and visual QA remain outstanding.
+
+
+## SC-04 follow-up — PDF-aligned editor tools and schema extensions
+- Reorganized the tool rail to match the PDF's selection, sections, seating, venue/wayfinding and tagging groups.
+- Implemented shortcuts V/C/M/A/H+Space/O/R/T/B/G/F/X/W/P/Y/N, Help (?) and Quick search (Ctrl+K). Trace from plan (K) is intentionally disabled and reports its missing secure private reference-plan upload/tracing dependency.
+- Added seat-select, select-similar, rectangular brush selection, category painting, seat-type tagging, focal-point placement, wayfinding marker placement and step-free route line drawing.
+- Added chart-owned `pluginExtensions` schema and server validation for focalPoint, sections3D and per-seat attributes; added `wayfinding` as a typed chart object, including minimum two-point step-free routes.
+- Section inspector exposes the PDF's Flat 0°, Gentle 8°, Stadium 22° and Steep 30° presets, 0–45° slope, tier 0–3 and explicit or automatic front elevation.
+- Added editor-side validation for all extension and wayfinding fields, basic renderer tags/markers, Help shortcut rows and accessible modal focus handling.
+- Added PHPUnit regression cases for extension round-trip, unknown seat UUIDs, invalid slope, incomplete step-free routes and null pluginExtensions. PHPUnit is not currently run by CI because no WordPress test bootstrap is connected.
+- This is editor/schema groundwork only. No buyer-side 3D renderer, panorama ingest, route solver, private plan uploader or 360 media pipeline has been implemented.
