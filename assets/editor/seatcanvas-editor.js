@@ -54,6 +54,21 @@ d.sections.forEach(section=>{
 if(!isRecord(section))return;
 checkReference(section,'floor_id','floors',floors,true);
 if(section.curve!==undefined&&(!isFiniteNumber(section.curve)||Number(section.curve)<-100||Number(section.curve)>100))errors.push('Section curve must be a finite number from -100 to 100.');
+const cutouts=section.geometry?.cutouts;
+if(cutouts!==undefined){
+if(!Array.isArray(cutouts))errors.push('Section cut-outs must be an array.');
+else{
+if(Array.isArray(section.geometry?.points)||(Number(section.curve)||0)!==0||(Number(section.geometry?.rotation)||0)!==0)errors.push('Cut-outs currently require a straight, unrotated rectangular section.');
+const checked=polygonGeometry?.cutoutsValid?polygonGeometry.cutoutsValid(cutouts):{ok:false,error:'Cut-out geometry tools are unavailable.'};
+if(!checked.ok)errors.push(checked.error);
+cutouts.forEach(cutout=>{
+if(!isRecord(cutout)||typeof cutout.id!=='string'||!idPattern.test(cutout.id)){errors.push('Every section cut-out needs a valid UUID.');return}
+const key=cutout.id.toLowerCase();
+if(ids.has(key))errors.push('Duplicate element ID: '+cutout.id);
+ids.set(key,'cutouts');records.set(key,cutout);
+});
+}
+}
 if(section.zone_id!==undefined&&section.zone_id!==null&&section.zone_id!==''){
 const z=zones.get(String(section.zone_id).toLowerCase());
 if(!z)errors.push('Section "'+(section.name||section.id)+'" references a missing zone.');
