@@ -63,3 +63,9 @@ Static lint and browser automation must be reported separately. No WordPress sta
 - Selected rectangular sections now allow a cut-out to be dragged directly on the 2D canvas. Pointer movement is converted to normalized section coordinates and clamped inside the parent bounds.
 - Each movement candidate is checked against the other cut-outs and linked seat footprints before it is applied; invalid candidates are ignored. Inspector numeric fields remain available for precise positioning.
 - Direct cut-out resize handles and touch/keyboard/visual browser QA remain outstanding.
+
+
+## SC-04 follow-up — cut-out drag precision
+- Cut-out dragging now calculates each candidate from the original cut-out bounds and pointer-down position, rather than accumulating deltas from the last pointer event. This prevents rejected intermediate positions from causing pointer-drift and makes recovery into a valid region predictable.
+- The actively dragged cut-out receives a dashed amber outline in the editor so its selection is visible.
+- Browser/touch QA and direct cut-out resize handles remain outstanding.
