@@ -20,7 +20,7 @@ class SeatCanvas_Seat_Run_Test extends WP_UnitTestCase {
 
 		$this->assertSame( $first, $again );
 		$this->assertSame( '5816d3aa-2bf9-5249-9610-529458e53f1b', $first );
-		$this->assertSame( '5d299b8a-cab2-50f9-872f-fc104ffab43e', SeatCanvas\\Seat_Run::seat_id( $row['id'], 1 ) );
+		$this->assertSame( '5d299b8a-cab2-50f9-872f-fc104ffab43e', SeatCanvas\Seat_Run::seat_id( $row['id'], 1 ) );
 		$this->assertSame( 1, preg_match( SeatCanvas\Chart_Validator::ID_PATTERN, $first ) );
 		$this->assertNotSame( $first, SeatCanvas\Seat_Run::seat_id( $row['id'], 1 ) );
 	}
