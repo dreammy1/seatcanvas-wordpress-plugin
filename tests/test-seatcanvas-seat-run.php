@@ -1,6 +1,6 @@
 <?php
 /**
- * Compact row-run virtual seat identity prototype tests.
+ * Compact row-run virtual seat derived-key prototype tests.
  * @package SeatCanvas
  */
 class SeatCanvas_Seat_Run_Test extends WP_UnitTestCase {
@@ -15,7 +15,7 @@ class SeatCanvas_Seat_Run_Test extends WP_UnitTestCase {
 
 	public function test_virtual_seat_ids_are_deterministic_and_valid_uuids() {
 		$row = $this->row();
-		$first = SeatCanvas\Seat_Run::seat_id( $row['id'], 0 );
+		$first = SeatCanvas\Seat_Run::derived_seat_key( $row['id'], 0 );
 		$again = SeatCanvas\Seat_Run::seat_id( $row['id'], 0 );
 
 		$this->assertSame( $first, $again );
@@ -44,9 +44,9 @@ class SeatCanvas_Seat_Run_Test extends WP_UnitTestCase {
 		$this->assertCount( 4, $original );
 		$this->assertCount( 6, $expanded );
 		$this->assertCount( 3, $reduced );
-		$this->assertSame( $original[0]['id'], $expanded[0]['id'] );
-		$this->assertSame( $original[3]['id'], $expanded[3]['id'] );
-		$this->assertSame( $original[2]['id'], $reduced[2]['id'] );
+		$this->assertSame( $original[0]['key'], $expanded[0]['key'] );
+		$this->assertSame( $original[3]['key'], $expanded[3]['key'] );
+		$this->assertSame( $original[2]['key'], $reduced[2]['key'] );
 		$this->assertSame( 5, $expanded[5]['ordinal'] );
 	}
 
