@@ -75,3 +75,10 @@ Standalone 2D editor → templates/import/export → buyer 2D → inventory/hold
 - Each generated row receives a new UUID; its cloned seats receive new UUIDs and updated row_id references while preserving seat labels/numbers, category and other row/seat settings.
 - The operation is one undo checkpoint and uses the existing autosave path. It does not yet preview collisions or repeat in arbitrary directions.
 - GitHub Actions run 50853391671 passed PHP lint, JavaScript syntax validation and Composer manifest validation. Browser interaction and WordPress runtime checks remain outstanding.
+
+
+## SC-04 follow-up — validation parity and bulk fill
+- Expanded the live validation chip to check canonical schema-v1 UUIDs, required floor/zone/section names, supported object types, finite geometry, nonnegative dimensions, capacity and General Admission constraints, valid references, and linked row/table seat references. Editor-specific readiness checks and category/seat-number warnings remain visible.
+- Added a rectangular-section bulk-fill action with bounded row/seat counts and spacing, fit checks, confirmation, fresh UUIDs, linked row/seat references and inherited section category.
+- Polygon-section bulk fill is deliberately blocked until boundary-aware placement preview is implemented; the current bulk-fill action does not claim to fit seats inside arbitrary polygons.
+- Automated CI is pending for this commit. Static CI does not replace PHPUnit, WordPress runtime or browser interaction tests.
