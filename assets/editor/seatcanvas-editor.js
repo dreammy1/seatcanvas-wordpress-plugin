@@ -207,7 +207,7 @@ else ctx.rect(p.x,p.y,width,height);
 ctx.fillStyle=section.style?.fill||'#eaf0ff';ctx.strokeStyle=section.style?.stroke||'#8a9ce9';ctx.lineWidth=1.2;
 if(cutouts.length)ctx.fill('evenodd');else ctx.fill();
 ctx.stroke();
-if(section.id===S.selected&&Number.isInteger(S.cutoutIndex)&&cutouts[S.cutoutIndex]){
+if(section.id===S.selected&&S.cutoutSectionId===section.id&&Number.isInteger(S.cutoutIndex)&&cutouts[S.cutoutIndex]){
 const selectedBounds=polygonGeometry?.normalizedCutoutBounds(cutouts[S.cutoutIndex],g);
 if(selectedBounds){const q=screen({x:selectedBounds.x,y:selectedBounds.y});ctx.save();ctx.strokeStyle='#f59e0b';ctx.lineWidth=2;ctx.setLineDash([4,3]);if(cutouts[S.cutoutIndex].type==='round'){ctx.beginPath();ctx.ellipse(q.x+selectedBounds.width*S.scale/2,q.y+selectedBounds.height*S.scale/2,selectedBounds.width*S.scale/2,selectedBounds.height*S.scale/2,0,0,Math.PI*2);ctx.stroke()}else ctx.strokeRect(q.x,q.y,selectedBounds.width*S.scale,selectedBounds.height*S.scale);ctx.restore()}
 }
@@ -656,10 +656,10 @@ if(S.tool==='select'){
 const section=S.doc.sections.find(x=>x.id===S.selected);
 if(section&&Array.isArray(section.geometry?.cutouts)){
 const g=section.geometry,wp=world(p);
-if(Number.isInteger(S.cutoutIndex)&&g.cutouts[S.cutoutIndex]){const selectedCutout=g.cutouts[S.cutoutIndex],handle=cutoutHandleAt(p,selectedCutout,g);if(handle){checkpoint();S.drag={mode:'cutout-resize',sectionId:section.id,index:S.cutoutIndex,handle,start:wp,original:copy(selectedCutout)};return}}
+if(S.cutoutSectionId===section.id&&Number.isInteger(S.cutoutIndex)&&g.cutouts[S.cutoutIndex]){const selectedCutout=g.cutouts[S.cutoutIndex],handle=cutoutHandleAt(p,selectedCutout,g);if(handle){checkpoint();S.drag={mode:'cutout-resize',sectionId:section.id,index:S.cutoutIndex,handle,start:wp,original:copy(selectedCutout)};return}}
 const index=g.cutouts.findIndex(c=>polygonGeometry?.pointInSectionCutout(wp.x,wp.y,c,g));
 if(index>=0){
-S.cutoutIndex=index;checkpoint();
+S.cutoutIndex=index;S.cutoutSectionId=section.id;checkpoint();
 S.drag={mode:'cutout-move',sectionId:section.id,index,start:wp,original:copy(g.cutouts[index])};
 return;
 }
