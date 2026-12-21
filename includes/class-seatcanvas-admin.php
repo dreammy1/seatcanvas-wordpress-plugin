@@ -1,8 +1,4 @@
 <?php
-/**
- * Admin dashboard, draft creation and settings.
- * @package SeatCanvas
- */
 namespace SeatCanvas;
 defined( 'ABSPATH' ) || exit;
 final class Admin {
@@ -10,6 +6,10 @@ final class Admin {
 		add_action( 'admin_menu', array( $this, 'register_menu' ) );
 		add_action( 'admin_init', array( $this, 'register_settings' ) );
 		add_action( 'admin_post_seatcanvas_create_chart', array( $this, 'handle_create_chart' ) );
+		add_filter( 'option_page_capability_seatcanvas_settings_group', array( $this, 'settings_capability' ) );
+	}
+	public function settings_capability() {
+		return 'manage_seatcanvas';
 	}
 	public function register_menu() {
 		add_menu_page( __( 'SeatCanvas', 'seatcanvas' ), __( 'SeatCanvas', 'seatcanvas' ), 'manage_seatcanvas', 'seatcanvas', array( $this, 'render_dashboard' ), 'dashicons-layout', 58 );
@@ -50,9 +50,11 @@ final class Admin {
 			wp_die( esc_html__( 'You are not allowed to manage SeatCanvas.', 'seatcanvas' ) );
 		}
 		$charts = Chart_Repository::list_charts();
+		$notice = isset( $_GET['seatcanvas_notice'] ) ? sanitize_key( wp_unslash( $_GET['seatcanvas_notice'] ) ) : '';
 		?>
 		<div class="wrap">
 			<h1><?php esc_html_e( 'SeatCanvas', 'seatcanvas' ); ?></h1>
+			<?php if ( 'created' === $notice ) : ?><div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Chart draft created.', 'seatcanvas' ); ?></p></div><?php elseif ( 'create_failed' === $notice ) : ?><div class="notice notice-error"><p><?php esc_html_e( 'The chart draft could not be created. Check the title and try again.', 'seatcanvas' ); ?></p></div><?php endif; ?>
 			<p><?php esc_html_e( 'Standalone seat-chart workspace foundation. The visual editor is scheduled for the next development phase.', 'seatcanvas' ); ?></p>
 			<h2><?php esc_html_e( 'Create a chart draft', 'seatcanvas' ); ?></h2>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
@@ -77,12 +79,14 @@ final class Admin {
 	}
 	public function handle_create_chart() {
 		if ( ! current_user_can( 'edit_seatcanvas_charts' ) ) {
-			wp_die( esc_html__( 'You are not allowed to create charts.', 'seatcanvas' ), 403 );
+			wp_die( esc_html__( 'You are not allowed to create charts.', 'seatcanvas' ), '', array( 'response' => 403 ) );
 		}
 		check_admin_referer( 'seatcanvas_create_chart' );
 		$title = isset( $_POST['chart_title'] ) ? sanitize_text_field( wp_unslash( $_POST['chart_title'] ) ) : '';
+		$options = get_option( 'seatcanvas_settings', array() );
+		$unit = isset( $options['default_unit'] ) && in_array( $options['default_unit'], array( 'px', 'm' ), true ) ? $options['default_unit'] : 'px';
 		$document = array(
-			'schema_version' => 1, 'chart' => array( 'title' => $title, 'unit' => 'px' ),
+			'schema_version' => 1, 'chart' => array( 'title' => $title, 'unit' => $unit ),
 			'floors' => array(), 'zones' => array(), 'sections' => array(), 'objects' => array(), 'metadata' => array(),
 		);
 		$result = Chart_Repository::create_draft( $title, $document, get_current_user_id() );
