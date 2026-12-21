@@ -1,6 +1,6 @@
 (function(){
 'use strict';const root=document.getElementById('seatcanvas-editor');if(!root)return;
-const cfg=window.SeatCanvasEditorConfig||{},$=id=>document.getElementById(id),canvas=$('sc-canvas'),ctx=canvas.getContext('2d');
+const cfg=window.SeatCanvasEditorConfig||{},polygonGeometry=window.SeatCanvasGeometry||null,$=id=>document.getElementById(id),canvas=$('sc-canvas'),ctx=canvas.getContext('2d');
 const S={id:0,rev:0,doc:null,selected:null,selectedIds:[],tool:'select',floor:null,scale:.5,offset:{x:0,y:0},undo:[],redo:[],dirty:false,saving:false,conflict:false,drag:null,polygonPoints:[],vertexIndex:null,timer:null};
 const uuid=()=> 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)}),copy=o=>JSON.parse(JSON.stringify(o));
 async function api(path,opts={}){const r=await fetch(cfg.apiRoot+path,{...opts,headers:{'Content-Type':'application/json','X-WP-Nonce':cfg.nonce,...opts.headers}});let d={};try{d=await r.json()}catch(e){}if(!r.ok){const x=new Error(d.message||'Request failed');x.status=r.status;throw x}return d}
@@ -184,37 +184,74 @@ function draw(start,end){const f=floor();if(!f){notice('Add a floor and zone bef
 function placeRow(p){const f=floor();if(!f){notice('Add a floor and zone first.',true);return}const at=world(p),sec=S.doc.sections.find(x=>x.id===S.selected)||S.doc.sections.find(x=>x.floor_id===f.id),n=Math.max(2,Math.min(80,Number(prompt('Seats in this row?','12'))||12)),spacing=Math.max(16,Math.min(100,Number(prompt('Seat center spacing (px)?','25'))||25)),radius=Math.max(0,Math.min(2000,Number(prompt('Curve radius in px (0 = straight)?','0'))||0));checkpoint();const rid=uuid(),ids=[];for(let i=0;i<n;i++){const id=uuid(),offset=(i-(n-1)/2)*spacing;ids.push(id);const angle=radius?offset/radius:0;const sx=radius?at.x+Math.sin(angle)*radius:at.x+i*spacing;const sy=radius?at.y+radius*(1-Math.cos(angle)):at.y;S.doc.objects.push({id,type:'seat',label:String(i+1),seat_number:i+1,row_id:rid,section_id:sec?.id,floor_id:f.id,geometry:{x:sx,y:sy,width:16,height:16,rotation:radius?angle*180/Math.PI:0},style:{fill:'#536dfe'}})}S.doc.objects.push({id:rid,type:'row',label:'Row '+(S.doc.objects.filter(x=>x.type==='row').length+1),seat_ids:ids,section_id:sec?.id,floor_id:f.id,geometry:{x:at.x,y:at.y,width:n*25,height:0,rotation:0}});S.selected=rid;S.selectedIds=[rid];dirty()}
 function fillSelectedSection(){
 const section=selected();
-if(!section||section.type){notice('Select a rectangular section first.',true);return}
-if(Array.isArray(section.geometry?.points)){notice('Bulk fill currently supports rectangular sections only; polygon fill needs a boundary-aware placement preview.',true);return}
-const g=section.geometry||{},x=Number(g.x)||0,y=Number(g.y)||0,w=Number(g.width)||0,h=Number(g.height)||0;
-if(w<40||h<40){notice('Give this section more width and height before filling it.',true);return}
+if(!section||section.type){notice('Select a section first.',true);return}
+const g=section.geometry||{},isPolygon=Array.isArray(g.points)&&g.points.length>=3;
+const x=Number(g.x)||0,y=Number(g.y)||0,w=Number(g.width)||0,h=Number(g.height)||0;
+if(!isPolygon&&(w<40||h<40)){notice('Give this section more width and height before filling it.',true);return}
 const rowsInput=prompt('Number of rows to create?','5');if(rowsInput===null)return;
 const seatsInput=prompt('Seats per row?','12');if(seatsInput===null)return;
 const spacingInput=prompt('Seat center spacing (px)?','25');if(spacingInput===null)return;
 const rowSpacingInput=prompt('Row center spacing (px)?','42');if(rowSpacingInput===null)return;
 const rows=Number(rowsInput),seats=Number(seatsInput),spacing=Number(spacingInput),rowSpacing=Number(rowSpacingInput);
 if(!Number.isInteger(rows)||rows<1||rows>30||!Number.isInteger(seats)||seats<2||seats>80||!Number.isFinite(spacing)||spacing<16||spacing>100||!Number.isFinite(rowSpacing)||rowSpacing<24||rowSpacing>160){notice('Use 1–30 rows, 2–80 seats per row, 16–100 px seat spacing and 24–160 px row spacing.',true);return}
-const rowSpan=(seats-1)*spacing,neededWidth=rowSpan+16,neededHeight=(rows-1)*rowSpacing+32;
+const rowSpan=(seats-1)*spacing,neededWidth=rowSpan+16,neededHeight=(rows-1)*rowSpacing+16;
+const f=floor();if(!f){notice('Add a floor before filling a section.',true);return}
+const targetFloorId=section.floor_id||f.id;
+if(S.doc.objects.length+rows*(seats+1)>10000){notice('This fill would exceed the chart limit of 10,000 objects. Reduce the number of rows or seats.',true);return}
+let rowLayouts=[];
+if(isPolygon){
+if(!polygonGeometry||typeof polygonGeometry.planPolygonFill!=='function'){notice('Polygon placement tools are not available. Reload the editor and try again.',true);return}
+const plan=polygonGeometry.planPolygonFill(g.points,rows,seats,spacing,rowSpacing,16);
+if(!plan.ok){notice(plan.error||'The requested rows do not fit inside this polygon.',true);return}
+rowLayouts=plan.rows;
+}else{
 if(neededWidth>w||neededHeight>h){notice('The requested grid does not fit inside this section. Reduce rows, seats or spacing, or enlarge the section.',true);return}
-if(!confirm('Create '+rows+' rows and '+(rows*seats)+' seats in '+(section.name||'this section')+'?'))return;
-const f=floor();if(!f)return;
+const firstSeatCenterX=x+(w-rowSpan)/2,firstRowCenterY=y+(h-neededHeight)/2+8;
+for(let r=0;r<rows;r++)rowLayouts.push({firstSeatCenterX,centerY:firstRowCenterY+r*rowSpacing});
+}
+const confirmText='Create '+rows+' rows and '+(rows*seats)+' seats in '+(section.name||'this section')+'?'+(isPolygon?' Every seat footprint will be kept inside the polygon boundary.':'');
+if(!confirm(confirmText))return;
+// Keep generated seats clear of existing seat centers on the same floor. Nothing is
+// written to the chart until every new seat has passed this check.
+const occupancy=new Map(),cellSize=32,minDistanceSquared=256;
+const cellKey=(cx,cy)=>Math.floor(cx/cellSize)+','+Math.floor(cy/cellSize);
+const addOccupied=(cx,cy)=>{const key=cellKey(cx,cy),bucket=occupancy.get(key)||[];bucket.push({x:cx,y:cy});occupancy.set(key,bucket)};
+const collides=(cx,cy)=>{
+const gx=Math.floor(cx/cellSize),gy=Math.floor(cy/cellSize);
+for(let ox=-1;ox<=1;ox++)for(let oy=-1;oy<=1;oy++){
+const bucket=occupancy.get((gx+ox)+','+(gy+oy))||[];
+for(const p of bucket){const dx=p.x-cx,dy=p.y-cy;if(dx*dx+dy*dy<minDistanceSquared)return true}
+}
+return false;
+};
+S.doc.objects.filter(o=>o.type==='seat'&&(o.floor_id===targetFloorId||(!o.floor_id&&o.section_id===section.id))).forEach(o=>{
+const sg=o.geometry||{},sw=Number(sg.width)||16,sh=Number(sg.height)||16,sx=Number(sg.x),sy=Number(sg.y);
+if(Number.isFinite(sx)&&Number.isFinite(sy))addOccupied(sx+sw/2,sy+sh/2);
+});
+for(let r=0;r<rowLayouts.length;r++){
+for(let c=0;c<seats;c++){
+const cx=rowLayouts[r].firstSeatCenterX+c*spacing,cy=rowLayouts[r].centerY;
+if(collides(cx,cy)){notice('Row '+(r+1)+' would overlap an existing seat. No changes were made; move the existing seats or adjust the fill spacing.',true);return}
+addOccupied(cx,cy);
+}
+}
+const existingRows=S.doc.objects.filter(o=>o.type==='row'&&o.section_id===section.id).length;
 checkpoint();
-const startX=x+(w-rowSpan)/2,startY=y+(h-neededHeight)/2+8;
 let lastRowId=null;
 for(let r=0;r<rows;r++){
-const rid=uuid(),seatIds=[],rowY=startY+r*rowSpacing;
+const rid=uuid(),seatIds=[],rowLayout=rowLayouts[r],rowY=rowLayout.centerY,firstCenterX=rowLayout.firstSeatCenterX;
 for(let c=0;c<seats;c++){
 const sid=uuid(),seatNo=c+1;seatIds.push(sid);
-const seat={id:sid,type:'seat',label:String(seatNo),seat_number:seatNo,row_id:rid,section_id:section.id,floor_id:section.floor_id||f.id,geometry:{x:startX+c*spacing-8,y:rowY-8,width:16,height:16,rotation:0},style:{fill:'#536dfe'}};
+const seat={id:sid,type:'seat',label:String(seatNo),seat_number:seatNo,row_id:rid,section_id:section.id,floor_id:targetFloorId,geometry:{x:firstCenterX+c*spacing-8,y:rowY-8,width:16,height:16,rotation:0},style:{fill:'#536dfe'}};
 if(section.category_id)seat.category_id=section.category_id;
 S.doc.objects.push(seat);
 }
-const row={id:rid,type:'row',label:'Row '+(S.doc.objects.filter(o=>o.type==='row'&&o.section_id===section.id).length+1),seat_ids:seatIds,section_id:section.id,floor_id:section.floor_id||f.id,geometry:{x:startX-8,y:rowY,width:rowSpan+16,height:0,rotation:0}};
+const row={id:rid,type:'row',label:'Row '+(existingRows+r+1),seat_ids:seatIds,section_id:section.id,floor_id:targetFloorId,geometry:{x:firstCenterX-8,y:rowY,width:rowSpan+16,height:0,rotation:0}};
 if(section.category_id)row.category_id=section.category_id;
 S.doc.objects.push(row);lastRowId=rid;
 }
 S.selected=lastRowId;S.selectedIds=lastRowId?[lastRowId]:[];
-notice('Created '+rows+' rows and '+(rows*seats)+' linked seats.');
+notice('Created '+rows+' rows and '+(rows*seats)+' linked seats'+(isPolygon?' inside the polygon boundary.':'.'));
 dirty();
 }
 function placeSeat(p){const f=floor();if(!f)return;const at=world(p);checkpoint();const id=uuid();S.doc.objects.push({id,type:'seat',label:'Seat '+(S.doc.objects.filter(x=>x.type==='seat').length+1),floor_id:f.id,geometry:{x:at.x,y:at.y,width:18,height:18,rotation:0}});S.selected=id;S.selectedIds=[id];dirty()}
