@@ -12,7 +12,7 @@ namespace SeatCanvas;
 defined( 'ABSPATH' ) || exit;
 
 final class Seat_Run {
-	const IDENTITY_VERSION = 1;
+	const KEY_VERSION = 1;
 	const MAX_SEATS_PER_RUN = 100000;
 
 	/**
@@ -37,7 +37,7 @@ final class Seat_Run {
 
 		$hex = str_replace( '-', '', $row_id );
 		$namespace = pack( 'H*', $hex );
-		$name = 'seatcanvas:virtual-seat:v' . self::IDENTITY_VERSION . ':' . $ordinal;
+		$name = 'seatcanvas:virtual-seat:v' . self::KEY_VERSION . ':' . $ordinal;
 		$bytes = substr( sha1( $namespace . $name, true ), 0, 16 );
 		$bytes[6] = chr( ( ord( $bytes[6] ) & 0x0f ) | 0x50 );
 		$bytes[8] = chr( ( ord( $bytes[8] ) & 0x3f ) | 0x80 );
