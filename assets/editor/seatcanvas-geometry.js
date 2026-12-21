@@ -116,6 +116,7 @@ return((nearestX-cx)*(nearestX-cx))/(rx*rx)+((nearestY-cy)*(nearestY-cy))/(ry*ry
 function cutoutsValid(cutouts){
 if(cutouts===undefined)return{ok:true};
 if(!Array.isArray(cutouts))return{ok:false,error:'Section cut-outs must be an array.'};
+if(cutouts.length>50)return{ok:false,error:'A section can contain at most 50 cut-outs.'};
 const ids=new Set(),boxes=[];
 for(const hole of cutouts){
 if(!hole||typeof hole!=='object'||Array.isArray(hole)||typeof hole.id!=='string'||!/^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.test(hole.id))return{ok:false,error:'Each cut-out needs a valid UUID.'};
