@@ -4,3 +4,5 @@
 #seatcanvas-editor .sc-transform-hint{font-size:11px;color:#718096;line-height:1.45;margin:6px 0}
 
 #seatcanvas-editor .sc-field input[type=color]{width:100%;height:34px;padding:3px;border:1px solid var(--line);border-radius:5px;background:#fff;cursor:pointer}#seatcanvas-editor .sc-field input[type=number]{font-variant-numeric:tabular-nums}#seatcanvas-editor .sc-field select{min-height:34px}
+
+#seatcanvas-editor .sc-validation-chip{font-size:11px;line-height:1.4;min-height:28px;padding:2px 9px;border-radius:999px;font-weight:600}#seatcanvas-editor .sc-validation-chip.is-valid{border-color:#9bc9a5;color:#216e39;background:#f0faf2}#seatcanvas-editor .sc-validation-chip.is-warning{border-color:#e5c36b;color:#805b00;background:#fff8e5}#seatcanvas-editor .sc-validation-chip.is-invalid{border-color:#e4a0a0;color:#a12626;background:#fff1f1}#seatcanvas-editor .sc-validation-chip:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
