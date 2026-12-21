@@ -30,7 +30,7 @@ Use `docs/product/editor-designer-panel-requirements.md` and `docs/product/front
 - Publish gate requiring a floor and section.
 
 ## Remaining SC-04 work
-- Tool rail and shortcut coverage now includes Select (V), Seat select (C), Select similar (M), Brush select (A), Pan (H/Space), Section (O), Row (R), Table (T), Booth (B), Standing area (G), Focal point (F), Text (X), Wayfinding (W), Paint category (P), Seat types (Y), Edit points (N), Help (?) and Quick search (Ctrl+K). Trace from plan (K) is visibly disabled until a secure private reference-plan uploader and tracing flow exist. Rectangular section curve controls and normalized rectangular/round section cut-outs are implemented. Cut-outs support inspector editing of normalized bounds; polygon/curved/rotated parents and freeform drag/resize remain open.
+- Tool rail and shortcut coverage now includes Select (V), Seat select (C), Select similar (M), Brush select (A), Pan (H/Space), Section (O), Row (R), Table (T), Booth (B), Standing area (G), Focal point (F), Text (X), Wayfinding (W), Paint category (P), Seat types (Y), Edit points (N), Help (?) and Quick search (Ctrl+K). Trace from plan (K) is visibly disabled until a secure private reference-plan uploader and tracing flow exist. Rectangular section curve controls and normalized rectangular/round section cut-outs are implemented. Cut-outs support inspector editing of normalized bounds and direct canvas dragging; movement is clamped to the parent section and rejected if it overlaps another cut-out or linked seat. Direct resize handles, polygon/curved/rotated parents remain open.
 - Floor/zone management: rename floors, add/rename/delete zones, and guarded deletion of empty floors. Full section reassignment preview and richer CRUD UI remain open.
 - Live validation chip and publish readiness checks now include canonical UUID, record-name, object-type, geometry, capacity, reference and linked-seat rules, plus extension validation for focalPoint, seatAttributes, sections3D and wayfinding/step-free route points. Editor readiness checks for empty floors/sections and degenerate polygons remain; category and duplicate seat-number warnings remain editor guidance.
 - Bulk category assignment across multi-selection, including propagation to linked row/table seats.
@@ -53,7 +53,13 @@ Use `docs/product/editor-designer-panel-requirements.md` and `docs/product/front
 - The editor inspector can add/remove rectangular and round cut-outs. Canvas rendering uses an even-odd fill so the holes are visibly empty; section hit-testing ignores the hole area.
 - Bulk fill preflight checks each proposed seat footprint against cut-outs. Adding a hole also avoids preset positions occupied by linked seats. Rotation and curve editing are disabled while holes exist.
 - Node geometry tests and PHPUnit regression cases cover normalized coordinates, round/rect hit testing, seat clearance, invalid bounds/types/IDs and unsupported parent geometry. The current GitHub workflow executes the Node geometry tests and PHP syntax lint, but still does not run PHPUnit.
-- Scope is intentionally limited: custom polygon, curved and rotated section cut-outs, freeform canvas drag/resize, buyer preview behavior and WordPress/browser visual QA remain open.
+- Scope is intentionally limited: custom polygon, curved and rotated section cut-outs, direct canvas resize handles, buyer preview behavior and WordPress/browser visual QA remain open.
 
 ## Validation limitations
 Static lint and browser automation must be reported separately. No WordPress staging environment is connected, so do not deploy or modify the user's live site. No LatePoint or booking integration is in this task.
+
+
+## SC-04 follow-up — direct cut-out positioning
+- Selected rectangular sections now allow a cut-out to be dragged directly on the 2D canvas. Pointer movement is converted to normalized section coordinates and clamped inside the parent bounds.
+- Each movement candidate is checked against the other cut-outs and linked seat footprints before it is applied; invalid candidates are ignored. Inspector numeric fields remain available for precise positioning.
+- Direct cut-out resize handles and touch/keyboard/visual browser QA remain outstanding.
