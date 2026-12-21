@@ -7,7 +7,100 @@ async function api(path,opts={}){const r=await fetch(cfg.apiRoot+path,{...opts,h
 function notice(t,bad=false){const n=$('sc-editor-notice');n.textContent=t;n.className='sc-editor-notice is-visible'+(bad?' is-error':'')}
 function status(t,k=''){$('sc-save-state').textContent=t;$('sc-save-state').className='sc-save-state '+(k?'is-'+k:'')}
 
-function validateChart(){if(!S.doc)return{errors:[],warnings:[]};const d=S.doc,errors=[],warnings=[],floors=new Map((d.floors||[]).map(x=>[x.id,x])),zones=new Map((d.zones||[]).map(x=>[x.id,x])),sections=new Map((d.sections||[]).map(x=>[x.id,x])),objects=new Map((d.objects||[]).map(x=>[x.id,x])),categories=new Map((d.metadata?.categories||[]).map(x=>[x.id,x]));if(!d.floors?.length)errors.push('Add at least one floor.');if(!d.sections?.length)errors.push('Add at least one section.');const all=[...(d.floors||[]),...(d.zones||[]),...(d.sections||[]),...(d.objects||[])],seen=new Set();all.forEach(x=>{if(!x.id)errors.push('An element is missing its ID.');else if(seen.has(x.id))errors.push('Duplicate element ID: '+x.id);else seen.add(x.id)});const sectionNames=(d.sections||[]).map(x=>(x.name||'').trim().toLowerCase());if(sectionNames.some(x=>!x))errors.push('Every section needs a name.');if(new Set(sectionNames).size!==sectionNames.length)errors.push('Section names must be unique.');(d.zones||[]).forEach(z=>{if(!floors.has(z.floor_id))errors.push('Zone "'+(z.name||z.id)+'" references a missing floor.')});(d.sections||[]).forEach(x=>{if(!floors.has(x.floor_id))errors.push('Section "'+(x.name||x.id)+'" references a missing floor.');if(x.zone_id&&(!zones.has(x.zone_id)||zones.get(x.zone_id).floor_id!==x.floor_id))errors.push('Section "'+(x.name||x.id)+'" has an invalid zone assignment.');const pts=x.geometry?.points;if(Array.isArray(pts)){if(pts.length<3)errors.push('Section "'+(x.name||x.id)+'" needs at least three polygon vertices.');else{let area=0;pts.forEach((p,i)=>{const q=pts[(i+1)%pts.length];area+=p.x*q.y-q.x*p.y});if(Math.abs(area)<.01)errors.push('Section "'+(x.name||x.id)+'" has zero-area geometry.')}}});(d.objects||[]).forEach(o=>{if(o.floor_id&&!floors.has(o.floor_id))errors.push('Object "'+(o.label||o.id)+'" references a missing floor.');if(o.zone_id&&!zones.has(o.zone_id))errors.push('Object "'+(o.label||o.id)+'" references a missing zone.');if(o.section_id&&!sections.has(o.section_id))errors.push('Object "'+(o.label||o.id)+'" references a missing section.');if(o.category_id&&!categories.has(o.category_id))warnings.push('Object "'+(o.label||o.id)+'" uses a category that is not in the chart category list.');if(o.type==='general_admission'){if(!Number.isInteger(o.capacity)||o.capacity<1)errors.push('General Admission "'+(o.label||o.id)+'" needs a positive whole-number capacity.');if(o.accessible_capacity!==undefined&&(!Number.isInteger(o.accessible_capacity)||o.accessible_capacity<0||o.accessible_capacity>o.capacity))errors.push('General Admission "'+(o.label||o.id)+'" has an invalid accessible capacity.');if(o.min_per_order!==undefined&&(!Number.isInteger(o.min_per_order)||o.min_per_order<1))errors.push('General Admission "'+(o.label||o.id)+'" has an invalid minimum per order.');if(o.max_per_order!==undefined&&(!Number.isInteger(o.max_per_order)||o.max_per_order<1||o.max_per_order>o.capacity))errors.push('General Admission "'+(o.label||o.id)+'" has an invalid maximum per order.');if(o.min_per_order!==undefined&&o.max_per_order!==undefined&&o.min_per_order>o.max_per_order)errors.push('General Admission "'+(o.label||o.id)+'" has a minimum above its maximum.')}if(o.type==='row'){const rowSeats=(o.seat_ids||[]).map(id=>objects.get(id));if(!o.seat_ids?.length)warnings.push('Row "'+(o.label||o.id)+'" has no linked seats.');if(rowSeats.some(x=>!x||x.type!=='seat'))errors.push('Row "'+(o.label||o.id)+'" references a missing or non-seat object.');const numbers=rowSeats.filter(Boolean).map(x=>String(x.seat_number??''));if(new Set(numbers).size!==numbers.length)warnings.push('Row "'+(o.label||o.id)+'" has duplicate seat numbers.');rowSeats.filter(Boolean).forEach(seat=>{if(seat.row_id&&seat.row_id!==o.id)errors.push('A seat is linked to a different row than "'+(o.label||o.id)+'".')})}if(o.type==='seat'&&o.row_id){const row=objects.get(o.row_id);if(!row||row.type!=='row')errors.push('Seat "'+(o.label||o.id)+'" references a missing row.');else if(!(row.seat_ids||[]).includes(o.id))errors.push('Seat "'+(o.label||o.id)+'" is not listed by its parent row.')}});return{errors:[...new Set(errors)],warnings:[...new Set(warnings)]}}
+function validateChart(){
+if(!S.doc)return{errors:[],warnings:[]};
+const d=S.doc,errors=[],warnings=[];
+const add=(list,message)=>list.push(message);
+const isRecord=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+const isFiniteNumber=v=>(typeof v==='number'||(typeof v==='string'&&v.trim()!==''))&&Number.isFinite(Number(v));
+const idPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const groups=['floors','zones','sections','objects'];
+if(!isRecord(d))return{errors:['Chart document must be an object.'],warnings:[]};
+if(Number(d.schema_version)!==1)errors.push('Only chart schema version 1 is supported.');
+['chart','floors','zones','sections','objects','metadata'].forEach(k=>{if(k==='chart'||k==='metadata'){if(!isRecord(d[k]))errors.push('Chart field '+k+' must be an object.')}else if(!Array.isArray(d[k]))errors.push('Chart field '+k+' must be an array.')});
+if(errors.some(x=>x.includes('must be an array')||x.includes('must be an object')))return{errors:[...new Set(errors)],warnings:[]};
+if(d.floors.length>100)errors.push('A chart cannot contain more than 100 floors.');
+if(d.zones.length>1000)errors.push('A chart cannot contain more than 1,000 zones.');
+if(d.sections.length>2000)errors.push('A chart cannot contain more than 2,000 sections.');
+if(d.objects.length>10000)errors.push('A chart cannot contain more than 10,000 objects.');
+if(!d.floors.length)errors.push('Add at least one floor.');
+if(!d.sections.length)errors.push('Add at least one section.');
+if(d.chart.description!==undefined&&(typeof d.chart.description!=='string'||d.chart.description.length>2000))errors.push('Chart description cannot exceed 2,000 characters.');
+['width','height'].forEach(k=>{if(d.chart[k]!==undefined&&(!isFiniteNumber(d.chart[k])||Number(d.chart[k])<=0))errors.push('Chart '+k+' must be a positive finite number.')});
+const ids=new Map(),records=new Map();
+groups.forEach(group=>d[group].forEach(item=>{
+if(!isRecord(item)){errors.push('Every chart element must be an object.');return}
+if(typeof item.id!=='string'||!idPattern.test(item.id)){errors.push('Every floor, zone, section and object must have a valid UUID ID.');return}
+const key=item.id.toLowerCase();
+if(ids.has(key))errors.push('Duplicate element ID: '+item.id);
+ids.set(key,group);records.set(key,item);
+}));
+['floors','zones','sections'].forEach(group=>d[group].forEach(item=>{
+if(!isRecord(item))return;
+if(typeof item.name!=='string'||!item.name.trim()||item.name.length>190)errors.push('Every floor, zone and section requires a name up to 190 characters.');
+}));
+const floors=new Map(d.floors.filter(isRecord).map(x=>[String(x.id||'').toLowerCase(),x]));
+const zones=new Map(d.zones.filter(isRecord).map(x=>[String(x.id||'').toLowerCase(),x]));
+const sections=new Map(d.sections.filter(isRecord).map(x=>[String(x.id||'').toLowerCase(),x]));
+const categories=new Map((Array.isArray(d.metadata.categories)?d.metadata.categories:[]).filter(isRecord).map(x=>[x.id,x]));
+const validTypes=['seat','row','table','booth','general_admission','aisle','stage','shape','label','entrance'];
+const checkReference=(item,field,targetGroup,targetMap,required=false)=>{
+if(required&&(item[field]===undefined||item[field]===null||item[field]==='')){errors.push('Every '+targetGroup.slice(0,-1)+' record requires '+field+'.');return}
+if(item[field]!==undefined&&item[field]!==null&&item[field]!==''&&!targetMap.has(String(item[field]).toLowerCase()))errors.push('The '+field+' reference must point to an existing '+targetGroup+' record.');
+};
+d.zones.forEach(z=>{if(!isRecord(z))return;checkReference(z,'floor_id','floors',floors,true)});
+d.sections.forEach(section=>{
+if(!isRecord(section))return;
+checkReference(section,'floor_id','floors',floors,true);
+if(section.zone_id!==undefined&&section.zone_id!==null&&section.zone_id!==''){
+const z=zones.get(String(section.zone_id).toLowerCase());
+if(!z)errors.push('Section "'+(section.name||section.id)+'" references a missing zone.');
+else if(String(z.floor_id).toLowerCase()!==String(section.floor_id).toLowerCase())errors.push('Section "'+(section.name||section.id)+'" uses a zone from another floor.');
+}
+const pts=section.geometry?.points;
+if(Array.isArray(pts)&&pts.length>=3){let area=0;pts.forEach((p,i)=>{const q=pts[(i+1)%pts.length];if(isRecord(p)&&isRecord(q)&&isFiniteNumber(p.x)&&isFiniteNumber(p.y)&&isFiniteNumber(q.x)&&isFiniteNumber(q.y))area+=Number(p.x)*Number(q.y)-Number(q.x)*Number(p.y)});if(Math.abs(area)<.01)errors.push('Section "'+(section.name||section.id)+'" has zero-area geometry.')}
+});
+const objects=new Map(d.objects.filter(isRecord).map(o=>[String(o.id||'').toLowerCase(),o]));
+d.objects.forEach(o=>{
+if(!isRecord(o))return;
+if(!validTypes.includes(o.type)||!isRecord(o.geometry))errors.push('Each geometry object needs a supported type and geometry.');
+const g=o.geometry||{};
+if(!isFiniteNumber(g.x)||!isFiniteNumber(g.y))errors.push('Object geometry requires numeric x and y coordinates.');
+['x','y','width','height','rotation'].forEach(k=>{if(g[k]!==undefined&&!isFiniteNumber(g[k]))errors.push('Geometry values must be finite numbers.')});
+['width','height'].forEach(k=>{if(g[k]!==undefined&&isFiniteNumber(g[k])&&Number(g[k])<0)errors.push('Object width and height cannot be negative.')});
+if(o.capacity!==undefined&&(!Number.isInteger(o.capacity)||o.capacity<1))errors.push('Object capacity must be a positive integer.');
+checkReference(o,'floor_id','floors',floors);
+checkReference(o,'zone_id','zones',zones);
+checkReference(o,'section_id','sections',sections);
+if(o.row_id!==undefined&&o.row_id!==null&&o.row_id!==''){const row=objects.get(String(o.row_id).toLowerCase());if(!row||row.type!=='row')errors.push('row_id must reference an existing row object.')}
+if(o.seat_ids!==undefined){
+if(!Array.isArray(o.seat_ids))errors.push('seat_ids must be an array.');
+else{
+if(new Set(o.seat_ids).size!==o.seat_ids.length)errors.push('seat_ids cannot contain duplicate references.');
+o.seat_ids.forEach(seatId=>{const seat=objects.get(String(seatId).toLowerCase());if(!seat||seat.type!=='seat')errors.push('Row/table seat_ids must reference existing seat objects.')});
+}
+}
+if(o.type==='general_admission'){
+if(!Number.isInteger(o.capacity)||o.capacity<1)errors.push('General Admission "'+(o.label||o.id)+'" requires a positive whole-number capacity.');
+if(o.accessible_capacity!==undefined&&(!Number.isInteger(o.accessible_capacity)||o.accessible_capacity<0||o.accessible_capacity>o.capacity))errors.push('General Admission "'+(o.label||o.id)+'" has invalid accessible capacity.');
+if(o.min_per_order!==undefined&&(!Number.isInteger(o.min_per_order)||o.min_per_order<1||o.min_per_order>o.capacity))errors.push('General Admission "'+(o.label||o.id)+'" has an invalid minimum per order.');
+if(o.max_per_order!==undefined&&(!Number.isInteger(o.max_per_order)||o.max_per_order<1||o.max_per_order>o.capacity))errors.push('General Admission "'+(o.label||o.id)+'" has an invalid maximum per order.');
+const min=o.min_per_order===undefined?1:o.min_per_order,max=o.max_per_order===undefined?o.capacity:o.max_per_order;
+if(Number.isInteger(min)&&Number.isInteger(max)&&min>max)errors.push('General Admission "'+(o.label||o.id)+'" has a minimum above its maximum.');
+}
+if(o.entry_label!==undefined&&(typeof o.entry_label!=='string'||o.entry_label.length>80))errors.push('Entry label cannot exceed 80 characters.');
+if(o.category_id&&!categories.has(o.category_id))warnings.push('Object "'+(o.label||o.id)+'" uses a category that is not in the chart category list.');
+if(o.type==='row'&&Array.isArray(o.seat_ids)){
+const rowSeats=o.seat_ids.map(id=>objects.get(String(id).toLowerCase())).filter(Boolean);
+if(!o.seat_ids.length)warnings.push('Row "'+(o.label||o.id)+'" has no linked seats.');
+const numbers=rowSeats.filter(x=>x.seat_number!==undefined&&x.seat_number!==null&&String(x.seat_number).trim()!=='').map(x=>String(x.seat_number));
+if(new Set(numbers).size!==numbers.length)warnings.push('Row "'+(o.label||o.id)+'" has duplicate seat numbers.');
+rowSeats.forEach(seat=>{if(seat.row_id&&String(seat.row_id).toLowerCase()!==String(o.id).toLowerCase())errors.push('A seat is linked to a different row than "'+(o.label||o.id)+'".')});
+}
+if(o.type==='seat'&&o.row_id){const row=objects.get(String(o.row_id).toLowerCase());if(row&&Array.isArray(row.seat_ids)&&!row.seat_ids.some(id=>String(id).toLowerCase()===String(o.id).toLowerCase()))errors.push('Seat "'+(o.label||o.id)+'" is not listed by its parent row.')}
+});
+return{errors:[...new Set(errors)],warnings:[...new Set(warnings)]};
+}
 function updateValidationChip(){const el=$('sc-validation-chip');if(!el||!S.doc)return;const v=validateChart(),n=v.errors.length,w=v.warnings.length;el.textContent=n?n+' issue'+(n===1?'':'s'):w?w+' warning'+(w===1?'':'s'):'Valid';el.className='button sc-validation-chip '+(n?'is-invalid':w?'is-warning':'is-valid');el.setAttribute('aria-label',n+' validation issues and '+w+' warnings. Activate for details.')}function checkpoint(){S.undo.push(copy(S.doc));if(S.undo.length>50)S.undo.shift();S.redo=[];historyButtons()}
 function historyButtons(){$('sc-undo').disabled=!S.undo.length;$('sc-redo').disabled=!S.redo.length}
 function dirty(){S.dirty=true;status('Unsaved changes');clearTimeout(S.timer);S.timer=setTimeout(save,1300);render()}
