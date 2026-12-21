@@ -82,3 +82,12 @@ Standalone 2D editor → templates/import/export → buyer 2D → inventory/hold
 - Added a rectangular-section bulk-fill action with bounded row/seat counts and spacing, fit checks, confirmation, fresh UUIDs, linked row/seat references and inherited section category.
 - Polygon-section bulk fill is deliberately blocked until boundary-aware placement preview is implemented; the current bulk-fill action does not claim to fit seats inside arbitrary polygons.
 - Automated CI is pending for this commit. Static CI does not replace PHPUnit, WordPress runtime or browser interaction tests.
+
+
+## SC-04 follow-up — polygon-aware section fill
+- Added a shared, pure geometry module for polygon bounds, point containment, edge clearance and row placement; the editor loads it before the main editor script.
+- Bulk fill now supports polygon sections as well as rectangles. Each proposed seat center must remain inside the polygon with a conservative clearance sufficient for the 16×16 seat footprint.
+- Scanline placement handles tapered and concave boundaries; a row that cannot fit is rejected before any chart mutation.
+- Batch creation is bounded by the canonical 10,000-object limit, avoids same-floor seat-center collisions, uses fresh UUIDs, preserves section/category/floor links and remains a single undo checkpoint.
+- Added Node tests for rectangular polygon placement, a concave polygon that cannot fit the requested row, and degenerate/invalid inputs. The three tests passed in a local Node 22 run.
+- CI workflow now runs `node --test tests/js/*.test.js` alongside PHP/JS syntax and Composer checks. WordPress runtime, browser E2E, touch and visual QA remain outstanding.
