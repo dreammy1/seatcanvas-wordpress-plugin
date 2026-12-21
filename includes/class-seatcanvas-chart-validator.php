@@ -128,6 +128,17 @@ final class Chart_Validator {
 			if ( 'wayfinding' === $object['type'] && ( empty( $object['wayfinding_type'] ) || ! in_array( $object['wayfinding_type'], array( 'gate', 'step_free_route', 'exit', 'stairs', 'lift', 'toilet', 'other' ), true ) ) ) {
 				return new \WP_Error( 'seatcanvas_invalid_wayfinding_type', __( 'Wayfinding objects need a supported wayfinding type.', 'seatcanvas' ) );
 			}
+			if ( 'wayfinding' === $object['type'] && 'step_free_route' === $object['wayfinding_type'] ) {
+				$points = isset( $geometry['points'] ) ? $geometry['points'] : array();
+				if ( ! is_array( $points ) || count( $points ) < 2 ) {
+					return new \WP_Error( 'seatcanvas_invalid_step_free_route', __( 'A step-free route needs at least two coordinate points.', 'seatcanvas' ) );
+				}
+				foreach ( $points as $point ) {
+					if ( ! is_array( $point ) || ! isset( $point['x'], $point['y'] ) || ! is_numeric( $point['x'] ) || ! is_numeric( $point['y'] ) || ! is_finite( (float) $point['x'] ) || ! is_finite( (float) $point['y'] ) ) {
+						return new \WP_Error( 'seatcanvas_invalid_step_free_route', __( 'Step-free route points must have finite x and y coordinates.', 'seatcanvas' ) );
+					}
+				}
+			}
 		}
 		if ( isset( $document['pluginExtensions'] ) ) {
 			$extensions = $document['pluginExtensions'];
@@ -152,8 +163,15 @@ final class Chart_Validator {
 						return new \WP_Error( 'seatcanvas_invalid_seat_attributes', __( 'Seat attributes must reference an existing seat object by UUID.', 'seatcanvas' ) );
 					}
 					if ( isset( $attributes['types'] ) ) {
-						if ( ! is_array( $attributes['types'] ) || count( $attributes['types'] ) !== count( array_unique( $attributes['types'] ) ) || array_diff( $attributes['types'], $valid_seat_types ) ) {
-							return new \WP_Error( 'seatcanvas_invalid_seat_type', __( 'Seat types contain an unsupported or duplicate value.', 'seatcanvas' ) );
+						if ( ! is_array( $attributes['types'] ) ) {
+							return new \WP_Error( 'seatcanvas_invalid_seat_type', __( 'Seat types must be an array.', 'seatcanvas' ) );
+						}
+						$seen_types = array();
+						foreach ( $attributes['types'] as $seat_type ) {
+							if ( ! is_string( $seat_type ) || ! in_array( $seat_type, $valid_seat_types, true ) || isset( $seen_types[ $seat_type ] ) ) {
+								return new \WP_Error( 'seatcanvas_invalid_seat_type', __( 'Seat types contain an unsupported or duplicate value.', 'seatcanvas' ) );
+							}
+							$seen_types[ $seat_type ] = true;
 						}
 					}
 					if ( isset( $attributes['aisle'] ) && ! is_bool( $attributes['aisle'] ) ) {
@@ -169,7 +187,11 @@ final class Chart_Validator {
 					return new \WP_Error( 'seatcanvas_invalid_section_3d', __( 'Section 3D settings must be an array.', 'seatcanvas' ) );
 				}
 				foreach ( $extensions['sections3D'] as $settings ) {
-					if ( ! is_array( $settings ) || empty( $settings['sectionId'] ) || ! isset( $ids[ strtolower( (string) $settings['sectionId'] ) ] ) || 'sections' !== $ids[ strtolower( (string) $settings['sectionId'] ) ] ) {
+					if ( ! is_array( $settings ) || empty( $settings['sectionId'] ) || ! is_string( $settings['sectionId'] ) ) {
+						return new \WP_Error( 'seatcanvas_invalid_section_3d', __( 'Each section 3D settings record must reference an existing section.', 'seatcanvas' ) );
+					}
+					$section_key = strtolower( $settings['sectionId'] );
+					if ( ! isset( $ids[ $section_key ] ) || 'sections' !== $ids[ $section_key ] ) {
 						return new \WP_Error( 'seatcanvas_invalid_section_3d', __( 'Each section 3D settings record must reference an existing section.', 'seatcanvas' ) );
 					}
 					if ( isset( $settings['tier'] ) && ( ! is_int( $settings['tier'] ) || $settings['tier'] < 0 || $settings['tier'] > 3 ) ) {
