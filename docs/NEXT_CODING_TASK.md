@@ -31,11 +31,12 @@ Use `docs/product/editor-designer-panel-requirements.md` and `docs/product/front
 ## Remaining SC-04 work
 - Full 19-tool rail and shortcut coverage; curved section controls.
 - Floor/zone management: rename floors, add/rename/delete zones, and guarded deletion of empty floors. Full section reassignment preview and richer CRUD UI remain open.
+- Live validation chip and publish readiness checks for missing floors/sections, duplicate IDs/names, broken floor/zone/section/row references, polygon degeneracy and General Admission capacity constraints; warnings for unassigned categories and duplicate seat numbers.
 - Brush/select-similar and group property editing.
 - Category model and category bar are a basic vertical slice; price tiers and buyer-side GA availability/capacity enforcement remain open.
 - Parametric row seat generation supports count, spacing and a simple arc; bulk fill, repeat/mirror/split, cut-outs and advanced curve controls remain open.
 - Reference plan/PDF tracing, import modal, wayfinding, media hierarchy and accessibility tags.
-- Live checks chip, buyer preview wrapper and editor E2E test suite.
+- Buyer preview wrapper and editor E2E test suite. The live validation chip is implemented, but its rule coverage still needs expansion against the full canonical PHP validator.
 
 ## Validation limitations
 Static lint and browser automation must be reported separately. No WordPress staging environment is connected, so do not deploy or modify the user's live site. No LatePoint or booking integration is in this task.
