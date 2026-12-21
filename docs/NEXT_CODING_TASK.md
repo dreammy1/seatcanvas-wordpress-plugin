@@ -7,7 +7,7 @@
 Use `docs/product/editor-designer-panel-requirements.md` and `docs/product/frontend-3d-buyer-ux-requirements.md`, transcribed from the user's uploaded PDF. Use the uploaded Hockey Arena JSON as a real fixture. The fixture is a SeatLayer-style export, not yet proven compatible with SeatCanvas schema v1; do not claim direct import until an explicit adapter and round-trip tests exist.
 
 ## Implemented in this vertical slice
-- Responsive WordPress editor shell and chart picker.
+- Responsive WordPress editor shell and chart picker.\n- Polygon vertex insertion/deletion and single-object resize/rotate handles.\n- Contextual inspectors for sections, rows, seats, tables, booths, stages, aisles and entrances.\n- Table placement with linked chair objects; booth placement.\n- General Admission placement with canonical schema-v1 capacity, accessible-capacity, per-order limit and entry-label fields; G keyboard shortcut.
 - Authenticated chart list/create/load using the SC-03 REST API.
 - 2D canvas with fit, zoom, pan, rectangular and polygon section drawing, stage drawing, row/seat placement and selection.
 - Stable UUIDs for created editor elements; contextual label/geometry inspector.
@@ -21,11 +21,11 @@ Use `docs/product/editor-designer-panel-requirements.md` and `docs/product/front
 - Publish gate requiring a floor and section.
 
 ## Remaining SC-04 work
-- Full 19-tool rail and shortcut coverage; polygon vertex editing and curved section controls.
+- Full 19-tool rail and shortcut coverage; curved section controls.
 - Floor/zone management: rename floors, add/rename/delete zones, and guarded deletion of empty floors. Full section reassignment preview and richer CRUD UI remain open.
-- Resize/rotate handles, brush/select-similar and group property editing.
-- Category model and category bar are now a basic vertical slice; full section/row/table/booth/GA inspectors, price tiers and inventory integration remain open.
-- Parametric row seat generation supports count, spacing and a simple arc; bulk fill, repeat/mirror/split, aisles, cut-outs and advanced curve controls remain open.
+- Brush/select-similar and group property editing.
+- Category model and category bar are a basic vertical slice; price tiers and buyer-side GA availability/capacity enforcement remain open.
+- Parametric row seat generation supports count, spacing and a simple arc; bulk fill, repeat/mirror/split, cut-outs and advanced curve controls remain open.
 - Reference plan/PDF tracing, import modal, wayfinding, media hierarchy and accessibility tags.
 - Live checks chip, buyer preview wrapper and editor E2E test suite.
 
