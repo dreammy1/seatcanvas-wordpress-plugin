@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { planPolygonFill, containsPoint, seatFootprintsOverlap } = require('../../assets/editor/seatcanvas-geometry.js');
+const { planPolygonFill, containsPoint, seatFootprintsOverlap, curvedSectionPoints } = require('../../assets/editor/seatcanvas-geometry.js');
 
 test('fills a rectangular polygon with rows whose seat footprints stay inside the boundary', () => {
   const polygon = [{x:0,y:0},{x:260,y:0},{x:260,y:150},{x:0,y:150}];
@@ -43,4 +43,29 @@ test('detects diagonal seat overlap and accounts for rotated seat footprints', (
 
   const justTouching = {x:16,y:0,width:16,height:16,rotation:0};
   assert.equal(seatFootprintsOverlap(first, justTouching), false);
+});
+
+test('curved section boundaries bow outward and inward within the curve range', () => {
+  const outward = curvedSectionPoints(0, 0, 300, 120, 100, 24);
+  const inward = curvedSectionPoints(0, 0, 300, 120, -100, 24);
+  assert.ok(outward[12].y < 0);
+  assert.ok(outward[37].y > 120);
+  assert.ok(inward[12].y > 0);
+  assert.ok(inward[37].y < 120);
+  assert.equal(containsPoint(150, 60, outward), true);
+  assert.equal(containsPoint(150, 60, inward), true);
+  assert.equal(curvedSectionPoints(0, 0, 0, 120, 20, 24), null);
+  assert.equal(curvedSectionPoints(0, 0, 300, 120, 101, 24), null);
+});
+
+test('bulk fill uses curved section boundary points for inward and outward bends', () => {
+  const curved = curvedSectionPoints(0, 0, 360, 150, 55, 24);
+  const plan = planPolygonFill(curved, 3, 6, 24, 32, 16);
+  assert.equal(plan.ok, true);
+  assert.equal(plan.seatCount, 18);
+  for (const row of plan.rows) {
+    for (let seat = 0; seat < 6; seat++) {
+      assert.equal(containsPoint(row.firstSeatCenterX + seat * 24, row.centerY, curved), true);
+    }
+  }
 });
