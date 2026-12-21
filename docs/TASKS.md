@@ -61,3 +61,10 @@ Standalone 2D editor → templates/import/export → buyer 2D → inventory/hold
 - Added aisle placement with an editable width that stays synchronized with the object's geometry.
 - Added entrance markers with gate/door/accessible type and public-facing label fields.
 - These are chart geometry/editor tools only; public routing and buyer-side accessibility flows remain later acceptance work.
+
+
+## SC-04 follow-up — rotated geometry and aisle thickness
+- Rectangular object hit testing now inverse-rotates the pointer into object-local coordinates, so a rotated aisle, entrance, booth or stage remains selectable in its visible footprint.
+- Resize handles now follow the rotated rectangle corners; resize coordinates are converted back into local geometry space.
+- Aisle width edits now change the aisle's thickness dimension (geometry.height) while preserving its longitudinal run length.
+- This is code-level geometry work; visual browser QA is still required, especially for touch handles and unusual rotations.
