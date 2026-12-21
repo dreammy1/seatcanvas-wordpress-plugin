@@ -507,10 +507,117 @@ async function loadList(){try{const a=await api('charts'),sel=$('sc-chart-select
 async function createChart(){const title=prompt('Chart title','New venue');if(!title)return;try{const doc={schema_version:1,chart:{title,unit:'px',width:1600,height:1000},floors:[],zones:[],sections:[],objects:[],metadata:{}};const r=await api('charts',{method:'POST',body:JSON.stringify({title,document:doc})});await loadList();$('sc-chart-select').value=r.id;await load(r.id)}catch(e){notice(e.message,true)}}
 async function publish(){if(S.dirty)await save();if(S.dirty||S.conflict)return;const validation=validateChart(),issues=validation.errors;if(issues.length){notice(issues.slice(0,6).join(' ')+(issues.length>6?' And '+(issues.length-6)+' more issue(s).':''),true);return}if(validation.warnings.length&&!confirm(validation.warnings.length+' warning(s) remain. Publish anyway?'))return;if(!confirm('Publish this chart as an immutable revision?'))return;try{await api('charts/'+S.id+'/publish',{method:'POST',body:'{}'});status('Published','saved');notice('Published revision created.')}catch(e){notice(e.message,true)}}
 function undo(){if(!S.undo.length)return;S.redo.push(copy(S.doc));S.doc=S.undo.pop();S.selected=null;S.selectedIds=[];historyButtons();dirty()}function redo(){if(!S.redo.length)return;S.undo.push(copy(S.doc));S.doc=S.redo.pop();S.selected=null;S.selectedIds=[];historyButtons();dirty()}
+
+const shortcutRows=[
+{key:'V',name:'Select',ready:true,detail:'Select, move, resize and rotate items.'},
+{key:'C',name:'Seat select',ready:true,detail:'Select one seat or table chair without selecting its parent.'},
+{key:'M',name:'Select similar',ready:true,detail:'Select matching item types and the same category when assigned.'},
+{key:'A',name:'Brush select',ready:true,detail:'Drag a rectangle to select overlapping canvas items.'},
+{key:'H / Space',name:'Pan',ready:true,detail:'Pan with H or hold Space temporarily.'},
+{key:'O',name:'Section',ready:true,detail:'Draw a rectangular section. Polygon is available as a separate sub-tool.'},
+{key:'K',name:'Trace from my plan',ready:false,detail:'Pending secure private PDF/image reference-plan upload and tracing.'},
+{key:'R',name:'Row',ready:true,detail:'Place a parametric row of linked seats.'},
+{key:'T',name:'Round table',ready:true,detail:'Place a round table with linked chairs.'},
+{key:'B',name:'Booth',ready:true,detail:'Place a bookable booth.'},
+{key:'G',name:'Standing area',ready:true,detail:'Place a capacity-limited General Admission area.'},
+{key:'F',name:'Focal point',ready:true,detail:'Set the shared chart focal-point anchor.'},
+{key:'X',name:'Text',ready:true,detail:'Place a chart annotation.'},
+{key:'W',name:'Wayfinding',ready:true,detail:'Place a gate, step-free route, exit, stairs, lift, toilet or other sign.'},
+{key:'P',name:'Paint category',ready:true,detail:'Paint the active ticket category onto chart items.'},
+{key:'Y',name:'Seat types',ready:true,detail:'Paint wheelchair, companion, aisle-transfer, limited-view or premium tags.'},
+{key:'N',name:'Edit points',ready:true,detail:'Edit polygon section vertices.'},
+{key:'?',name:'Help & shortcuts',ready:true,detail:'Open this shortcut reference.'},
+{key:'Ctrl+K',name:'Quick search',ready:true,detail:'Search tools and editor actions.'}
+];
+function commandDefinitions(){
+return[
+{label:'Select',shortcut:'V',description:'Activate the primary selection tool.',run:()=>tool('select')},
+{label:'Seat select',shortcut:'C',description:'Select an individual seat or chair.',run:()=>tool('seat_select')},
+{label:'Select similar',shortcut:'M',description:'Select matching item type/category.',run:()=>selectSimilar()},
+{label:'Brush select',shortcut:'A',description:'Drag-select items inside a rectangle.',run:()=>tool('brush_select')},
+{label:'Pan',shortcut:'H / Space',description:'Pan the canvas.',run:()=>tool('pan')},
+{label:'Section',shortcut:'O',description:'Draw a rectangular section.',run:()=>tool('section')},
+{label:'Trace from my plan',shortcut:'K',description:'Not available yet: secure reference-plan upload is still required.',disabled:true},
+{label:'Row',shortcut:'R',description:'Place a linked row of seats.',run:()=>tool('row')},
+{label:'Round table',shortcut:'T',description:'Place a table and chairs.',run:()=>tool('table')},
+{label:'Booth',shortcut:'B',description:'Place a bookable booth.',run:()=>tool('booth')},
+{label:'Standing area',shortcut:'G',description:'Place a General Admission area.',run:()=>tool('general_admission')},
+{label:'Focal point',shortcut:'F',description:'Set the shared venue focal point.',run:()=>tool('focal_point')},
+{label:'Text',shortcut:'X',description:'Place a map label.',run:()=>tool('label')},
+{label:'Wayfinding',shortcut:'W',description:'Place wayfinding markers or a step-free route.',run:()=>tool('wayfinding')},
+{label:'Paint category',shortcut:'P',description:'Paint the active ticket category.',run:()=>tool('paint_category')},
+{label:'Seat types',shortcut:'Y',description:'Paint accessibility/view tags onto seats.',run:()=>tool('paint_seat_type')},
+{label:'Edit points',shortcut:'N',description:'Edit polygon vertices.',run:()=>tool('edit_points')},
+{label:'Save draft',shortcut:'',description:'Save the current draft now.',run:()=>save()},
+{label:'Undo',shortcut:'Ctrl+Z',description:'Undo the last chart operation.',run:()=>undo()},
+{label:'Redo',shortcut:'Ctrl+Shift+Z',description:'Redo the last undone operation.',run:()=>redo()},
+{label:'Fit canvas',shortcut:'',description:'Fit the chart to the available canvas.',run:()=>S.doc&&fit()},
+{label:'Add floor and zone',shortcut:'',description:'Add a floor with its first zone.',run:()=>S.doc&&addFloor()},
+{label:'Manage floor / zone',shortcut:'',description:'Rename or manage the active floor and zones.',run:()=>S.doc&&manageFloorZone()},
+{label:'New ticket category',shortcut:'',description:'Create, rename or delete categories.',run:()=>S.doc&&manageCategories()},
+{label:'Fill selected section',shortcut:'',description:'Generate rows and seats inside the selected section.',run:()=>S.doc&&fillSelectedSection()},
+{label:'Publish chart',shortcut:'',description:'Validate and publish an immutable revision.',run:()=>S.doc&&publish()}
+];
+}
+function ensureCommandDialog(){
+let overlay=$('sc-command-dialog');if(overlay)return overlay;
+overlay=document.createElement('div');overlay.id='sc-command-dialog';overlay.className='sc-command-overlay';overlay.hidden=true;
+const panel=document.createElement('section');panel.className='sc-command-panel';panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-labelledby','sc-command-title');
+const header=document.createElement('header');header.className='sc-command-header';
+const title=document.createElement('strong');title.id='sc-command-title';title.textContent='Editor help';
+const close=document.createElement('button');close.type='button';close.className='button';close.textContent='Close';close.setAttribute('aria-label','Close editor help');close.onclick=closeCommandDialog;
+header.append(title,close);
+const input=document.createElement('input');input.id='sc-command-input';input.type='search';input.placeholder='Search tools and actions…';input.autocomplete='off';input.className='sc-command-search';
+const list=document.createElement('div');list.id='sc-command-list';list.className='sc-command-list';
+const footer=document.createElement('p');footer.className='sc-command-footer';footer.textContent='Esc to close · Ctrl+K to search · ? for shortcuts';
+panel.append(header,input,list,footer);overlay.append(panel);
+overlay.addEventListener('click',e=>{if(e.target===overlay)closeCommandDialog()});
+root.append(overlay);return overlay;
+}
+function closeCommandDialog(){const overlay=$('sc-command-dialog');if(!overlay)return;overlay.hidden=true;canvas.focus()}
+function renderCommandList(query=''){
+const list=$('sc-command-list');if(!list)return;list.innerHTML='';
+const q=String(query||'').trim().toLowerCase();
+const defs=commandDefinitions().filter(item=>!q||(item.label+' '+item.shortcut+' '+item.description).toLowerCase().includes(q));
+if(!defs.length){const empty=document.createElement('p');empty.className='sc-command-empty';empty.textContent='No matching editor actions.';list.append(empty);return}
+defs.forEach(item=>{
+const button=document.createElement('button');button.type='button';button.className='sc-command-item';button.disabled=!!item.disabled;
+const copy=document.createElement('span');copy.className='sc-command-copy';
+const label=document.createElement('strong');label.textContent=item.label;
+const desc=document.createElement('small');desc.textContent=item.description;copy.append(label,desc);
+const key=document.createElement('kbd');key.textContent=item.shortcut||'Open';
+button.append(copy,key);if(item.disabled)button.title=item.description;
+button.onclick=()=>{if(item.disabled)return;closeCommandDialog();if(item.run)item.run()};
+list.append(button);
+});
+}
+function openCommandDialog(mode='help'){
+const overlay=ensureCommandDialog(),panel=overlay.querySelector('.sc-command-panel'),title=$('sc-command-title'),input=$('sc-command-input'),footer=panel.querySelector('.sc-command-footer');
+title.textContent=mode==='search'?'Quick search':'Help & keyboard shortcuts';
+input.hidden=mode!=='search';input.value='';footer.textContent=mode==='search'?'Type to filter editor tools and actions · Esc to close':'Disabled items are shown with the dependency that is still missing · Esc to close';
+renderCommandList('');overlay.hidden=false;
+if(mode==='search')input.focus();else panel.querySelector('button').focus();
+}
+function openHelp(){openCommandDialog('help')}
+function openCommandSearch(){openCommandDialog('search')}
 $('sc-validation-chip').onclick=()=>{const v=validateChart(),lines=[...v.errors.map(x=>'ERROR: '+x),...v.warnings.map(x=>'WARNING: '+x)];notice(lines.length?lines.slice(0,5).join(' ')+(lines.length>5?' And '+(lines.length-5)+' more.':''):'No validation issues found.');};$('sc-manage-floor').onclick=manageFloorZone;$('sc-undo').onclick=undo;$('sc-redo').onclick=redo;$('sc-save').onclick=save;$('sc-publish').onclick=publish;$('sc-new-chart').onclick=createChart;$('sc-add-floor').onclick=addFloor;$('sc-fit').onclick=()=>S.doc&&fit();$('sc-zoom-in').onclick=()=>{S.scale=Math.min(3,S.scale*1.2);render()};$('sc-zoom-out').onclick=()=>{S.scale=Math.max(.12,S.scale/1.2);render()};$('sc-chart-select').onchange=e=>load(e.target.value);
 $('sc-duplicate').onclick=()=>{const o=selected();if(!o)return;checkpoint();const c=copy(o);c.id=uuid();if(c.type==='row'||c.type==='table'){const ids=[];(c.seat_ids||[]).forEach(old=>{const s=S.doc.objects.find(x=>x.id===old);if(s){const n=copy(s);n.id=uuid();if(c.type==='row')n.row_id=c.id;if(c.type==='table')n.table_id=c.id;n.geometry.x+=30;ids.push(n.id);S.doc.objects.push(n)}});c.seat_ids=ids}if(c.geometry){c.geometry.x+=30;if(!c.type&&Array.isArray(c.geometry.points))c.geometry.points.forEach(pt=>{pt.x+=30})}(o.type?S.doc.objects:S.doc.sections).push(c);S.selected=c.id;dirty()};
 $('sc-delete').onclick=()=>{const o=selected();if(!o||!confirm('Delete selected item?'))return;checkpoint();if(!o.type){const children=S.doc.objects.filter(x=>x.section_id===o.id),ids=new Set([o.id,...children.map(x=>x.id)]);children.forEach(x=>(x.seat_ids||[]).forEach(id=>ids.add(id)));S.doc.objects=S.doc.objects.filter(x=>!ids.has(x.id));S.doc.sections=S.doc.sections.filter(x=>x.id!==o.id)}else if(o.type==='row'||o.type==='table'){const ids=new Set([o.id,...(o.seat_ids||[])]);S.doc.objects=S.doc.objects.filter(x=>!ids.has(x.id))}else{if(o.type==='seat'){S.doc.objects.filter(x=>x.type==='row').forEach(row=>{row.seat_ids=(row.seat_ids||[]).filter(id=>id!==o.id)})}S.doc.objects=S.doc.objects.filter(x=>x.id!==o.id)}S.selected=null;S.selectedIds=[];dirty()};
-$('sc-chart-title').onchange=()=>{if(S.doc){checkpoint();S.doc.chart.title=$('sc-chart-title').value;dirty()}};document.querySelectorAll('.sc-tool').forEach(b=>b.onclick=()=>tool(b.dataset.tool));
-document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select'))return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo();return}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();redo();return}const k={v:'select',h:'pan',o:'section',p:'polygon',r:'row',c:'seat',t:'table',b:'booth',g:'general_admission',a:'aisle',e:'entrance',f:'stage',x:'label'};if(k[e.key.toLowerCase()])tool(k[e.key.toLowerCase()]);if(e.code==='Space'){e.preventDefault();tool('pan')}});
+$('sc-chart-title').onchange=()=>{if(S.doc){checkpoint();S.doc.chart.title=$('sc-chart-title').value;dirty()}};document.querySelectorAll('.sc-tool').forEach(b=>b.onclick=()=>tool(b.dataset.tool));$('sc-help-shortcuts').onclick=openHelp;$('sc-quick-search').onclick=openCommandSearch;$('sc-command-input').addEventListener('input',e=>renderCommandList(e.target.value));
+document.addEventListener('keydown',e=>{
+const dialog=$('sc-command-dialog');if(e.key==='Escape'&&dialog&&!dialog.hidden){e.preventDefault();closeCommandDialog();return}
+const typing=e.target.matches('input,textarea,select,[contenteditable="true"]');
+if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openCommandSearch();return}
+if(typing)return;
+if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo();return}
+if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();redo();return}
+if(e.key==='?'){e.preventDefault();openHelp();return}
+if(e.code==='Space'&&!e.repeat){e.preventDefault();if(S.spacePanTool===null){S.spacePanTool=S.tool;tool('pan')}return}
+const k={v:'select',c:'seat_select',m:'select_similar',a:'brush_select',h:'pan',o:'section',r:'row',t:'table',b:'booth',g:'general_admission',f:'focal_point',x:'label',w:'wayfinding',p:'paint_category',y:'paint_seat_type',n:'edit_points'};
+if(k[e.key.toLowerCase()]){e.preventDefault();tool(k[e.key.toLowerCase()]);return}
+if(e.key.toLowerCase()==='k'){e.preventDefault();notice('Trace from my plan requires the secure reference-plan uploader, which is still pending.',true)}
+});
+document.addEventListener('keyup',e=>{if(e.code==='Space'&&S.spacePanTool!==null){const previous=S.spacePanTool;S.spacePanTool=null;tool(previous)}});
+window.addEventListener('blur',()=>{if(S.spacePanTool!==null){const previous=S.spacePanTool;S.spacePanTool=null;tool(previous)}});
 function resize(){const r=canvas.getBoundingClientRect(),d=Math.max(1,Math.min(2,devicePixelRatio||1));canvas.width=Math.round(r.width*d);canvas.height=Math.round(r.height*d);ctx.setTransform(d,0,0,d,0,0);render()}window.addEventListener('resize',resize);resize();loadList();
 })();
