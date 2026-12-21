@@ -4,100 +4,548 @@
   "title": "SeatCanvas canonical chart document v1",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "chart", "floors", "zones", "sections", "objects", "metadata"],
+  "required": [
+    "schema_version",
+    "chart",
+    "floors",
+    "zones",
+    "sections",
+    "objects",
+    "metadata"
+  ],
   "properties": {
-    "schema_version": { "const": 1 },
+    "schema_version": {
+      "const": 1
+    },
     "chart": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["title", "unit"],
+      "required": [
+        "title",
+        "unit"
+      ],
       "properties": {
-        "title": { "type": "string", "minLength": 1, "maxLength": 190 },
-        "unit": { "enum": ["px", "m"] },
-        "width": { "type": "number", "exclusiveMinimum": 0 },
-        "height": { "type": "number", "exclusiveMinimum": 0 },
-        "description": { "type": "string", "maxLength": 2000 }
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 190
+        },
+        "unit": {
+          "enum": [
+            "px",
+            "m"
+          ]
+        },
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        }
       }
     },
-    "floors": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/container" } },
-    "zones": { "type": "array", "maxItems": 1000, "items": { "$ref": "#/$defs/zone" } },
-    "sections": { "type": "array", "maxItems": 2000, "items": { "$ref": "#/$defs/section" } },
-    "objects": { "type": "array", "maxItems": 10000, "items": { "$ref": "#/$defs/object" } },
-    "metadata": { "type": "object" }
+    "floors": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "$ref": "#/$defs/container"
+      }
+    },
+    "zones": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "$ref": "#/$defs/zone"
+      }
+    },
+    "sections": {
+      "type": "array",
+      "maxItems": 2000,
+      "items": {
+        "$ref": "#/$defs/section"
+      }
+    },
+    "objects": {
+      "type": "array",
+      "maxItems": 10000,
+      "items": {
+        "$ref": "#/$defs/object"
+      }
+    },
+    "metadata": {
+      "type": "object"
+    },
+    "pluginExtensions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "focalPoint": {
+          "type": "object",
+          "required": [
+            "x",
+            "y",
+            "z"
+          ],
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "z": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        "sections3D": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "sectionId"
+            ],
+            "properties": {
+              "sectionId": {
+                "$ref": "#/$defs/id"
+              },
+              "zoneId": {
+                "$ref": "#/$defs/id"
+              },
+              "tier": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 3
+              },
+              "slopePreset": {
+                "enum": [
+                  "flat",
+                  "gentle",
+                  "stadium",
+                  "steep"
+                ]
+              },
+              "slopeDegrees": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 45
+              },
+              "frontElevationM": {
+                "type": "number",
+                "minimum": 0
+              },
+              "boundaryCutouts": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "mediaOverride": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "seatAttributes": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "types": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "enum": [
+                    "standard",
+                    "wheelchair",
+                    "companion",
+                    "aisle_transfer",
+                    "limited_view",
+                    "premium"
+                  ]
+                }
+              },
+              "aisle": {
+                "type": "boolean"
+              },
+              "viewFromSeatUrl": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 2048
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    }
   },
   "$defs": {
-    "id": { "type": "string", "format": "uuid" },
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
     "container": {
       "type": "object",
-      "required": ["id", "name"],
+      "required": [
+        "id",
+        "name"
+      ],
       "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "name": { "type": "string", "minLength": 1, "maxLength": 190 },
-        "elevation": { "type": "number" },
-        "metadata": { "type": "object" }
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 190
+        },
+        "elevation": {
+          "type": "number"
+        },
+        "metadata": {
+          "type": "object"
+        }
       },
       "additionalProperties": true
     },
     "zone": {
       "type": "object",
-      "required": ["id", "name", "floor_id"],
+      "required": [
+        "id",
+        "name",
+        "floor_id"
+      ],
       "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "name": { "type": "string", "minLength": 1, "maxLength": 190 },
-        "floor_id": { "$ref": "#/$defs/id" },
-        "metadata": { "type": "object" }
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 190
+        },
+        "floor_id": {
+          "$ref": "#/$defs/id"
+        },
+        "metadata": {
+          "type": "object"
+        }
       },
       "additionalProperties": true
     },
     "section": {
       "type": "object",
-      "required": ["id", "name", "floor_id"],
+      "required": [
+        "id",
+        "name",
+        "floor_id"
+      ],
       "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "name": { "type": "string", "minLength": 1, "maxLength": 190 },
-        "floor_id": { "$ref": "#/$defs/id" },
-        "zone_id": { "$ref": "#/$defs/id" },
-        "category_id": { "type": "string", "maxLength": 100 },
-        "metadata": { "type": "object" }
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 190
+        },
+        "floor_id": {
+          "$ref": "#/$defs/id"
+        },
+        "zone_id": {
+          "$ref": "#/$defs/id"
+        },
+        "category_id": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "metadata": {
+          "type": "object"
+        },
+        "curve": {
+          "type": "number",
+          "minimum": -100,
+          "maximum": 100
+        }
       },
       "additionalProperties": true
     },
     "geometry": {
       "type": "object",
-      "required": ["x", "y"],
+      "required": [
+        "x",
+        "y"
+      ],
       "properties": {
-        "x": { "type": "number" },
-        "y": { "type": "number" },
-        "width": { "type": "number", "minimum": 0 },
-        "height": { "type": "number", "minimum": 0 },
-        "rotation": { "type": "number" }
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number",
+          "minimum": 0
+        },
+        "height": {
+          "type": "number",
+          "minimum": 0
+        },
+        "rotation": {
+          "type": "number"
+        },
+        "points": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "required": [
+              "x",
+              "y"
+            ],
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "cutouts": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "type",
+              "x",
+              "y",
+              "width",
+              "height"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "type": {
+                "enum": [
+                  "rect",
+                  "round"
+                ]
+              },
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "width": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              },
+              "height": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        }
       },
       "additionalProperties": true
     },
     "object": {
       "type": "object",
-      "required": ["id", "type", "geometry"],
+      "required": [
+        "id",
+        "type",
+        "geometry"
+      ],
       "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "type": { "enum": ["seat", "row", "table", "booth", "aisle", "stage", "shape", "label", "entrance"] },
-        "geometry": { "$ref": "#/$defs/geometry" },
-        "floor_id": { "$ref": "#/$defs/id" },
-        "zone_id": { "$ref": "#/$defs/id" },
-        "section_id": { "$ref": "#/$defs/id" },
-        "row_id": { "$ref": "#/$defs/id" },
-        "seat_ids": { "type": "array", "items": { "$ref": "#/$defs/id" }, "uniqueItems": true },
-        "label": { "type": "string", "maxLength": 190 },
-        "seat_number": { "type": ["string", "integer"] },
-        "category_id": { "type": "string", "maxLength": 100 },
-        "accessible": { "type": "boolean" },
-        "capacity": { "type": "integer", "minimum": 1 },
-        "locked": { "type": "boolean" },
-        "visible": { "type": "boolean" },
-        "z_index": { "type": "integer" },
-        "style": { "type": "object" },
-        "metadata": { "type": "object" }
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "enum": [
+            "seat",
+            "row",
+            "table",
+            "booth",
+            "general_admission",
+            "aisle",
+            "stage",
+            "shape",
+            "label",
+            "entrance",
+            "wayfinding"
+          ]
+        },
+        "geometry": {
+          "$ref": "#/$defs/geometry"
+        },
+        "floor_id": {
+          "$ref": "#/$defs/id"
+        },
+        "zone_id": {
+          "$ref": "#/$defs/id"
+        },
+        "section_id": {
+          "$ref": "#/$defs/id"
+        },
+        "row_id": {
+          "$ref": "#/$defs/id"
+        },
+        "seat_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "uniqueItems": true
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 190
+        },
+        "seat_number": {
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "category_id": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "accessible": {
+          "type": "boolean"
+        },
+        "capacity": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "accessible_capacity": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "min_per_order": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_per_order": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "entry_label": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "locked": {
+          "type": "boolean"
+        },
+        "visible": {
+          "type": "boolean"
+        },
+        "z_index": {
+          "type": "integer"
+        },
+        "style": {
+          "type": "object"
+        },
+        "metadata": {
+          "type": "object"
+        },
+        "wayfinding_type": {
+          "enum": [
+            "gate",
+            "step_free_route",
+            "exit",
+            "stairs",
+            "lift",
+            "toilet",
+            "other"
+          ]
+        }
       },
-      "additionalProperties": true
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "wayfinding"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "wayfinding_type"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "wayfinding"
+              },
+              "wayfinding_type": {
+                "const": "step_free_route"
+              }
+            },
+            "required": [
+              "type",
+              "wayfinding_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "geometry": {
+                "required": [
+                  "x",
+                  "y",
+                  "points"
+                ],
+                "properties": {
+                  "points": {
+                    "type": "array",
+                    "minItems": 2
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
     }
   }
 }

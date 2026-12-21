@@ -61,6 +61,59 @@ class SeatCanvas_Foundation_Test extends WP_UnitTestCase {
 		$this->assertSame( $seat_id, $result['objects'][0]['id'] );
 		$this->assertSame( 'Main Hall', $result['chart']['title'] );
 	}
+	public function test_general_admission_requires_valid_capacity_and_preserves_booking_limits() {
+		$document = array(
+			'schema_version' => 1, 'chart' => array( 'unit' => 'px' ),
+			'floors' => array( array( 'id' => '550e8400-e29b-41d4-a716-446655440010', 'name' => 'Ground' ) ),
+			'zones' => array(), 'sections' => array(),
+			'objects' => array( array(
+				'id' => '550e8400-e29b-41d4-a716-446655440011', 'type' => 'general_admission',
+				'floor_id' => '550e8400-e29b-41d4-a716-446655440010', 'label' => 'Standing floor',
+				'capacity' => 500, 'accessible_capacity' => 12, 'min_per_order' => 1,
+				'max_per_order' => 8, 'entry_label' => 'North gate',
+				'geometry' => array( 'x' => 10, 'y' => 20, 'width' => 300, 'height' => 180 ),
+			) ), 'metadata' => array(),
+		);
+		$result = SeatCanvas\Chart_Validator::validate( $document, 'GA test' );
+		$this->assertNotWPError( $result );
+		$this->assertSame( 500, $result['objects'][0]['capacity'] );
+		$this->assertSame( 12, $result['objects'][0]['accessible_capacity'] );
+	}
+	public function test_general_admission_rejects_accessible_capacity_above_total() {
+		$document = array(
+			'schema_version' => 1, 'chart' => array( 'unit' => 'px' ),
+			'floors' => array(), 'zones' => array(), 'sections' => array(),
+			'objects' => array( array(
+				'id' => '550e8400-e29b-41d4-a716-446655440012', 'type' => 'general_admission',
+				'capacity' => 20, 'accessible_capacity' => 21,
+				'geometry' => array( 'x' => 0, 'y' => 0, 'width' => 100, 'height' => 100 ),
+			) ), 'metadata' => array(),
+		);
+		$this->assertWPError( SeatCanvas\Chart_Validator::validate( $document, 'Invalid GA' ) );
+	}
+	public function test_general_admission_rejects_minimum_party_size_above_maximum() {
+		$document = array(
+			'schema_version' => 1, 'chart' => array( 'unit' => 'px' ),
+			'floors' => array(), 'zones' => array(), 'sections' => array(),
+			'objects' => array( array(
+				'id' => '550e8400-e29b-41d4-a716-446655440014', 'type' => 'general_admission',
+				'capacity' => 30, 'min_per_order' => 6, 'max_per_order' => 4,
+				'geometry' => array( 'x' => 0, 'y' => 0, 'width' => 100, 'height' => 100 ),
+			) ), 'metadata' => array(),
+		);
+		$this->assertWPError( SeatCanvas\Chart_Validator::validate( $document, 'Invalid party limits' ) );
+	}
+	public function test_general_admission_requires_capacity() {
+		$document = array(
+			'schema_version' => 1, 'chart' => array( 'unit' => 'px' ),
+			'floors' => array(), 'zones' => array(), 'sections' => array(),
+			'objects' => array( array(
+				'id' => '550e8400-e29b-41d4-a716-446655440013', 'type' => 'general_admission',
+				'geometry' => array( 'x' => 0, 'y' => 0, 'width' => 100, 'height' => 100 ),
+			) ), 'metadata' => array(),
+		);
+		$this->assertWPError( SeatCanvas\Chart_Validator::validate( $document, 'Missing GA capacity' ) );
+	}
 	public function test_chart_validator_rejects_duplicate_ids() {
 		$id = '550e8400-e29b-41d4-a716-446655440001';
 		$document = array(
@@ -127,6 +180,143 @@ class SeatCanvas_Foundation_Test extends WP_UnitTestCase {
 		$stale = SeatCanvas\Chart_Repository::save_draft( $chart_id, 'Concurrent chart', $document, $user_id, $chart->current_draft_revision_id );
 		$this->assertWPError( $stale );
 		$this->assertSame( 'seatcanvas_revision_conflict', $stale->get_error_code() );
+	}
+
+
+	private function seatcanvas_extension_fixture() {
+		return array(
+			'schema_version' => 1,
+			'chart' => array( 'unit' => 'px' ),
+			'floors' => array( array( 'id' => '550e8400-e29b-41d4-a716-446655440101', 'name' => 'Ground' ) ),
+			'zones' => array(),
+			'sections' => array( array( 'id' => '550e8400-e29b-41d4-a716-446655440102', 'name' => 'Main', 'floor_id' => '550e8400-e29b-41d4-a716-446655440101' ) ),
+			'objects' => array(
+				array( 'id' => '550e8400-e29b-41d4-a716-446655440103', 'type' => 'seat', 'section_id' => '550e8400-e29b-41d4-a716-446655440102', 'geometry' => array( 'x' => 40, 'y' => 50, 'width' => 16, 'height' => 16 ) ),
+				array( 'id' => '550e8400-e29b-41d4-a716-446655440104', 'type' => 'wayfinding', 'wayfinding_type' => 'step_free_route', 'floor_id' => '550e8400-e29b-41d4-a716-446655440101', 'geometry' => array( 'x' => 10, 'y' => 10, 'width' => 80, 'height' => 40, 'points' => array( array( 'x' => 10, 'y' => 10 ), array( 'x' => 90, 'y' => 50 ) ) ) ),
+			),
+			'metadata' => array(),
+			'pluginExtensions' => array(
+				'focalPoint' => array( 'x' => 80, 'y' => 60, 'z' => 0 ),
+				'seatAttributes' => array(
+					'550e8400-e29b-41d4-a716-446655440103' => array( 'types' => array( 'wheelchair', 'companion' ), 'aisle' => true, 'viewFromSeatUrl' => null ),
+				),
+				'sections3D' => array(
+					array( 'sectionId' => '550e8400-e29b-41d4-a716-446655440102', 'tier' => 1, 'slopePreset' => 'stadium', 'slopeDegrees' => 22, 'frontElevationM' => 2.5 ),
+				),
+			),
+		);
+	}
+
+	public function test_chart_validator_accepts_editor_extensions_and_step_free_wayfinding() {
+		$document = $this->seatcanvas_extension_fixture();
+		$result = SeatCanvas\Chart_Validator::validate( $document, 'Extension test' );
+		$this->assertNotWPError( $result );
+		$this->assertSame( 22, $result['pluginExtensions']['sections3D'][0]['slopeDegrees'] );
+		$this->assertSame( 'step_free_route', $result['objects'][1]['wayfinding_type'] );
+	}
+
+	public function test_chart_validator_rejects_seat_attributes_for_unknown_seats() {
+		$document = $this->seatcanvas_extension_fixture();
+		$document['pluginExtensions']['seatAttributes']['550e8400-e29b-41d4-a716-446655440199'] = array( 'types' => array( 'wheelchair' ) );
+		$this->assertWPError( SeatCanvas\Chart_Validator::validate( $document, 'Unknown seat tag' ) );
+	}
+
+	public function test_chart_validator_rejects_invalid_section_slope() {
+		$document = $this->seatcanvas_extension_fixture();
+		$document['pluginExtensions']['sections3D'][0]['slopeDegrees'] = 46;
+		$this->assertWPError( SeatCanvas\Chart_Validator::validate( $document, 'Invalid slope' ) );
+	}
+
+	public function test_chart_validator_rejects_step_free_route_with_one_point() {
+		$document = $this->seatcanvas_extension_fixture();
+		$document['objects'][1]['geometry']['points'] = array( array( 'x' => 10, 'y' => 10 ) );
+		$this->assertWPError( SeatCanvas\Chart_Validator::validate( $document, 'Incomplete step-free route' ) );
+	}
+
+	public function test_chart_validator_rejects_null_plugin_extensions() {
+		$document = $this->seatcanvas_extension_fixture();
+		$document['pluginExtensions'] = null;
+		$this->assertWPError( SeatCanvas\Chart_Validator::validate( $document, 'Null extensions' ) );
+	}
+
+
+	public function test_chart_validator_accepts_section_curve_at_supported_bounds() {
+		$document = $this->seatcanvas_extension_fixture();
+		$document['sections'][0]['curve'] = -100;
+		$result = SeatCanvas\Chart_Validator::validate( $document, 'Curved section' );
+		$this->assertNotWPError( $result );
+		$document['sections'][0]['curve'] = 100;
+		$this->assertNotWPError( SeatCanvas\Chart_Validator::validate( $document, 'Curved section maximum' ) );
+	}
+
+	public function test_chart_validator_rejects_null_or_out_of_range_section_curve() {
+		$document = $this->seatcanvas_extension_fixture();
+		$document['sections'][0]['curve'] = null;
+		$this->assertWPError( SeatCanvas\Chart_Validator::validate( $document, 'Null curve' ) );
+		$document['sections'][0]['curve'] = 101;
+		$this->assertWPError( SeatCanvas\Chart_Validator::validate( $document, 'Out of range curve' ) );
+	}
+
+
+	private function seatcanvas_cutout_fixture() {
+		$document = $this->seatcanvas_extension_fixture();
+		$document['sections'][0]['geometry'] = array(
+			'x' => 0,
+			'y' => 0,
+			'width' => 400,
+			'height' => 200,
+			'rotation' => 0,
+			'cutouts' => array(
+				array( 'id' => '550e8400-e29b-41d4-a716-446655440105', 'type' => 'rect', 'x' => 0.3, 'y' => 0.1, 'width' => 0.2, 'height' => 0.2 ),
+				array( 'id' => '550e8400-e29b-41d4-a716-446655440106', 'type' => 'round', 'x' => 0.7, 'y' => 0.7, 'width' => 0.2, 'height' => 0.2 ),
+			),
+		);
+		return $document;
+	}
+
+	public function test_chart_validator_accepts_rectangular_and_round_section_cutouts() {
+		$document = $this->seatcanvas_cutout_fixture();
+		$result = SeatCanvas\Chart_Validator::validate( $document, 'Section cut-outs' );
+		$this->assertNotWPError( $result );
+		$this->assertSame( 'rect', $result['sections'][0]['geometry']['cutouts'][0]['type'] );
+		$this->assertSame( 'round', $result['sections'][0]['geometry']['cutouts'][1]['type'] );
+	}
+
+	public function test_chart_validator_rejects_cutouts_outside_parent_section() {
+		$document = $this->seatcanvas_cutout_fixture();
+		$document['sections'][0]['geometry']['cutouts'][0]['x'] = 0.9;
+		$this->assertWPError( SeatCanvas\Chart_Validator::validate( $document, 'Cut-out outside section' ) );
+	}
+
+	public function test_chart_validator_rejects_overlapping_section_cutouts() {
+		$document = $this->seatcanvas_cutout_fixture();
+		$document['sections'][0]['geometry']['cutouts'][1]['x'] = 0.4;
+		$document['sections'][0]['geometry']['cutouts'][1]['y'] = 0.2;
+		$this->assertWPError( SeatCanvas\Chart_Validator::validate( $document, 'Overlapping cut-outs' ) );
+	}
+
+	public function test_chart_validator_rejects_cutouts_on_polygon_curved_or_rotated_sections() {
+		$document = $this->seatcanvas_cutout_fixture();
+		$document['sections'][0]['geometry']['points'] = array(
+			array( 'x' => 0, 'y' => 0 ),
+			array( 'x' => 400, 'y' => 0 ),
+			array( 'x' => 400, 'y' => 200 ),
+		);
+		$this->assertWPError( SeatCanvas\Chart_Validator::validate( $document, 'Polygon cut-outs' ) );
+		unset( $document['sections'][0]['geometry']['points'] );
+		$document['sections'][0]['curve'] = 10;
+		$this->assertWPError( SeatCanvas\Chart_Validator::validate( $document, 'Curved cut-outs' ) );
+		unset( $document['sections'][0]['curve'] );
+		$document['sections'][0]['geometry']['rotation'] = 15;
+		$this->assertWPError( SeatCanvas\Chart_Validator::validate( $document, 'Rotated cut-outs' ) );
+	}
+
+
+	public function test_chart_validator_rejects_cutouts_that_cover_existing_seats() {
+		$document = $this->seatcanvas_cutout_fixture();
+		$document['sections'][0]['geometry']['cutouts'][0]['x'] = 0.08;
+		$document['sections'][0]['geometry']['cutouts'][0]['y'] = 0.2;
+		$this->assertWPError( SeatCanvas\Chart_Validator::validate( $document, 'Cut-out covers seat' ) );
 	}
 
 }

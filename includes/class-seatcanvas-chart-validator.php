@@ -17,11 +17,11 @@ final class Chart_Validator {
 		if ( false === $json || strlen( $json ) > self::MAX_BYTES ) {
 			return new \WP_Error( 'seatcanvas_document_too_large', __( 'Chart data is invalid or exceeds 1 MB.', 'seatcanvas' ) );
 		}
-		$allowed_top_level = array( 'schema_version', 'chart', 'floors', 'zones', 'sections', 'objects', 'metadata' );
+		$allowed_top_level = array( 'schema_version', 'chart', 'floors', 'zones', 'sections', 'objects', 'metadata', 'pluginExtensions' );
 		if ( array_diff( array_keys( $document ), $allowed_top_level ) ) {
 			return new \WP_Error( 'seatcanvas_unknown_document_field', __( 'Chart document contains an unsupported top-level field.', 'seatcanvas' ) );
 		}
-		$required = $allowed_top_level;
+		$required = array( 'schema_version', 'chart', 'floors', 'zones', 'sections', 'objects', 'metadata' );
 		foreach ( $required as $key ) {
 			if ( ! array_key_exists( $key, $document ) ) {
 				return new \WP_Error( 'seatcanvas_missing_field', sprintf( __( 'Chart document is missing required field: %s.', 'seatcanvas' ), $key ) );
@@ -29,6 +29,9 @@ final class Chart_Validator {
 		}
 		if ( 1 !== (int) $document['schema_version'] ) {
 			return new \WP_Error( 'seatcanvas_invalid_schema', __( 'Only chart schema version 1 is supported.', 'seatcanvas' ) );
+		}
+		if ( array_key_exists( 'pluginExtensions', $document ) && ! is_array( $document['pluginExtensions'] ) ) {
+			return new \WP_Error( 'seatcanvas_invalid_extensions', __( 'Chart pluginExtensions must be an object.', 'seatcanvas' ) );
 		}
 		foreach ( array( 'chart', 'floors', 'zones', 'sections', 'objects', 'metadata' ) as $key ) {
 			if ( ! is_array( $document[ $key ] ) ) {
@@ -78,7 +81,97 @@ final class Chart_Validator {
 				}
 			}
 		}
-		$valid_types = array( 'seat', 'row', 'table', 'booth', 'aisle', 'stage', 'shape', 'label', 'entrance' );
+		foreach ( $document['sections'] as $section ) {
+			if ( array_key_exists( 'curve', $section ) && ( ! is_numeric( $section['curve'] ) || ! is_finite( (float) $section['curve'] ) || (float) $section['curve'] < -100 || (float) $section['curve'] > 100 ) ) {
+				return new \WP_Error( 'seatcanvas_invalid_section_curve', __( 'Section curve must be a finite number from -100 to 100.', 'seatcanvas' ) );
+			}
+			if ( ! isset( $section['geometry']['cutouts'] ) && ( ! is_array( $section['geometry'] ) || ! array_key_exists( 'cutouts', $section['geometry'] ) ) ) {
+				continue;
+			}
+			$geometry = isset( $section['geometry'] ) && is_array( $section['geometry'] ) ? $section['geometry'] : array();
+			$cutouts = array_key_exists( 'cutouts', $geometry ) ? $geometry['cutouts'] : null;
+			if ( ! is_array( $cutouts ) || count( $cutouts ) > 50 ) {
+				return new \WP_Error( 'seatcanvas_invalid_section_cutouts', __( 'A section can contain at most 50 rectangular or round cut-outs.', 'seatcanvas' ) );
+			}
+			if ( ! empty( $geometry['points'] ) || ! isset( $geometry['x'], $geometry['y'], $geometry['width'], $geometry['height'] ) || ! is_numeric( $geometry['x'] ) || ! is_numeric( $geometry['y'] ) || ! is_numeric( $geometry['width'] ) || ! is_numeric( $geometry['height'] ) || (float) $geometry['width'] <= 0 || (float) $geometry['height'] <= 0 ) {
+				return new \WP_Error( 'seatcanvas_unsupported_section_cutouts', __( 'Cut-outs currently require a rectangular section with positive dimensions.', 'seatcanvas' ) );
+			}
+			if ( array_key_exists( 'rotation', $geometry ) && ( ! is_numeric( $geometry['rotation'] ) || (float) $geometry['rotation'] !== 0.0 ) ) {
+				return new \WP_Error( 'seatcanvas_unsupported_section_cutouts', __( 'Cut-outs currently require an unrotated section.', 'seatcanvas' ) );
+			}
+			if ( array_key_exists( 'curve', $section ) && (float) $section['curve'] !== 0.0 ) {
+				return new \WP_Error( 'seatcanvas_unsupported_section_cutouts', __( 'Cut-outs are not yet supported on curved sections.', 'seatcanvas' ) );
+			}
+			$cutout_boxes = array();
+			foreach ( $cutouts as $cutout ) {
+				if ( ! is_array( $cutout ) || array_diff( array_keys( $cutout ), array( 'id', 'type', 'x', 'y', 'width', 'height' ) ) ) {
+					return new \WP_Error( 'seatcanvas_invalid_cutout_fields', __( 'Cut-outs contain an unsupported field or value.', 'seatcanvas' ) );
+				}
+				if ( ! is_array( $cutout ) || empty( $cutout['id'] ) || ! preg_match( self::ID_PATTERN, (string) $cutout['id'] ) ) {
+					return new \WP_Error( 'seatcanvas_invalid_cutout_id', __( 'Every cut-out requires a valid UUID.', 'seatcanvas' ) );
+				}
+				$cutout_id = strtolower( $cutout['id'] );
+				if ( isset( $ids[ $cutout_id ] ) ) {
+					return new \WP_Error( 'seatcanvas_duplicate_id', __( 'Chart element IDs must be unique across the document, including cut-outs.', 'seatcanvas' ) );
+				}
+				$ids[ $cutout_id ] = 'cutouts';
+				if ( empty( $cutout['type'] ) || ! in_array( $cutout['type'], array( 'rect', 'round' ), true ) || ! isset( $cutout['x'], $cutout['y'], $cutout['width'], $cutout['height'] ) ) {
+					return new \WP_Error( 'seatcanvas_invalid_cutout', __( 'Cut-outs must be rectangular or round and include normalized bounds.', 'seatcanvas' ) );
+				}
+				foreach ( array( 'x', 'y', 'width', 'height' ) as $field ) {
+					if ( ! is_numeric( $cutout[ $field ] ) || ! is_finite( (float) $cutout[ $field ] ) ) {
+						return new \WP_Error( 'seatcanvas_invalid_cutout', __( 'Cut-out bounds must be finite numbers.', 'seatcanvas' ) );
+					}
+				}
+				$x = (float) $cutout['x'];
+				$y = (float) $cutout['y'];
+				$width = (float) $cutout['width'];
+				$height = (float) $cutout['height'];
+				if ( $x < 0 || $y < 0 || $width <= 0 || $height <= 0 || $x + $width > 1 || $y + $height > 1 ) {
+					return new \WP_Error( 'seatcanvas_cutout_outside_section', __( 'Cut-outs must have positive dimensions and remain inside the section.', 'seatcanvas' ) );
+				}
+				foreach ( $cutout_boxes as $previous ) {
+					if ( $x < $previous['x'] + $previous['width'] && $x + $width > $previous['x'] && $y < $previous['y'] + $previous['height'] && $y + $height > $previous['y'] ) {
+						return new \WP_Error( 'seatcanvas_overlapping_cutouts', __( 'Section cut-outs cannot overlap.', 'seatcanvas' ) );
+					}
+				}
+				$cutout_boxes[] = array( 'x' => $x, 'y' => $y, 'width' => $width, 'height' => $height );
+				$cutout_left = (float) $geometry['x'] + $x * (float) $geometry['width'];
+				$cutout_top = (float) $geometry['y'] + $y * (float) $geometry['height'];
+				$cutout_width = $width * (float) $geometry['width'];
+				$cutout_height = $height * (float) $geometry['height'];
+				foreach ( $document['objects'] as $seat ) {
+					if ( empty( $seat['type'] ) || 'seat' !== $seat['type'] || empty( $seat['section_id'] ) || strtolower( (string) $section['id'] ) !== strtolower( (string) $seat['section_id'] ) || empty( $seat['geometry'] ) || ! is_array( $seat['geometry'] ) ) {
+						continue;
+					}
+					$seat_geometry = $seat['geometry'];
+					if ( ! isset( $seat_geometry['x'], $seat_geometry['y'] ) || ! is_numeric( $seat_geometry['x'] ) || ! is_numeric( $seat_geometry['y'] ) || ! is_finite( (float) $seat_geometry['x'] ) || ! is_finite( (float) $seat_geometry['y'] ) ) {
+						continue;
+					}
+					$seat_width = isset( $seat_geometry['width'] ) && is_numeric( $seat_geometry['width'] ) ? (float) $seat_geometry['width'] : 0.0;
+					$seat_height = isset( $seat_geometry['height'] ) && is_numeric( $seat_geometry['height'] ) ? (float) $seat_geometry['height'] : 0.0;
+					$angle = isset( $seat_geometry['rotation'] ) && is_numeric( $seat_geometry['rotation'] ) ? deg2rad( (float) $seat_geometry['rotation'] ) : 0.0;
+					$half_width = ( abs( cos( $angle ) ) * $seat_width + abs( sin( $angle ) ) * $seat_height ) / 2;
+					$half_height = ( abs( sin( $angle ) ) * $seat_width + abs( cos( $angle ) ) * $seat_height ) / 2;
+					$center_x = (float) $seat_geometry['x'] + $seat_width / 2;
+					$center_y = (float) $seat_geometry['y'] + $seat_height / 2;
+					$nearest_x = max( $center_x - $half_width, min( $cutout_left + $cutout_width / 2, $center_x + $half_width ) );
+					$nearest_y = max( $center_y - $half_height, min( $cutout_top + $cutout_height / 2, $center_y + $half_height ) );
+					if ( 'rect' === $cutout['type'] ) {
+						$intersects = $center_x + $half_width > $cutout_left && $center_x - $half_width < $cutout_left + $cutout_width && $center_y + $half_height > $cutout_top && $center_y - $half_height < $cutout_top + $cutout_height;
+					} else {
+						$radius_x = $cutout_width / 2;
+						$radius_y = $cutout_height / 2;
+						$distance = ( ( $nearest_x - ( $cutout_left + $radius_x ) ) ** 2 / ( $radius_x ** 2 ) ) + ( ( $nearest_y - ( $cutout_top + $radius_y ) ) ** 2 / ( $radius_y ** 2 ) );
+						$intersects = $distance <= 1;
+					}
+					if ( $intersects ) {
+						return new \WP_Error( 'seatcanvas_cutout_intersects_seat', __( 'A section cut-out cannot cover an existing seat.', 'seatcanvas' ) );
+					}
+				}
+			}
+		}
+		$valid_types = array( 'seat', 'row', 'table', 'booth', 'general_admission', 'aisle', 'stage', 'shape', 'label', 'entrance', 'wayfinding' );
 		foreach ( $document['objects'] as $object ) {
 			if ( empty( $object['type'] ) || ! in_array( $object['type'], $valid_types, true ) || empty( $object['geometry'] ) || ! is_array( $object['geometry'] ) ) {
 				return new \WP_Error( 'seatcanvas_invalid_object', __( 'Each geometry object needs a supported type and geometry.', 'seatcanvas' ) );
@@ -95,6 +188,135 @@ final class Chart_Validator {
 			foreach ( array( 'width', 'height' ) as $dimension ) {
 				if ( isset( $geometry[ $dimension ] ) && (float) $geometry[ $dimension ] < 0 ) {
 					return new \WP_Error( 'seatcanvas_invalid_geometry', __( 'Object width and height cannot be negative.', 'seatcanvas' ) );
+				}
+			}
+			if ( isset( $object['capacity'] ) && ( ! is_int( $object['capacity'] ) || $object['capacity'] < 1 ) ) {
+				return new \WP_Error( 'seatcanvas_invalid_capacity', __( 'Object capacity must be a positive integer.', 'seatcanvas' ) );
+			}
+			if ( 'general_admission' === $object['type'] ) {
+				if ( ! isset( $object['capacity'] ) || ! is_int( $object['capacity'] ) || $object['capacity'] < 1 ) {
+					return new \WP_Error( 'seatcanvas_ga_capacity_required', __( 'General Admission areas require a positive integer capacity.', 'seatcanvas' ) );
+				}
+				if ( isset( $object['accessible_capacity'] ) && ( ! is_int( $object['accessible_capacity'] ) || $object['accessible_capacity'] < 0 || $object['accessible_capacity'] > $object['capacity'] ) ) {
+					return new \WP_Error( 'seatcanvas_invalid_accessible_capacity', __( 'Accessible capacity must be an integer between zero and total capacity.', 'seatcanvas' ) );
+				}
+				if ( isset( $object['min_per_order'] ) && ( ! is_int( $object['min_per_order'] ) || $object['min_per_order'] < 1 || $object['min_per_order'] > $object['capacity'] ) ) {
+					return new \WP_Error( 'seatcanvas_invalid_ga_order_limit', __( 'Minimum party size must be between one and the area capacity.', 'seatcanvas' ) );
+				}
+				if ( isset( $object['max_per_order'] ) && ( ! is_int( $object['max_per_order'] ) || $object['max_per_order'] < 1 || $object['max_per_order'] > $object['capacity'] ) ) {
+					return new \WP_Error( 'seatcanvas_invalid_ga_order_limit', __( 'Maximum party size must be between one and the area capacity.', 'seatcanvas' ) );
+				}
+				$minimum = isset( $object['min_per_order'] ) ? $object['min_per_order'] : 1;
+				$maximum = isset( $object['max_per_order'] ) ? $object['max_per_order'] : $object['capacity'];
+				if ( $minimum > $maximum ) {
+					return new \WP_Error( 'seatcanvas_invalid_ga_order_limit', __( 'Minimum party size cannot exceed maximum party size.', 'seatcanvas' ) );
+				}
+			}
+			if ( isset( $object['entry_label'] ) && ( ! is_string( $object['entry_label'] ) || strlen( $object['entry_label'] ) > 80 ) ) {
+				return new \WP_Error( 'seatcanvas_invalid_entry_label', __( 'Entry label cannot exceed 80 characters.', 'seatcanvas' ) );
+			}
+			if ( 'wayfinding' === $object['type'] && ( empty( $object['wayfinding_type'] ) || ! in_array( $object['wayfinding_type'], array( 'gate', 'step_free_route', 'exit', 'stairs', 'lift', 'toilet', 'other' ), true ) ) ) {
+				return new \WP_Error( 'seatcanvas_invalid_wayfinding_type', __( 'Wayfinding objects need a supported wayfinding type.', 'seatcanvas' ) );
+			}
+			if ( 'wayfinding' === $object['type'] && 'step_free_route' === $object['wayfinding_type'] ) {
+				$points = isset( $geometry['points'] ) ? $geometry['points'] : array();
+				if ( ! is_array( $points ) || count( $points ) < 2 ) {
+					return new \WP_Error( 'seatcanvas_invalid_step_free_route', __( 'A step-free route needs at least two coordinate points.', 'seatcanvas' ) );
+				}
+				foreach ( $points as $point ) {
+					if ( ! is_array( $point ) || ! isset( $point['x'], $point['y'] ) || ! is_numeric( $point['x'] ) || ! is_numeric( $point['y'] ) || ! is_finite( (float) $point['x'] ) || ! is_finite( (float) $point['y'] ) ) {
+						return new \WP_Error( 'seatcanvas_invalid_step_free_route', __( 'Step-free route points must have finite x and y coordinates.', 'seatcanvas' ) );
+					}
+				}
+			}
+		}
+		if ( array_key_exists( 'pluginExtensions', $document ) ) {
+			$extensions = $document['pluginExtensions'];
+			if ( array_diff( array_keys( $extensions ), array( 'focalPoint', 'seatAttributes', 'sections3D' ) ) ) {
+				return new \WP_Error( 'seatcanvas_unknown_extension_field', __( 'Chart pluginExtensions contains an unsupported field.', 'seatcanvas' ) );
+			}
+			if ( array_key_exists( 'focalPoint', $extensions ) ) {
+				if ( ! is_array( $extensions['focalPoint'] ) || array_diff( array_keys( $extensions['focalPoint'] ), array( 'x', 'y', 'z' ) ) ) {
+					return new \WP_Error( 'seatcanvas_invalid_focal_point', __( 'Focal point must contain only x, y and z coordinates.', 'seatcanvas' ) );
+				}
+				if ( ! is_array( $extensions['focalPoint'] ) ) {
+					return new \WP_Error( 'seatcanvas_invalid_focal_point', __( 'Focal point must contain x, y and z coordinates.', 'seatcanvas' ) );
+				}
+				foreach ( array( 'x', 'y', 'z' ) as $axis ) {
+					if ( ! isset( $extensions['focalPoint'][ $axis ] ) || ! is_numeric( $extensions['focalPoint'][ $axis ] ) || ! is_finite( (float) $extensions['focalPoint'][ $axis ] ) ) {
+						return new \WP_Error( 'seatcanvas_invalid_focal_point', __( 'Focal point coordinates must be finite numbers.', 'seatcanvas' ) );
+					}
+				}
+			}
+			if ( array_key_exists( 'seatAttributes', $extensions ) ) {
+				if ( ! is_array( $extensions['seatAttributes'] ) ) {
+					return new \WP_Error( 'seatcanvas_invalid_seat_attributes', __( 'Seat attributes must be an object keyed by seat UUID.', 'seatcanvas' ) );
+				}
+				$valid_seat_types = array( 'standard', 'wheelchair', 'companion', 'aisle_transfer', 'limited_view', 'premium' );
+				foreach ( $extensions['seatAttributes'] as $seat_id => $attributes ) {
+					if ( is_array( $attributes ) && array_diff( array_keys( $attributes ), array( 'types', 'aisle', 'viewFromSeatUrl' ) ) ) {
+						return new \WP_Error( 'seatcanvas_unknown_seat_attribute', __( 'Seat attributes contain an unsupported field.', 'seatcanvas' ) );
+					}
+					$seat_key = strtolower( (string) $seat_id );
+					if ( ! preg_match( self::ID_PATTERN, (string) $seat_id ) || empty( $ids[ $seat_key ] ) || 'objects' !== $ids[ $seat_key ] || empty( $records[ $seat_key ]['type'] ) || 'seat' !== $records[ $seat_key ]['type'] || ! is_array( $attributes ) ) {
+						return new \WP_Error( 'seatcanvas_invalid_seat_attributes', __( 'Seat attributes must reference an existing seat object by UUID.', 'seatcanvas' ) );
+					}
+					if ( array_key_exists( 'types', $attributes ) ) {
+						if ( ! is_array( $attributes['types'] ) ) {
+							return new \WP_Error( 'seatcanvas_invalid_seat_type', __( 'Seat types must be an array.', 'seatcanvas' ) );
+						}
+						$seen_types = array();
+						foreach ( $attributes['types'] as $seat_type ) {
+							if ( ! is_string( $seat_type ) || ! in_array( $seat_type, $valid_seat_types, true ) || isset( $seen_types[ $seat_type ] ) ) {
+								return new \WP_Error( 'seatcanvas_invalid_seat_type', __( 'Seat types contain an unsupported or duplicate value.', 'seatcanvas' ) );
+							}
+							$seen_types[ $seat_type ] = true;
+						}
+					}
+					if ( array_key_exists( 'aisle', $attributes ) && ! is_bool( $attributes['aisle'] ) ) {
+						return new \WP_Error( 'seatcanvas_invalid_seat_aisle', __( 'The aisle seat attribute must be a boolean.', 'seatcanvas' ) );
+					}
+					if ( array_key_exists( 'viewFromSeatUrl', $attributes ) && null !== $attributes['viewFromSeatUrl'] && ( ! is_string( $attributes['viewFromSeatUrl'] ) || strlen( $attributes['viewFromSeatUrl'] ) > 2048 ) ) {
+						return new \WP_Error( 'seatcanvas_invalid_seat_view_url', __( 'The view-from-seat URL must be null or a string up to 2,048 characters.', 'seatcanvas' ) );
+					}
+				}
+			}
+			if ( array_key_exists( 'sections3D', $extensions ) ) {
+				if ( ! is_array( $extensions['sections3D'] ) ) {
+					return new \WP_Error( 'seatcanvas_invalid_section_3d', __( 'Section 3D settings must be an array.', 'seatcanvas' ) );
+				}
+				foreach ( $extensions['sections3D'] as $settings ) {
+					if ( is_array( $settings ) && array_diff( array_keys( $settings ), array( 'sectionId', 'zoneId', 'tier', 'slopePreset', 'slopeDegrees', 'frontElevationM', 'boundaryCutouts', 'mediaOverride' ) ) ) {
+						return new \WP_Error( 'seatcanvas_unknown_section_3d_field', __( 'Section 3D settings contain an unsupported field.', 'seatcanvas' ) );
+					}
+					if ( ! is_array( $settings ) || empty( $settings['sectionId'] ) || ! is_string( $settings['sectionId'] ) ) {
+						return new \WP_Error( 'seatcanvas_invalid_section_3d', __( 'Each section 3D settings record must reference an existing section.', 'seatcanvas' ) );
+					}
+					$section_key = strtolower( $settings['sectionId'] );
+					if ( array_key_exists( 'zoneId', $settings ) && ( ! is_string( $settings['zoneId'] ) || ! isset( $ids[ strtolower( $settings['zoneId'] ) ] ) || 'zones' !== $ids[ strtolower( $settings['zoneId'] ) ] ) ) {
+						return new \WP_Error( 'seatcanvas_invalid_section_3d_zone', __( 'Section 3D zoneId must reference an existing zone.', 'seatcanvas' ) );
+					}
+					if ( array_key_exists( 'boundaryCutouts', $settings ) && ! is_array( $settings['boundaryCutouts'] ) ) {
+						return new \WP_Error( 'seatcanvas_invalid_section_cutouts', __( 'Section boundary cut-outs must be an array.', 'seatcanvas' ) );
+					}
+					if ( array_key_exists( 'mediaOverride', $settings ) && null !== $settings['mediaOverride'] && ! is_array( $settings['mediaOverride'] ) ) {
+						return new \WP_Error( 'seatcanvas_invalid_section_media', __( 'Section media override must be an object or null.', 'seatcanvas' ) );
+					}
+					if ( ! isset( $ids[ $section_key ] ) || 'sections' !== $ids[ $section_key ] ) {
+						return new \WP_Error( 'seatcanvas_invalid_section_3d', __( 'Each section 3D settings record must reference an existing section.', 'seatcanvas' ) );
+					}
+					if ( array_key_exists( 'tier', $settings ) && ( ! is_int( $settings['tier'] ) || $settings['tier'] < 0 || $settings['tier'] > 3 ) ) {
+						return new \WP_Error( 'seatcanvas_invalid_section_tier', __( 'Section tier must be an integer from zero to three.', 'seatcanvas' ) );
+					}
+					if ( array_key_exists( 'slopePreset', $settings ) && ! in_array( $settings['slopePreset'], array( 'flat', 'gentle', 'stadium', 'steep' ), true ) ) {
+						return new \WP_Error( 'seatcanvas_invalid_slope_preset', __( 'Section slope preset is unsupported.', 'seatcanvas' ) );
+					}
+					if ( array_key_exists( 'slopeDegrees', $settings ) && ( ! is_numeric( $settings['slopeDegrees'] ) || ! is_finite( (float) $settings['slopeDegrees'] ) || (float) $settings['slopeDegrees'] < 0 || (float) $settings['slopeDegrees'] > 45 ) ) {
+						return new \WP_Error( 'seatcanvas_invalid_slope_degrees', __( 'Section slope must be between zero and 45 degrees.', 'seatcanvas' ) );
+					}
+					if ( array_key_exists( 'frontElevationM', $settings ) && ( ! is_numeric( $settings['frontElevationM'] ) || ! is_finite( (float) $settings['frontElevationM'] ) || (float) $settings['frontElevationM'] < 0 ) ) {
+						return new \WP_Error( 'seatcanvas_invalid_front_elevation', __( 'Section front elevation must be a nonnegative finite number.', 'seatcanvas' ) );
+					}
 				}
 			}
 		}
