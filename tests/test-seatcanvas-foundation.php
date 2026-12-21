@@ -209,7 +209,7 @@ class SeatCanvas_Foundation_Test extends WP_UnitTestCase {
 
 	public function test_chart_validator_accepts_editor_extensions_and_step_free_wayfinding() {
 		$document = $this->seatcanvas_extension_fixture();
-		$result = SeatCanvas\\Chart_Validator::validate( $document, 'Extension test' );
+		$result = SeatCanvas\Chart_Validator::validate( $document, 'Extension test' );
 		$this->assertNotWPError( $result );
 		$this->assertSame( 22, $result['pluginExtensions']['sections3D'][0]['slopeDegrees'] );
 		$this->assertSame( 'step_free_route', $result['objects'][1]['wayfinding_type'] );
@@ -218,25 +218,25 @@ class SeatCanvas_Foundation_Test extends WP_UnitTestCase {
 	public function test_chart_validator_rejects_seat_attributes_for_unknown_seats() {
 		$document = $this->seatcanvas_extension_fixture();
 		$document['pluginExtensions']['seatAttributes']['550e8400-e29b-41d4-a716-446655440199'] = array( 'types' => array( 'wheelchair' ) );
-		$this->assertWPError( SeatCanvas\\Chart_Validator::validate( $document, 'Unknown seat tag' ) );
+		$this->assertWPError( SeatCanvas\Chart_Validator::validate( $document, 'Unknown seat tag' ) );
 	}
 
 	public function test_chart_validator_rejects_invalid_section_slope() {
 		$document = $this->seatcanvas_extension_fixture();
 		$document['pluginExtensions']['sections3D'][0]['slopeDegrees'] = 46;
-		$this->assertWPError( SeatCanvas\\Chart_Validator::validate( $document, 'Invalid slope' ) );
+		$this->assertWPError( SeatCanvas\Chart_Validator::validate( $document, 'Invalid slope' ) );
 	}
 
 	public function test_chart_validator_rejects_step_free_route_with_one_point() {
 		$document = $this->seatcanvas_extension_fixture();
 		$document['objects'][1]['geometry']['points'] = array( array( 'x' => 10, 'y' => 10 ) );
-		$this->assertWPError( SeatCanvas\\Chart_Validator::validate( $document, 'Incomplete step-free route' ) );
+		$this->assertWPError( SeatCanvas\Chart_Validator::validate( $document, 'Incomplete step-free route' ) );
 	}
 
 	public function test_chart_validator_rejects_null_plugin_extensions() {
 		$document = $this->seatcanvas_extension_fixture();
 		$document['pluginExtensions'] = null;
-		$this->assertWPError( SeatCanvas\\Chart_Validator::validate( $document, 'Null extensions' ) );
+		$this->assertWPError( SeatCanvas\Chart_Validator::validate( $document, 'Null extensions' ) );
 	}
 
 }
