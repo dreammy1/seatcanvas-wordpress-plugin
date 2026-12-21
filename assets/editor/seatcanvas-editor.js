@@ -161,7 +161,7 @@ function sectionBoundaryPoints(section){
 const g=section?.geometry||{};
 if(Array.isArray(g.points)&&g.points.length>=3)return g.points;
 const curve=Number(section?.curve)||0;
-if(curve!==0&&polygonGeometry?.curvedSectionPoints)return polygonGeometry.curvedSectionPoints(g.x,g.y,g.width,g.height,curve,24);
+if(curve!==0&&polygonGeometry?.curvedSectionPoints)return polygonGeometry.curvedSectionPoints(g.x,g.y,g.width,g.height,curve,24,g.rotation||0);
 return null;
 }
 function drawSection(section){
@@ -474,7 +474,7 @@ if(S.doc.objects.length+rows*(seats+1)>10000){notice('This fill would exceed the
 let rowLayouts=[];
 if(isPolygon||isCurved){
 if(!polygonGeometry||typeof polygonGeometry.planPolygonFill!=='function'){notice('Boundary-aware placement tools are not available. Reload the editor and try again.',true);return}
-const boundary=isPolygon?g.points:polygonGeometry.curvedSectionPoints(x,y,w,h,curve,24);
+const boundary=sectionBoundaryPoints(section);
 if(!boundary){notice('This section curve is invalid. Adjust the curve value before filling.',true);return}
 const plan=polygonGeometry.planPolygonFill(boundary,rows,seats,spacing,rowSpacing,16);
 if(!plan.ok){notice(plan.error||'The requested rows do not fit inside this polygon.',true);return}
