@@ -1,14 +1,15 @@
 # Next coding task: SC-04 responsive standalone 2D editor
 
 **Status:** In progress.  
-**Branch:** `feature/sc-04-2d-editor`, based on the SC-03 API branch.
+**Branch:** `feature/sc-04-polygon-vertex-editing`, stacked on the SC-04 editor implementation in PR #6.
 
 ## Source of truth
 Use `docs/product/editor-designer-panel-requirements.md` and `docs/product/frontend-3d-buyer-ux-requirements.md`, transcribed from the user's uploaded PDF. Use the uploaded Hockey Arena JSON as a real fixture. The fixture is a SeatLayer-style export, not yet proven compatible with SeatCanvas schema v1; do not claim direct import until an explicit adapter and round-trip tests exist.
 
 ## Implemented in this vertical slice
 - Responsive WordPress editor shell and chart picker.
-- Polygon vertex insertion/deletion and single-object resize/rotate handles.
+- Polygon vertex insertion/deletion and single-object resize/rotate handles, including rotation-aware rectangular handles, hit testing and resize coordinates.
+- Aisle width edits update the aisle's thickness dimension (geometry.height) without shortening its run length.
 - Contextual inspectors for sections, rows, seats, tables, booths, stages, aisles and entrances.
 - Table placement with linked chair objects; booth placement; General Admission, aisle and entrance placement.
 - General Admission placement with canonical schema-v1 capacity, accessible-capacity, per-order limit and entry-label fields; G keyboard shortcut.
