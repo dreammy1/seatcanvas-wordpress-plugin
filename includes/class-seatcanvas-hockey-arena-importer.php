@@ -53,6 +53,7 @@ final class Hockey_Arena_Importer {
 		$counts = array( 'row' => 0, 'section' => 0, 'shape' => 0, 'seats_described' => 0, 'accessibility_overrides' => 0 );
 		$source_ids = array();
 		$issues = array();
+		$warnings = array();
 		foreach ( $source['objects'] as $object ) {
 			if ( ! is_array( $object ) || empty( $object['id'] ) || empty( $object['type'] ) ) {
 				return new \WP_Error( 'seatcanvas_import_invalid_object', __( 'Every source object must have an ID and type.', 'seatcanvas' ), array( 'status' => 400 ) );
@@ -84,7 +85,7 @@ final class Hockey_Arena_Importer {
 						}
 					}
 				}
-				if ( empty( $object['origin']['x'] ) && ! isset( $object['origin']['x'] ) || empty( $object['origin']['y'] ) && ! isset( $object['origin']['y'] ) ) {
+				if ( empty( $object['origin'] ) || ! is_array( $object['origin'] ) || ! isset( $object['origin']['x'], $object['origin']['y'] ) || ! is_numeric( $object['origin']['x'] ) || ! is_numeric( $object['origin']['y'] ) ) {
 					$issues[] = sprintf( __( 'Row %s is missing its origin coordinates.', 'seatcanvas' ), $id );
 				}
 			} elseif ( 'section' === $type ) {
@@ -118,7 +119,7 @@ final class Hockey_Arena_Importer {
 		if ( strlen( $source_json ) > self::MAX_DOCUMENT_BYTES ) {
 			$issues[] = __( 'The source JSON itself exceeds the current 1 MB chart-document limit.', 'seatcanvas' );
 		}
-		$issues[] = __( 'Category prices are source display data only; checkout pricing requires a separate explicit pricing configuration.', 'seatcanvas' );
+		$warnings[] = __( 'Category prices are source display data only; checkout pricing requires a separate explicit pricing configuration.', 'seatcanvas' );
 
 		return array(
 			'status' => 'preview_only',
@@ -130,6 +131,7 @@ final class Hockey_Arena_Importer {
 			'estimated_canonical_object_count' => $expanded_object_count,
 			'floor_mapping_required' => $missing_floor_mappings,
 			'issues' => array_values( array_unique( $issues ) ),
+			'warnings' => array_values( array_unique( $warnings ) ),
 			'can_commit' => empty( $missing_floor_mappings ) && empty( $issues ),
 			'commit_supported' => false,
 			'notice' => __( 'This endpoint is read-only. It does not create charts, IDs, seats, or database records.', 'seatcanvas' ),
