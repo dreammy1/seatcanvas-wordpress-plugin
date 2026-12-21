@@ -16,14 +16,14 @@ Use `docs/product/editor-designer-panel-requirements.md` and `docs/product/front
 - Parametric row generator with configurable seat count, center spacing and optional curved radius.
 - Floor/zone management actions with guards against deleting referenced zones or non-empty floors.
 - Seat deletion updates parent row references to keep the canonical document graph consistent.
-- Duplicate/delete, undo/redo, keyboard shortcuts for core tools.
+- Marquee selection, Shift-click add/remove, multi-item group movement, duplicate/delete for single selection, undo/redo and keyboard shortcuts for core tools.
 - Autosave using expected_draft_revision_id and explicit HTTP 409 conflict handling.
 - Publish gate requiring a floor and section.
 
 ## Remaining SC-04 work
 - Full 19-tool rail and shortcut coverage; polygon vertex editing and curved section controls.
 - Floor/zone management: rename floors, add/rename/delete zones, and guarded deletion of empty floors. Full section reassignment preview and richer CRUD UI remain open.
-- Resize/rotate handles, multi-select, brush/select-similar.
+- Resize/rotate handles, brush/select-similar and group property editing.
 - Category model and category bar are now a basic vertical slice; full section/row/table/booth/GA inspectors, price tiers and inventory integration remain open.
 - Parametric row seat generation supports count, spacing and a simple arc; bulk fill, repeat/mirror/split, aisles, cut-outs and advanced curve controls remain open.
 - Reference plan/PDF tracing, import modal, wayfinding, media hierarchy and accessibility tags.
