@@ -26,7 +26,7 @@
 | \`floors\` | array | yes | Venue levels. Empty is valid for a newly-created chart. |
 | \`zones\` | array | yes | Named logical areas; each references a floor. |
 | \`sections\` | array | yes | Buyer-visible sections; each references a floor and optionally a zone. |
-| \`objects\` | array | yes | Geometry entities: seats, rows, tables, booths, aisles, stages, labels, shapes and entrances. |
+| \`objects\` | array | yes | Geometry entities: seats, rows, tables, booths, general-admission areas, aisles, stages, labels, shapes and entrances. |
 | \`metadata\` | object | yes | Namespaced editor/import metadata; no customer or transaction data. |
 
 ## Identity and relationships
