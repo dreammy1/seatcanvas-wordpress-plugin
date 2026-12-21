@@ -288,8 +288,12 @@ button.disabled=!supported||cutouts.length>=50;
 button.onclick=()=>{
 const slots=[[.06,.06],[.74,.06],[.06,.74],[.74,.74],[.40,.40]];
 const size=.2;
-const candidateSlot=slots.find(([x,y])=>!cutouts.some(c=>x<c.x+c.width&&x+size>c.x&&y<c.y+c.height&&y+size>c.y));
-if(!candidateSlot){notice('No clear default cut-out position remains. Remove or reposition an existing cut-out first.',true);return}
+const candidateSlot=slots.find(([x,y])=>{
+if(cutouts.some(c=>x<c.x+c.width&&x+size>c.x&&y<c.y+c.height&&y+size>c.y))return false;
+const candidateGeometry={x:g.x+x*g.width,y:g.y+y*g.height,width:size*g.width,height:size*g.height,rotation:0};
+return !S.doc.objects.some(o=>o.type==='seat'&&o.section_id===section.id&&polygonGeometry?.seatFootprintsOverlap(candidateGeometry,o.geometry));
+});
+if(!candidateSlot){notice('No clear default cut-out position remains. Existing seats or cut-outs occupy the suggested locations.',true);return}
 const candidate={id:uuid(),type,x:candidateSlot[0],y:candidateSlot[1],width:size,height:size};
 const checked=polygonGeometry?.cutoutsValid?.([...cutouts,candidate])||{ok:false,error:'Cut-out geometry validation is unavailable.'};
 if(!checked.ok){notice(checked.error,true);return}
