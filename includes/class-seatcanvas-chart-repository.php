@@ -42,6 +42,9 @@ final class Chart_Repository {
 			return new \WP_Error( 'seatcanvas_chart_not_found', __( 'Chart not found.', 'seatcanvas' ), array( 'status' => 404 ) );
 		}
 		$title = sanitize_text_field( $title );
+		if ( '' === $title || strlen( $title ) > 190 ) {
+			return new \WP_Error( 'seatcanvas_invalid_title', __( 'Enter a chart title up to 190 characters.', 'seatcanvas' ) );
+		}
 		$document = self::validate_document( $document, $title );
 		if ( is_wp_error( $document ) ) {
 			return $document;
