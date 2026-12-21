@@ -1,37 +1,43 @@
-# Next coding task: SC-02 canonical chart schema and validation
+# Next coding task: SC-04 responsive standalone 2D editor MVP
 
-**Task ID:** SC-02  
-**Status:** In progress  
-**Branch:** `feature/sc-02-chart-schema`
+**Task ID:** SC-04  
+**Status:** Ready after SC-03 review and WordPress runtime QA  
+**Branch:** create `feature/sc-04-2d-editor` from the approved SC-03 base after its dependency chain is merged.
 
 ## Objective
 
-Define and enforce the canonical SeatCanvas chart document v1 used by the standalone editor, saved revisions, buyer-facing 2D renderer and 3D renderer. This contract must preserve stable seat identities and keep live inventory/provider state outside chart geometry.
+Build the functional standalone 2D chart editor on top of the canonical chart schema and authenticated chart lifecycle API. The editor must create and edit floors, zones, sections and geometry objects while preserving stable element IDs.
 
-## Scope
+## Required source requirements
 
-1. Define the canonical JSON document, required fields, geometry units, object types, relationships and versioning/migration policy.
-2. Add a machine-readable JSON Schema.
-3. Add a server-side PHP validator and route all chart draft creation/update through it.
-4. Enforce document size/count limits, UUID uniqueness, supported object types, finite geometry and valid floor/zone/section/row/seat references.
-5. Add tests for valid documents, stable seat ID preservation, duplicate IDs, invalid geometry and dangling references.
-6. Update the task board and write a dated development report.
+Before implementing detailed screens and interactions, reopen the user's DOCX requirements for the editor panel and buyer-facing experience and turn every stated feature into a traceable acceptance checklist. The DOCX was not available in the Library search during SC-03; do not infer missing details or silently replace them with generic seat-editor features. The current scope below is the technical MVP foundation, not a substitute for the DOCX.
+
+## Technical MVP scope
+
+1. Responsive editor shell with clear chart list, create/open, save state and publish controls.
+2. 2D canvas with pan/zoom, selection, keyboard-accessible object selection and viewport fit.
+3. Floor, zone and section management backed by canonical document IDs.
+4. Create, select, move, resize, rotate, duplicate and delete supported geometry objects.
+5. Seat and row creation with stable UUID identity and safe renumbering.
+6. Inspector panel for selected object geometry and supported properties.
+7. Undo/redo with a bounded, predictable history model.
+8. Draft autosave/manual save through the REST API using `expected_draft_revision_id`; handle HTTP 409 without overwriting remote edits.
+9. Publish flow with clear confirmation and immutable published revision feedback.
+10. Touch-friendly responsive controls, keyboard support, visible focus and reduced-motion support.
 
 ## Acceptance criteria
 
-- The schema contract clearly separates chart geometry from live inventory, buyer selection, holds, price, orders and payment.
-- IDs are stable across geometry/label/number changes; published revisions remain immutable.
-- The JSON Schema and PHP validator agree on the documented required fields and supported types.
-- Invalid documents are rejected before a revision is written.
-- Valid documents preserve supplied stable IDs exactly.
-- Unit/integration tests cover success and rejection cases.
-- No LatePoint or other booking integration code is added.
-- The report states exactly which checks were run and which remain Not run.
+- Editor reads/writes canonical schema v1 only; no parallel client-only data format becomes authoritative.
+- Stable IDs survive moves, resize, rotation, label edits, row renumbering and save/reload.
+- Floors, zones and sections preserve valid parent references; destructive parent operations show a reassignment/delete preview.
+- Save state clearly distinguishes unsaved, saving, saved and conflict/error.
+- Stale revision conflicts never silently overwrite a newer draft.
+- 2D editor works without WebGL and remains usable on mobile/tablet widths.
+- Keyboard and touch operations have equivalent core workflows.
+- Browser E2E tests cover create/edit/save/reload/publish and conflict recovery.
+- All detailed editor-panel requirements from the user's DOCX are mapped to tests or explicitly recorded as deferred with rationale.
+- No LatePoint or other booking integration is added.
 
 ## Out of scope
 
-Do not build the visual editor, template library, SeatLayer compatibility claim, buyer picker, 3D renderer, inventory holds or LatePoint adapter in this task. Do not merge any pull request. Do not change the approved standalone-first product direction.
-
-## Next task after SC-02
-
-SC-03: complete the standalone chart/floor/zone/section data model, ownership/capability rules and editor-facing REST API contract.
+Do not implement buyer-facing seat selection, inventory holds, checkout, payment, 3D rendering or LatePoint integration in SC-04. Do not merge or deploy without the user's approval.

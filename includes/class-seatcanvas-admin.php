@@ -49,7 +49,7 @@ final class Admin {
 		if ( ! current_user_can( 'manage_seatcanvas' ) ) {
 			wp_die( esc_html__( 'You are not allowed to manage SeatCanvas.', 'seatcanvas' ) );
 		}
-		$charts = Chart_Repository::list_charts();
+		$charts = Chart_Repository::list_charts( get_current_user_id(), true );
 		$notice = isset( $_GET['seatcanvas_notice'] ) ? sanitize_key( wp_unslash( $_GET['seatcanvas_notice'] ) ) : '';
 		?>
 		<div class="wrap">

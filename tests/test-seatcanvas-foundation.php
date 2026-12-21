@@ -91,4 +91,42 @@ class SeatCanvas_Foundation_Test extends WP_UnitTestCase {
 		$this->assertWPError( SeatCanvas\Chart_Validator::validate( $document, 'Dangling reference' ) );
 	}
 
+
+	public function test_chart_list_is_scoped_to_owner_unless_manager() {
+		$owner_a = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$owner_b = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$document = array( 'schema_version' => 1, 'chart' => array( 'unit' => 'px' ), 'floors' => array(), 'zones' => array(), 'sections' => array(), 'objects' => array(), 'metadata' => array() );
+		$chart_a = SeatCanvas\Chart_Repository::create_draft( 'Owner A chart', $document, $owner_a );
+		$chart_b = SeatCanvas\Chart_Repository::create_draft( 'Owner B chart', $document, $owner_b );
+		$this->assertIsInt( $chart_a );
+		$this->assertIsInt( $chart_b );
+		$only_a = SeatCanvas\Chart_Repository::list_charts( $owner_a, false );
+		$ids_a = array_map( 'strval', wp_list_pluck( $only_a, 'id' ) );
+		$this->assertContains( (string) $chart_a, $ids_a );
+		$this->assertNotContains( (string) $chart_b, $ids_a );
+		$all = SeatCanvas\Chart_Repository::list_charts( $owner_a, true );
+		$ids_all = array_map( 'strval', wp_list_pluck( $all, 'id' ) );
+		$this->assertContains( (string) $chart_b, $ids_all );
+	}
+	public function test_chart_access_rejects_another_users_chart() {
+		$owner = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$other = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$document = array( 'schema_version' => 1, 'chart' => array( 'unit' => 'px' ), 'floors' => array(), 'zones' => array(), 'sections' => array(), 'objects' => array(), 'metadata' => array() );
+		$chart_id = SeatCanvas\Chart_Repository::create_draft( 'Private chart', $document, $owner );
+		$result = SeatCanvas\Chart_Repository::get_accessible_chart( $chart_id, $other, false );
+		$this->assertWPError( $result );
+		$this->assertSame( 403, $result->get_error_data()['status'] );
+	}
+	public function test_stale_draft_revision_is_rejected_without_creating_revision() {
+		$user_id = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$document = array( 'schema_version' => 1, 'chart' => array( 'unit' => 'px' ), 'floors' => array(), 'zones' => array(), 'sections' => array(), 'objects' => array(), 'metadata' => array() );
+		$chart_id = SeatCanvas\Chart_Repository::create_draft( 'Concurrent chart', $document, $user_id );
+		$chart = SeatCanvas\Chart_Repository::get_chart( $chart_id );
+		$first = SeatCanvas\Chart_Repository::save_draft( $chart_id, 'Concurrent chart', $document, $user_id, $chart->current_draft_revision_id );
+		$this->assertIsInt( $first );
+		$stale = SeatCanvas\Chart_Repository::save_draft( $chart_id, 'Concurrent chart', $document, $user_id, $chart->current_draft_revision_id );
+		$this->assertWPError( $stale );
+		$this->assertSame( 'seatcanvas_revision_conflict', $stale->get_error_code() );
+	}
+
 }
