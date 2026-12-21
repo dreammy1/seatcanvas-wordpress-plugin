@@ -1,8 +1,4 @@
 <?php
-/**
- * Authenticated admin REST routes.
- * @package SeatCanvas
- */
 namespace SeatCanvas;
 use WP_Error;
 use WP_REST_Request;
@@ -26,6 +22,15 @@ final class REST_Controller {
 			'permission_callback' => array( $this, 'can_edit_charts' ),
 			'args' => array( 'id' => array( 'required' => true, 'sanitize_callback' => 'absint' ) ),
 		) );
+		register_rest_route( 'seatcanvas/v1', '/charts/(?P<id>\d+)/draft', array(
+			'methods' => 'POST', 'callback' => array( $this, 'save_draft' ),
+			'permission_callback' => array( $this, 'can_edit_charts' ),
+			'args' => array(
+				'id' => array( 'required' => true, 'sanitize_callback' => 'absint' ),
+				'title' => array( 'required' => true, 'type' => 'string', 'sanitize_callback' => 'sanitize_text_field' ),
+				'document' => array( 'required' => true, 'type' => 'object' ),
+			),
+		) );
 		register_rest_route( 'seatcanvas/v1', '/charts/(?P<id>\d+)/publish', array(
 			'methods' => 'POST', 'callback' => array( $this, 'publish_chart' ),
 			'permission_callback' => array( $this, 'can_publish_charts' ),
@@ -42,11 +47,7 @@ final class REST_Controller {
 		return rest_ensure_response( Chart_Repository::list_charts() );
 	}
 	public function create_chart( WP_REST_Request $request ) {
-		$id = Chart_Repository::create_draft(
-			sanitize_text_field( $request->get_param( 'title' ) ),
-			$request->get_param( 'document' ),
-			get_current_user_id()
-		);
+		$id = Chart_Repository::create_draft( sanitize_text_field( $request->get_param( 'title' ) ), $request->get_param( 'document' ), get_current_user_id() );
 		if ( is_wp_error( $id ) ) {
 			return $id;
 		}
@@ -61,6 +62,13 @@ final class REST_Controller {
 		}
 		$revision = $chart->current_draft_revision_id ? Chart_Repository::get_revision( $chart->current_draft_revision_id ) : null;
 		return rest_ensure_response( array( 'chart' => $chart, 'draft' => $revision ? json_decode( $revision->document, true ) : null ) );
+	}
+	public function save_draft( WP_REST_Request $request ) {
+		$id = Chart_Repository::save_draft( absint( $request['id'] ), sanitize_text_field( $request->get_param( 'title' ) ), $request->get_param( 'document' ), get_current_user_id() );
+		if ( is_wp_error( $id ) ) {
+			return $id;
+		}
+		return new WP_REST_Response( array( 'revision_id' => $id, 'status' => 'draft' ), 200 );
 	}
 	public function publish_chart( WP_REST_Request $request ) {
 		$id = Chart_Repository::publish( absint( $request['id'] ), get_current_user_id() );
