@@ -98,29 +98,29 @@ final class Chart_Validator {
 				}
 			}
 			if ( isset( $object['capacity'] ) && ( ! is_int( $object['capacity'] ) || $object['capacity'] < 1 ) ) {
-				return new \\WP_Error( 'seatcanvas_invalid_capacity', __( 'Object capacity must be a positive integer.', 'seatcanvas' ) );
+				return new \WP_Error( 'seatcanvas_invalid_capacity', __( 'Object capacity must be a positive integer.', 'seatcanvas' ) );
 			}
 			if ( 'general_admission' === $object['type'] ) {
 				if ( ! isset( $object['capacity'] ) || ! is_int( $object['capacity'] ) || $object['capacity'] < 1 ) {
-					return new \\WP_Error( 'seatcanvas_ga_capacity_required', __( 'General Admission areas require a positive integer capacity.', 'seatcanvas' ) );
+					return new \WP_Error( 'seatcanvas_ga_capacity_required', __( 'General Admission areas require a positive integer capacity.', 'seatcanvas' ) );
 				}
 				if ( isset( $object['accessible_capacity'] ) && ( ! is_int( $object['accessible_capacity'] ) || $object['accessible_capacity'] < 0 || $object['accessible_capacity'] > $object['capacity'] ) ) {
-					return new \\WP_Error( 'seatcanvas_invalid_accessible_capacity', __( 'Accessible capacity must be an integer between zero and total capacity.', 'seatcanvas' ) );
+					return new \WP_Error( 'seatcanvas_invalid_accessible_capacity', __( 'Accessible capacity must be an integer between zero and total capacity.', 'seatcanvas' ) );
 				}
 				if ( isset( $object['min_per_order'] ) && ( ! is_int( $object['min_per_order'] ) || $object['min_per_order'] < 1 || $object['min_per_order'] > $object['capacity'] ) ) {
-					return new \\WP_Error( 'seatcanvas_invalid_ga_order_limit', __( 'Minimum party size must be between one and the area capacity.', 'seatcanvas' ) );
+					return new \WP_Error( 'seatcanvas_invalid_ga_order_limit', __( 'Minimum party size must be between one and the area capacity.', 'seatcanvas' ) );
 				}
 				if ( isset( $object['max_per_order'] ) && ( ! is_int( $object['max_per_order'] ) || $object['max_per_order'] < 1 || $object['max_per_order'] > $object['capacity'] ) ) {
-					return new \\WP_Error( 'seatcanvas_invalid_ga_order_limit', __( 'Maximum party size must be between one and the area capacity.', 'seatcanvas' ) );
+					return new \WP_Error( 'seatcanvas_invalid_ga_order_limit', __( 'Maximum party size must be between one and the area capacity.', 'seatcanvas' ) );
 				}
 				$minimum = isset( $object['min_per_order'] ) ? $object['min_per_order'] : 1;
 				$maximum = isset( $object['max_per_order'] ) ? $object['max_per_order'] : $object['capacity'];
 				if ( $minimum > $maximum ) {
-					return new \\WP_Error( 'seatcanvas_invalid_ga_order_limit', __( 'Minimum party size cannot exceed maximum party size.', 'seatcanvas' ) );
+					return new \WP_Error( 'seatcanvas_invalid_ga_order_limit', __( 'Minimum party size cannot exceed maximum party size.', 'seatcanvas' ) );
 				}
 			}
 			if ( isset( $object['entry_label'] ) && ( ! is_string( $object['entry_label'] ) || strlen( $object['entry_label'] ) > 80 ) ) {
-				return new \\WP_Error( 'seatcanvas_invalid_entry_label', __( 'Entry label cannot exceed 80 characters.', 'seatcanvas' ) );
+				return new \WP_Error( 'seatcanvas_invalid_entry_label', __( 'Entry label cannot exceed 80 characters.', 'seatcanvas' ) );
 			}
 		}
 		foreach ( array( 'zones' => 'floor_id', 'sections' => 'floor_id' ) as $group => $required_reference ) {
