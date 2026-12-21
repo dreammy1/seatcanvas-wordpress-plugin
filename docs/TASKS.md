@@ -6,8 +6,9 @@ Build SeatCanvas as a complete standalone WordPress plugin first. Do not add Lat
 
 ## Current implementation status
 
-- SC-01 foundation is merged into `main`; WordPress runtime and PHPUnit QA remain pending.
-- SC-02 canonical chart schema and validator are being implemented on `feature/sc-02-chart-schema`.
+- SC-01 foundation implementation is available on `feature/sc-01-standalone-foundation`; its PR is open and requires independent WordPress runtime QA before merge.
+- SC-02 canonical chart schema and validator are implemented on `feature/sc-02-chart-schema`; PR #3 is open and runtime QA is pending.
+- SC-03 chart ownership, lifecycle REST API and revision concurrency are implemented on `feature/sc-03-chart-api`; PR review and WordPress runtime QA are pending.
 - Full visual editor, templates/importer, buyer picker, 3D renderer and inventory/holds are not yet implemented.
 - No LatePoint integration has been started.
 
@@ -16,8 +17,8 @@ Build SeatCanvas as a complete standalone WordPress plugin first. Do not add Lat
 | ID | Priority | Status | Task | Acceptance evidence |
 |---|---|---|---|---|
 | SC-01 | P0 | PR open; QA pending | Plugin bootstrap, plugin-owned tables, capabilities, chart/revision repository, initial admin shell and authenticated REST foundation. | PR review plus clean WordPress activation, migration, permission and draft/publish tests. |
-| SC-02 | P0 | In progress | Canonical chart JSON schema v1, stable IDs, geometry contract, structural/reference validator and validation fixtures. | Schema document, machine-readable JSON Schema, PHP validator tests and documented migration/version rules. |
-| SC-03 | P0 | Planned | Complete chart/floor/zone/section data model, ownership/permissions, safe CRUD and editor-facing REST contract. | API contract, capability matrix, integration tests and concurrency-safe revision handling. |
+| SC-02 | P0 | Implemented; PR/QA pending | Canonical chart JSON schema v1, stable IDs, geometry contract, structural/reference validator and validation fixtures. | Schema document, machine-readable JSON Schema, PHP validator tests and documented migration/version rules. |
+| SC-03 | P0 | Implemented; PR/QA pending | Chart/floor/zone/section document lifecycle, owner-scoped access, capability checks, REST CRUD, duplicate/archive and concurrency-safe revisions. | API contract, ownership/concurrency tests authored, CI and disposable WordPress runtime QA. |
 | SC-04 | P0 | Planned | Functional responsive 2D editor MVP: canvas, selection, pan/zoom, floor/section, shapes, rows/seats, inspector, undo/redo, save/publish. | Browser E2E, keyboard/touch checks, persistence tests and responsive evidence. |
 | SC-05 | P1 | Planned | Original starter templates, duplicate/clone, import preview and export pipeline. | Template CRUD tests, import validation, unsupported-field report and round-trip fixtures. |
 | SC-06 | P0 | Planned | Buyer-facing 2D seat preview/selection foundation, accessible seat list and non-WebGL path. | Anonymous/public endpoint privacy tests, keyboard/screen-reader and mobile E2E. |
