@@ -120,6 +120,7 @@ if(cutouts.length>50)return{ok:false,error:'A section can contain at most 50 cut
 const ids=new Set(),boxes=[];
 for(const hole of cutouts){
 if(!hole||typeof hole!=='object'||Array.isArray(hole)||typeof hole.id!=='string'||!/^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.test(hole.id))return{ok:false,error:'Each cut-out needs a valid UUID.'};
+if(Object.keys(hole).some(key=>!['id','type','x','y','width','height'].includes(key)))return{ok:false,error:'Cut-outs contain an unsupported field.'};
 if(ids.has(hole.id.toLowerCase()))return{ok:false,error:'Cut-out IDs must be unique within a section.'};
 ids.add(hole.id.toLowerCase());
 if(!['rect','round'].includes(hole.type))return{ok:false,error:'Cut-outs must be rectangular or round.'};
