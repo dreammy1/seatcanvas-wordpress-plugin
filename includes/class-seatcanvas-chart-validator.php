@@ -35,6 +35,11 @@ final class Chart_Validator {
 		if ( ! isset( $document['chart']['unit'] ) || ! in_array( $document['chart']['unit'], array( 'px', 'm' ), true ) ) {
 			$document['chart']['unit'] = 'px';
 		}
+		foreach ( array( 'width', 'height' ) as $dimension ) {
+			if ( isset( $document['chart'][ $dimension ] ) && ( ! is_numeric( $document['chart'][ $dimension ] ) || ! is_finite( (float) $document['chart'][ $dimension ] ) || (float) $document['chart'][ $dimension ] <= 0 ) ) {
+				return new \WP_Error( 'seatcanvas_invalid_chart_geometry', __( 'Chart width and height must be positive finite numbers.', 'seatcanvas' ) );
+			}
+		}
 		foreach ( array( 'floors' => 100, 'zones' => 1000, 'sections' => 2000, 'objects' => self::MAX_OBJECTS ) as $key => $limit ) {
 			if ( count( $document[ $key ] ) > $limit ) {
 				return new \WP_Error( 'seatcanvas_too_many_items', sprintf( __( 'Chart field %1$s cannot contain more than %2$d items.', 'seatcanvas' ), $key, $limit ) );
@@ -82,6 +87,13 @@ final class Chart_Validator {
 				}
 			}
 		}
+		foreach ( array( 'zones' => 'floor_id', 'sections' => 'floor_id' ) as $group => $required_reference ) {
+			foreach ( $document[ $group ] as $item ) {
+				if ( empty( $item[ $required_reference ] ) ) {
+					return new \WP_Error( 'seatcanvas_missing_reference', sprintf( __( 'Every %1$s record requires %2$s.', 'seatcanvas' ), rtrim( $group, 's' ), $required_reference ) );
+				}
+			}
+		}
 		foreach ( array( 'zones' => array( 'floor_id' => 'floors' ), 'sections' => array( 'floor_id' => 'floors', 'zone_id' => 'zones' ), 'objects' => array( 'floor_id' => 'floors', 'zone_id' => 'zones', 'section_id' => 'sections' ) ) as $group => $references ) {
 			foreach ( $document[ $group ] as $item ) {
 				foreach ( $references as $field => $target_group ) {
@@ -98,6 +110,9 @@ final class Chart_Validator {
 				if ( isset( $item['seat_ids'] ) ) {
 					if ( ! is_array( $item['seat_ids'] ) ) {
 						return new \WP_Error( 'seatcanvas_invalid_reference', __( 'seat_ids must be an array.', 'seatcanvas' ) );
+					}
+					if ( count( $item['seat_ids'] ) !== count( array_unique( $item['seat_ids'] ) ) ) {
+						return new \WP_Error( 'seatcanvas_duplicate_seat_reference', __( 'seat_ids cannot contain duplicate references.', 'seatcanvas' ) );
 					}
 					foreach ( $item['seat_ids'] as $seat_id ) {
 						$seat_key = strtolower( (string) $seat_id );
