@@ -29,15 +29,21 @@ Use `docs/product/editor-designer-panel-requirements.md` and `docs/product/front
 - Publish gate requiring a floor and section.
 
 ## Remaining SC-04 work
-- Full 19-tool rail and shortcut coverage; curved section controls.
+- Tool rail and shortcut coverage now includes Select (V), Seat select (C), Select similar (M), Brush select (A), Pan (H/Space), Section (O), Row (R), Table (T), Booth (B), Standing area (G), Focal point (F), Text (X), Wayfinding (W), Paint category (P), Seat types (Y), Edit points (N), Help (?) and Quick search (Ctrl+K). Trace from plan (K) is visibly disabled until a secure private reference-plan uploader and tracing flow exist. Curved section controls remain open.
 - Floor/zone management: rename floors, add/rename/delete zones, and guarded deletion of empty floors. Full section reassignment preview and richer CRUD UI remain open.
-- Live validation chip and publish readiness checks now mirror the canonical PHP validator's UUID, record-name, object-type, geometry, capacity, reference and linked-seat rules, plus editor readiness checks for empty floors/sections and degenerate section polygons; category and duplicate seat-number warnings remain editor guidance.
+- Live validation chip and publish readiness checks now include canonical UUID, record-name, object-type, geometry, capacity, reference and linked-seat rules, plus extension validation for focalPoint, seatAttributes, sections3D and wayfinding/step-free route points. Editor readiness checks for empty floors/sections and degenerate polygons remain; category and duplicate seat-number warnings remain editor guidance.
 - Bulk category assignment across multi-selection, including propagation to linked row/table seats.
 - Brush/select-similar and remaining group property editing.
 - Category model and category bar are a basic vertical slice; price tiers and buyer-side GA availability/capacity enforcement remain open.
 - Parametric row seat generation supports count, spacing and a simple arc; repeat/mirror/split row operations are implemented. Rectangular and polygon sections now have bounded bulk-fill actions that create linked rows and seats. Polygon fill uses scanline placement with a conservative seat-footprint clearance, rejects rows that cannot fit inside concave boundaries, checks same-floor seat collisions and validates the whole batch before mutation. Cut-outs and advanced curve controls remain open.
-- Reference plan/PDF tracing, import modal, wayfinding, media hierarchy and accessibility tags.
-- Buyer preview wrapper and editor E2E test suite. The live validation chip now covers the canonical PHP validator's principal record and relationship rules; parity still requires automated validator fixture tests and WordPress/browser runtime verification. Polygon geometry helpers now have Node unit tests; full browser interaction and visual verification remain outstanding.
+- Reference plan/PDF tracing and import modal remain open. Basic wayfinding markers/step-free route geometry and seat accessibility/view tags are in the editor; wayfinding route calculation, 360 media hierarchy/ingest and richer accessibility workflows remain open.
+- Buyer preview wrapper and editor E2E test suite. PHP regression fixtures now cover pluginExtensions, seat UUID binding, 3D slope limits, wayfinding and step-free route validation; the repository workflow still does not execute PHPUnit. Polygon geometry helpers have Node unit tests. WordPress/browser runtime, keyboard/focus, touch and visual verification remain outstanding.
+
+## PDF-aligned extension work
+- Optional `pluginExtensions` is part of the schema-v1 contract for focalPoint, section 3D settings (tier, slope preset/degrees and front elevation), and per-seat accessibility/view tags.
+- Basic Wayfinding objects carry a typed marker; step-free route geometry requires at least two finite points. The current editor draws straight segment routes only and is not a path-finding engine.
+- Section inspectors expose Flat 0°, Gentle 8°, Stadium 22°, Steep 30°, slope 0–45°, tier 0–3 and explicit/automatic front elevation. These are design metadata for future 3D rendering, not a 3D renderer.
+- Help (?) now displays the 19 documented shortcuts and Quick search (Ctrl+K) searches editor actions. Trace from plan (K) remains disabled pending a secure private PDF/image upload and tracing pipeline.
 
 ## Validation limitations
 Static lint and browser automation must be reported separately. No WordPress staging environment is connected, so do not deploy or modify the user's live site. No LatePoint or booking integration is in this task.
