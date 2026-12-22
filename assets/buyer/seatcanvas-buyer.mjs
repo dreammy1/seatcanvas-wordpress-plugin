@@ -277,20 +277,20 @@ function initBuyer(root) {
 
   function renderCategories() {
     categories.replaceChildren();
-    if (!model.categoryColors.size) {
+    if (!model.categories.length) {
       const empty = document.createElement("p");
       empty.textContent = "No ticket categories are assigned yet.";
       categories.append(empty);
       return;
     }
-    model.categoryColors.forEach((color, categoryId) => {
+    model.categories.forEach((category) => {
       const row = document.createElement("div");
       row.className = "scb-category-item";
       const dot = document.createElement("span");
       dot.className = "scb-category-dot";
-      dot.style.backgroundColor = color;
+      dot.style.backgroundColor = category.color;
       const name = document.createElement("strong");
-      name.textContent = categoryId.replace(/[_-]+/g, " ");
+      name.textContent = category.name;
       row.append(dot, name);
       categories.append(row);
     });
