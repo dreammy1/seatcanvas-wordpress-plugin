@@ -6,6 +6,7 @@ const fixture = {
   chart: { title: "Test Arena", unit: "px", width: 100, height: 100 },
   floors: [{ id: "floor-1", name: "Ground" }],
   zones: [{ id: "zone-1", name: "North", floor_id: "floor-1" }],
+  categories: [{ id: "upper", name: "Upper Tier", color: "#248a5d", price: 75 }],
   sections: [
     {
       id: "section-1", name: "North Stand", floor_id: "floor-1",
@@ -76,4 +77,14 @@ test("buyer model indexes enriched sections and floor elevations", async () => {
   assert.deepEqual(section.bounds, { minX: 10, maxX: 90, minY: 20, maxY: 80 });
   assert.equal(model.floorById.get("floor-1").elevation, 2.5);
   assert.equal(core.seatWorldPoint(model.seats[0], model).y, 38);
+});
+
+test("buyer category legend uses safe names and colors without exposing base prices", async () => {
+  const core = await import("../../assets/buyer/seatcanvas-buyer-core.mjs");
+  const model = core.buildBuyerModel(fixture);
+  assert.equal(model.categories[0].name, "Upper Tier");
+  assert.equal(model.categories[0].color, "#248A5D");
+  assert.equal(model.seats[0].categoryName, "Upper Tier");
+  assert.equal(model.seats[0].color, "#248A5D");
+  assert.equal(Object.hasOwn(model.categories[0], "price"), false);
 });
