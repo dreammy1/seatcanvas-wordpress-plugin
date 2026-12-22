@@ -29,7 +29,7 @@ The intended visual target is the same *type* of buyer experience shown in the s
 - The 2D and 3D views consume one published chart payload and one canonical seat ID per seat. The renderer must not use the row UUID + ordinal derived-key prototype as an inventory or ticket identity.
 - The public REST endpoint is `GET /wp-json/seatcanvas/v1/public/charts/{chartId}`. It returns only the last published revision and a buyer-safe allow-list of chart fields. It does not expose the draft document or the editor's raw chart row.
 - When an organizer saves an unpublished draft, the old published revision remains available to buyers. Archiving the chart removes it from the public buyer view.
-- Current chart data contains categories and seat accessibility/3D geometry metadata, but does not define authoritative event prices or sold/held inventory. For that reason, this slice deliberately displays category labels only, labels price as not configured, treats availability as not connected, and keeps checkout disabled. No seat is claimed to be held, sold or reserved.
+- The buyer-safe projection exposes chart-defined category names and swatch colors, but strips chart base prices. Category defaults are classification/style metadata, not purchase-price authority. The chart also does not define live sold/held inventory. For that reason, this slice displays category labels/colors only, labels price as not configured, treats availability as not connected, and keeps checkout disabled. No seat is claimed to be held, sold or reserved.
 - No booking-platform, payment or checkout integration is included. The plugin must remain fully standalone before any optional adapter work.
 
 ## Implemented in SC-07 first slice
@@ -42,7 +42,7 @@ The intended visual target is the same *type* of buyer experience shown in the s
 | 2D map | Section outlines, category colors, seat dots, pan/zoom, fit, floor/zone filters and selection highlights. |
 | 3D scene | Dark background, platform, chart-shaped raised section surfaces, category-tinted 3D chair meshes using `InstancedMesh`, stage/shape primitives, section and row badges, lighting and warm overhead fixtures for seat-view mode. |
 | Camera | Mouse orbit, shift/right-button pan, touch one-finger pan, pinch zoom/twist/pitch, wheel zoom, reset, section/floor focus and eye-level view-from-seat. |
-| Buyer HUD | Map/3D switch, floor/zone controls, accessible-seat filter, seat detail card, View from here, cancel/add/remove seat, selected-seat sidebar and previous/next seat controls. |
+| Buyer HUD | Map/3D switch, floor/zone controls, editor-defined category name/color legend (without base prices), accessible-seat filter, seat detail card, View from here, cancel/add/remove seat, selected-seat sidebar and previous/next seat controls. |
 | Accessibility | Native controls, an expandable searchable seat-button list, aria labels/status and visible focus styles. |
 | Fallback | A failed WebGL initialization or lost WebGL context returns the buyer to 2D and reports the fallback. |
 | Tests | Unit tests cover canonical IDs, hidden-seat filtering, accessible seat metadata, deterministic categories, section bounds, slope/tier/floor placement and IDs remaining stable. |
