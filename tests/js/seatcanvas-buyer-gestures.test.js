@@ -34,7 +34,7 @@ test("pinch midpoint movement pans while vertical movement adjusts pitch", async
 
   assert.equal(result.midpointDeltaX, 30);
   assert.equal(result.midpointDeltaY, 20);
-  assert.equal(result.pitch, 0.66);
+  assert.ok(Math.abs(result.pitch - 0.66) < 0.000001);
 });
 
 test("pinch rotation ignores movement below ten degrees and applies larger twists", async () => {
