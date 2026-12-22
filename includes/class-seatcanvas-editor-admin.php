@@ -18,7 +18,8 @@ final class Editor_Admin {
 		if ( 'seatcanvas_page_seatcanvas-editor' !== $hook ) { return; }
 		wp_enqueue_style( 'seatcanvas-editor', SEATCANVAS_URL . 'assets/editor/seatcanvas-editor.css', array(), SEATCANVAS_VERSION );
 		wp_enqueue_script( 'seatcanvas-geometry', SEATCANVAS_URL . 'assets/editor/seatcanvas-geometry.js', array(), SEATCANVAS_VERSION, true );
-		wp_enqueue_script( 'seatcanvas-editor', SEATCANVAS_URL . 'assets/editor/seatcanvas-editor.js', array( 'seatcanvas-geometry' ), SEATCANVAS_VERSION, true );
+		wp_enqueue_script( 'seatcanvas-interaction', SEATCANVAS_URL . 'assets/editor/seatcanvas-interaction.js', array(), SEATCANVAS_VERSION, true );
+		wp_enqueue_script( 'seatcanvas-editor', SEATCANVAS_URL . 'assets/editor/seatcanvas-editor.js', array( 'seatcanvas-geometry', 'seatcanvas-interaction' ), SEATCANVAS_VERSION, true );
 		wp_localize_script( 'seatcanvas-editor', 'SeatCanvasEditorConfig', array(
 			'apiRoot' => esc_url_raw( rest_url( 'seatcanvas/v1/' ) ),
 			'nonce' => wp_create_nonce( 'wp_rest' ),
