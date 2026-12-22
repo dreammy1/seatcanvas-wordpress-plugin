@@ -141,12 +141,12 @@ test('WordPress editor supports section movement, row creation and Structure sel
   });
 
   // Select the seeded section with a real canvas pointer event.
-  const sectionCenter = chartPoint(mapping, 650, 450);
+  const sectionCenter = chartPoint(mapping, 650, 150);
   await page.mouse.click(sectionCenter.x, sectionCenter.y);
   await expect(page.locator('#sc-selection-type')).toHaveText('Section');
 
   // Drag the section to exercise SC-09 move/pointer lifecycle and autosave.
-  const sectionDestination = chartPoint(mapping, 690, 470);
+  const sectionDestination = chartPoint(mapping, 690, 170);
   await page.mouse.move(sectionCenter.x, sectionCenter.y);
   await page.mouse.down();
   await page.mouse.move(sectionDestination.x, sectionDestination.y, { steps: 5 });
@@ -159,8 +159,8 @@ test('WordPress editor supports section movement, row creation and Structure sel
 
   // Draw a linked row inside the moved section using canvas drag, not a test-only helper.
   await page.locator('.sc-tool[data-tool="row"]').click();
-  const rowStart = chartPoint(mapping, 300, 550);
-  const rowEnd = chartPoint(mapping, 700, 550);
+  const rowStart = chartPoint(mapping, 300, 220);
+  const rowEnd = chartPoint(mapping, 700, 220);
   await page.mouse.move(rowStart.x, rowStart.y);
   await page.mouse.down();
   await page.mouse.move(rowEnd.x, rowEnd.y, { steps: 6 });
