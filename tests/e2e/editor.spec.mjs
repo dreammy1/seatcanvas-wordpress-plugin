@@ -71,6 +71,10 @@ async function readCanvasMapping(page) {
   });
 }
 
+async function readTransformHandle(page, objectId, handleId) {
+  return page.evaluate(([id, key]) => window.__SEATCANVAS_E2E_API__?.getTransformHandle(id, key) || null, [objectId, handleId]);
+}
+
 async function waitForCanvasLayout(page) {
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 }
@@ -84,6 +88,8 @@ function chartPoint(mapping, x, y) {
 
 test('WordPress editor supports section movement, row creation and Structure selection sync', async ({ page }) => {
   test.setTimeout(240_000);
+  await page.setViewportSize({ width: 1600, height: 1200 });
+  await page.addInitScript(() => { window.__SEATCANVAS_E2E__ = true; });
 
   const editorUrl = new URL('/wp-admin/admin.php?page=seatcanvas-editor', playground.serverUrl);
   await page.goto(editorUrl.href);
@@ -174,9 +180,14 @@ test('WordPress editor supports section movement, row creation and Structure sel
   await waitForCanvasLayout(page);
   mapping = await readCanvasMapping(page);
   let beforeResize = (await getDraftDocument(page, chartId)).sections[0].geometry;
-  const northeast = chartPoint(mapping, beforeResize.x + beforeResize.width, beforeResize.y);
-  const largerCorner = chartPoint(mapping, beforeResize.x + beforeResize.width + 80, beforeResize.y - 40);
-  await page.mouse.move(northeast.x, northeast.y);
+  const northeast = await readTransformHandle(page, '33333333-3333-4333-8333-333333333333', 'ne');
+  expect(northeast).toBeTruthy();
+  expect(northeast.clientX).toBeGreaterThan(0);
+  expect(northeast.clientX).toBeLessThan(1600);
+  expect(northeast.clientY).toBeGreaterThan(0);
+  expect(northeast.clientY).toBeLessThan(1200);
+  const largerCorner = { x: northeast.clientX + 36, y: northeast.clientY - 18 };
+  await page.mouse.move(northeast.clientX, northeast.clientY);
   await page.mouse.down();
   await page.mouse.move(largerCorner.x, largerCorner.y, { steps: 6 });
   await page.mouse.up();
@@ -189,9 +200,14 @@ test('WordPress editor supports section movement, row creation and Structure sel
   await waitForCanvasLayout(page);
   mapping = await readCanvasMapping(page);
   beforeResize = (await getDraftDocument(page, chartId)).sections[0].geometry;
-  const northEdge = chartPoint(mapping, beforeResize.x + beforeResize.width / 2, beforeResize.y);
-  const northTarget = chartPoint(mapping, beforeResize.x + beforeResize.width / 2, beforeResize.y - 30);
-  await page.mouse.move(northEdge.x, northEdge.y);
+  const northEdge = await readTransformHandle(page, '33333333-3333-4333-8333-333333333333', 'n');
+  expect(northEdge).toBeTruthy();
+  expect(northEdge.clientX).toBeGreaterThan(0);
+  expect(northEdge.clientX).toBeLessThan(1600);
+  expect(northEdge.clientY).toBeGreaterThan(0);
+  expect(northEdge.clientY).toBeLessThan(1200);
+  const northTarget = { x: northEdge.clientX, y: northEdge.clientY - 18 };
+  await page.mouse.move(northEdge.clientX, northEdge.clientY);
   await page.mouse.down();
   await page.mouse.move(northTarget.x, northTarget.y, { steps: 5 });
   await page.mouse.up();
