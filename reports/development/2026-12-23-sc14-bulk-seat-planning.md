@@ -1,7 +1,7 @@
 # Development report: SC-14 bulk seat planning, numbering and section division
 
 - Date: 2026-12-23
-- Branch / commit / pull request: `feature/premium-editor-buyer-ui` · commit: _recorded below_ · PR: https://github.com/dreammy1/seatcanvas-wordpress-plugin/pull/new/feature/premium-editor-buyer-ui (base `feature/sc-13-canvas-pro-polish`)
+- Branch / commit / pull request: `feature/premium-editor-buyer-ui` · commit: `72043a2` · PR: https://github.com/dreammy1/seatcanvas-wordpress-plugin/pull/new/feature/premium-editor-buyer-ui (base `feature/sc-13-canvas-pro-polish`)
 - Task ID: SC-14 (editor gap #4 — fill by capacity, bulk plan seats, repeat/split, row labels and seat numbering)
 - Environment: Local Windows; PHP 8.3.33 (cli); Node.js v24.19.0 (`node --test`). WordPress / browser acceptance **Not run** locally (no local WP; see gaps).
 
@@ -58,4 +58,4 @@
 
 ## Commit
 
-- Commit SHA: _set by the follow-up commit that adds this report_.
+- Commit SHA: `72043a2` (feature commit for this task; this report is updated in the following commit).
