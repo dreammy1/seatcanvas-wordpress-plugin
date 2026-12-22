@@ -367,9 +367,9 @@ function initBuyer(root) {
     if (!results || !model) return;
     results.replaceChildren();
     const matches = model.seats.filter((seat) => {
-      if (accessibleOnlyState && !seat.accessible) return false;
-      if (activeFloorId && seat.floorId !== activeFloorId) return false;
-      if (activeZoneId && seat.zoneId !== activeZoneId) return false;
+      if (accessibleOnly && !seat.accessible) return false;
+      if (currentFloorId && seat.floorId !== currentFloorId) return false;
+      if (currentZoneId && seat.zoneId !== currentZoneId) return false;
       const haystack = `${seat.sectionName} ${seat.rowLabel} ${seat.seatNumber} ${seat.categoryName}`.toLowerCase();
       return !categorySearch || haystack.includes(categorySearch);
     });
