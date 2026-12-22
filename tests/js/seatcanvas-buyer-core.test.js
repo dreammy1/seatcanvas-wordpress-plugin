@@ -1,0 +1,68 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+
+const fixture = {
+  schema_version: 1,
+  chart: { title: "Test Arena", unit: "px", width: 100, height: 100 },
+  floors: [{ id: "floor-1", name: "Ground" }],
+  zones: [{ id: "zone-1", name: "North", floor_id: "floor-1" }],
+  sections: [
+    {
+      id: "section-1", name: "North Stand", floor_id: "floor-1",
+      zone_id: "zone-1", category_id: "upper",
+      geometry: { x: 10, y: 20, width: 80, height: 60 }
+    }
+  ],
+  objects: [
+    { id: "row-1", type: "row", label: "A", section_id: "section-1", geometry: { x: 10, y: 20, width: 80, height: 8 } },
+    { id: "seat-uuid-1", type: "seat", label: "A-01", seat_number: "01", row_id: "row-1", section_id: "section-1", floor_id: "floor-1", zone_id: "zone-1", category_id: "upper", accessible: false, geometry: { x: 20, y: 48, width: 8, height: 8 } },
+    { id: "seat-uuid-2", type: "seat", label: "A-02", seat_number: "02", row_id: "row-1", section_id: "section-1", floor_id: "floor-1", zone_id: "zone-1", category_id: "upper", geometry: { x: 32, y: 48, width: 8, height: 8 } },
+    { id: "seat-hidden", type: "seat", label: "A-03", row_id: "row-1", section_id: "section-1", visible: false, geometry: { x: 44, y: 48, width: 8, height: 8 } }
+  ],
+  pluginExtensions: {
+    sections3D: [{ sectionId: "section-1", tier: 2, slopeDegrees: 45, frontElevationM: 1 }],
+    seatAttributes: {
+      "seat-uuid-1": { types: ["wheelchair", "companion"], aisle: true }
+    }
+  }
+};
+
+test("buyer model preserves canonical seat IDs and ignores hidden seats", async () => {
+  const core = await import("../../assets/buyer/seatcanvas-buyer-core.mjs");
+  const model = core.buildBuyerModel(fixture);
+  assert.deepEqual(model.seats.map((seat) => seat.id), ["seat-uuid-1", "seat-uuid-2"]);
+  assert.equal(model.seats[0].rowLabel, "A");
+  assert.equal(model.seats[0].sectionName, "North Stand");
+  assert.equal(model.seats[0].accessible, true);
+  assert.equal(model.seats[0].aisle, true);
+  assert.equal(model.seats[0].price, null, "buyer must not invent a ticket price");
+  assert.equal(model.seats[0].availability, "not-connected");
+});
+
+test("buyer labels and category colors are deterministic for one chart", async () => {
+  const core = await import("../../assets/buyer/seatcanvas-buyer-core.mjs");
+  const model = core.buildBuyerModel(fixture);
+  assert.equal(core.getSeatLabel(model.seats[0]), "North Stand · Row A · Seat 01");
+  assert.equal(model.seats[0].color, model.seats[1].color);
+  assert.match(model.seats[0].color, /^#[0-9a-f]{6}$/i);
+});
+
+test("section bounds support rectangle and polygon geometry", async () => {
+  const core = await import("../../assets/buyer/seatcanvas-buyer-core.mjs");
+  assert.deepEqual(core.sectionBounds({ geometry: { x: 2, y: 4, width: 8, height: 10 } }), {
+    minX: 2, maxX: 10, minY: 4, maxY: 14
+  });
+  assert.deepEqual(core.sectionBounds({ geometry: { points: [{ x: 4, y: 9 }, { x: 1, y: 5 }, { x: 7, y: 2 }] } }), {
+    minX: 1, maxX: 7, minY: 2, maxY: 9
+  });
+});
+
+test("3D position applies tier, front elevation and section slope without changing seat ID", async () => {
+  const core = await import("../../assets/buyer/seatcanvas-buyer-core.mjs");
+  const model = core.buildBuyerModel(fixture);
+  const point = core.seatWorldPoint(model.seats[0], model);
+  assert.equal(point.x, -26);
+  assert.equal(point.z, 2);
+  assert.equal(point.y, 31.5);
+  assert.equal(model.seats[0].id, "seat-uuid-1");
+});
