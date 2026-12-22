@@ -6,7 +6,7 @@ SeatCanvas is a standalone-first WordPress plugin for creating reusable seating 
 
 ## Current implementation status
 
-The SC-01 foundation branch adds the plugin bootstrap, versioned plugin-owned database tables, administrator capabilities, chart draft/revision persistence, an initial admin dashboard/settings page, authenticated REST routes and WordPress integration tests. Static PHP syntax and Composer checks have passed. WordPress activation/runtime and PHPUnit have not yet been executed because no isolated WordPress test environment is connected. The visual editor, buyer picker, inventory/holds and 3D renderer are subsequent phases.
+The standalone foundation, canonical chart schema/lifecycle, responsive 2D editor and geometry editing are in place. The first buyer 2D/3D preview vertical slice is being developed on `feature/sc-07-buyer-3d-experience` and is not yet merged: it adds a published-chart buyer shortcode, a buyer-safe public REST projection, a 2D-first map, a lazy-loaded local Three.js renderer, shared canonical-seat selection, floor/zone/accessibility filters and a selected-seat preview tray. It is not yet a production booking flow: server-authoritative inventory, holds, pricing, checkout, full venue-model fidelity and browser/WordPress runtime QA remain open.
 
 ## Install and development
 
@@ -16,6 +16,16 @@ The SC-01 foundation branch adds the plugin bootstrap, versioned plugin-owned da
 - Deactivation preserves all SeatCanvas data. No destructive uninstall routine is included.
 - Install development dependencies with `composer install`.
 - Configure the WordPress PHPUnit test suite and set `WP_TESTS_DIR`, then run `composer test`.
+
+## Buyer preview
+
+On the SC-07 feature branch, a published chart can be displayed with:
+
+```text
+[seatcanvas_buyer chart="123"]
+```
+
+Replace `123` with the published SeatCanvas chart ID. The shortcode starts in 2D and loads the 3D renderer only when the buyer switches to 3D. Selection is a preview only; authoritative availability, event pricing, holds and checkout are not connected yet. See the [3D buyer implementation specification](docs/product/seatcanvas-3d-buyer-implementation.md) for current scope and QA gates.
 
 ## Product specifications
 
