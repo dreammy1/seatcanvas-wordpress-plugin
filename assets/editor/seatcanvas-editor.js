@@ -685,7 +685,7 @@ S.doc.pluginExtensions.focalPoint={x:f.x,y:f.y,z:0};tool('select');notice('Focal
 }
 function createWayfinding(start,end=null){
 const f=floor();if(!f){notice('Add a floor before placing wayfinding.',true);return}
-const a=world(start),b=end?world(end):{x:a.x+24,y:a.y+24},isRoute=S.activeWayfindingType==='step_free_route';
+let a=world(start),b=end?world(end):{x:a.x+36,y:a.y+36};if(!end){const slot=findOpenCanvasPosition(a,{width:36,height:36},16);a={x:slot.x,y:slot.y};b={x:a.x+36,y:a.y+36}}const isRoute=S.activeWayfindingType==='step_free_route';
 const minX=Math.min(a.x,b.x),minY=Math.min(a.y,b.y),width=Math.max(1,Math.abs(b.x-a.x)),height=Math.max(1,Math.abs(b.y-a.y));
 const labels={gate:'Gate',step_free_route:'Step-free route',exit:'Exit',stairs:'Stairs',lift:'Lift',toilet:'Toilet',other:'Wayfinding'};
 checkpoint();const object={id:uuid(),type:'wayfinding',wayfinding_type:S.activeWayfindingType,label:labels[S.activeWayfindingType]||'Wayfinding',floor_id:f.id,geometry:{x:minX,y:minY,width,height,rotation:0}};
@@ -777,7 +777,7 @@ function placeEntrance(p){const f=floor();if(!f){notice('Add a floor before plac
 function findOpenCanvasPosition(anchor,size,gap=20,includeSections=false){const obstacles=[...(includeSections?(S.doc?.sections||[]):[]),...objects().filter(item=>item.type!=='seat'||(!item.row_id&&!item.table_id))];if(!S.doc)return{x:anchor.x,y:anchor.y};const result=interaction?.findOpenPlacement(anchor,size,obstacles,S.doc.chart||{width:1600,height:1000},gap);return result?{x:result.x,y:result.y}:{x:Math.max(0,Math.min((Number(S.doc.chart?.width)||1600)-size.width,anchor.x)),y:Math.max(0,Math.min((Number(S.doc.chart?.height)||1000)-size.height,anchor.y))}}
 function createToolAtDrop(type,p){
 if(type==='seat'){placeSeat(p);return}
-if(type==='label'){const f=floor();if(!f){notice('Add a floor before placing a label.',true);return}const at=world(p),id=uuid();checkpoint();S.doc.objects.push({id,type:'label',label:'New label',floor_id:f.id,geometry:{...at,width:0,height:0,rotation:0}});S.selected=id;S.selectedIds=[id];dirty();return}
+if(type==='label'){const f=floor();if(!f){notice('Add a floor before placing a label.',true);return}const at=world(p),slot=findOpenCanvasPosition(at,{width:160,height:48},16),id=uuid();checkpoint();S.doc.objects.push({id,type:'label',label:'New label',floor_id:f.id,geometry:{...slot,width:160,height:48,rotation:0}});S.selected=id;S.selectedIds=[id];dirty();return}
 if(type==='wayfinding'){createWayfinding(p);return}
 if(type==='focal_point'){setFocalPoint(p);return}
 const sizes={section:[360,220],row:[224,24],stage:[280,110],table:[140,105],booth:[200,140],general_admission:[320,200],aisle:[180,32],entrance:[84,38]},size=sizes[type];if(!size)return;const anchor=world(p),slot=findOpenCanvasPosition(anchor,{width:size[0],height:size[1]},type==='section'?32:18,type==='section'),start=screen(slot);draw(start,{x:start.x+size[0]*S.scale,y:start.y+size[1]*S.scale},type);
@@ -835,7 +835,7 @@ if(S.tool==='edit_points'){const item=hit(p);if(item&&!item.type&&Array.isArray(
 if(S.tool==='polygon'){if(e.detail>1){finishPolygon();return}S.polygonPoints.push(p);render();return}
 if(['section','stage','row','table','booth','general_admission','aisle','entrance'].includes(S.tool)){S.drag={mode:'draw',tool:S.tool,start:p,last:p,changed:false};return}
 if(S.tool==='seat'){placeSeat(p);return}
-if(S.tool==='label'){const f=floor();if(!f){notice('Add a floor before placing a label.',true);return}checkpoint();const id=uuid();S.doc.objects.push({id,type:'label',label:'New label',floor_id:f.id,geometry:{...world(p),width:0,height:0,rotation:0}});S.selected=id;S.selectedIds=[id];dirty();return}
+if(S.tool==='label'){const f=floor();if(!f){notice('Add a floor before placing a label.',true);return}const at=world(p),slot=findOpenCanvasPosition(at,{width:160,height:48},16);checkpoint();const id=uuid();S.doc.objects.push({id,type:'label',label:'New label',floor_id:f.id,geometry:{...slot,width:160,height:48,rotation:0}});S.selected=id;S.selectedIds=[id];dirty();return}
 const object=hit(p);
 if(e.shiftKey&&object){const ids=S.selectedIds.slice(),index=ids.indexOf(object.id);if(index>=0)ids.splice(index,1);else ids.push(object.id);S.selectedIds=ids;S.selected=ids[ids.length-1]||null;render();return}
 if(object&&S.selectedIds.includes(object.id)&&S.selectedIds.length>1){S.selected=object.id;S.drag={mode:'move-group',last:world(p),ids:S.selectedIds.slice(),checkpointed:false,changed:false}}
