@@ -74,6 +74,31 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   rimLight.position.set(30, 22, -45);
   scene.add(rimLight);
 
+  const ceilingGroup = new THREE.Group();
+  const ceilingRadius = Math.max(32, Math.max(worldWidth, worldDepth) * 0.72);
+  const ceiling = new THREE.Mesh(
+    new THREE.SphereGeometry(ceilingRadius, 40, 14, 0, Math.PI * 2, 0, Math.PI / 2),
+    new THREE.MeshStandardMaterial({ color: "#080b12", roughness: 1, side: THREE.BackSide })
+  );
+  ceilingGroup.add(ceiling);
+  const lampGeometry = new THREE.SphereGeometry(0.34, 10, 8);
+  const lampMaterial = new THREE.MeshBasicMaterial({ color: "#ffe2a0" });
+  [0, 0.22, 0.43, 0.62].forEach((fraction, ringIndex) => {
+    const ringRadius = ceilingRadius * fraction;
+    const count = ringIndex === 0 ? 1 : 8 + ringIndex * 4;
+    for (let index = 0; index < count; index += 1) {
+      const angle = (index / count) * Math.PI * 2 + (ringIndex % 2) * 0.18;
+      const x = Math.cos(angle) * ringRadius;
+      const z = Math.sin(angle) * ringRadius;
+      const y = Math.sqrt(Math.max(0, ceilingRadius * ceilingRadius - ringRadius * ringRadius)) - 0.3;
+      const lamp = new THREE.Mesh(lampGeometry, lampMaterial);
+      lamp.position.set(x, y, z);
+      ceilingGroup.add(lamp);
+    }
+  });
+  ceilingGroup.visible = false;
+  scene.add(ceilingGroup);
+
   const width = Math.max(1, Number(model.chart?.width || 1600));
   const height = Math.max(1, Number(model.chart?.height || 1000));
   const scale = model.chart?.unit === "m" ? 1 : 100 / Math.max(width, height);
@@ -226,6 +251,10 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     seatMeshGroups.set(categoryId, { cushion, back, legs, ids, baseMatrices, baseColor: model.categoryColors.get(categoryId) });
   });
 
+  const seatSpotlight = new THREE.PointLight(0xffd28d, 2.8, 9);
+  seatSpotlight.visible = false;
+  scene.add(seatSpotlight);
+
   const focusRing = new THREE.Mesh(
     new THREE.TorusGeometry(0.66, 0.055, 8, 28),
     new THREE.MeshBasicMaterial({ color: SELECTED_COLOR, transparent: true, opacity: 0.95 })
@@ -267,6 +296,8 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   function resetView() {
     viewSeatId = null;
     focusRing.visible = false;
+    seatSpotlight.visible = false;
+    ceilingGroup.visible = false;
     const bounds = new THREE.Vector3(0, 0, 0);
     animateCamera(bounds, maxDimension * 1.38 + 16, Math.PI * 0.22, 0.78);
     if (callbacks.onViewMode) callbacks.onViewMode("overview", null);
@@ -284,6 +315,8 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     const span = Math.max(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY) * scale;
     viewSeatId = null;
     focusRing.visible = false;
+    seatSpotlight.visible = false;
+    ceilingGroup.visible = false;
     animateCamera(center, clamp(span * 2.1 + 8, 8, maxDimension * 1.7), yaw, 0.82);
     if (callbacks.onViewMode) callbacks.onViewMode("section", sectionId);
   }
@@ -293,6 +326,9 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     const world = seatWorld.get(seatId);
     if (!seat || !world) return;
     viewSeatId = seatId;
+    ceilingGroup.visible = true;
+    seatSpotlight.visible = true;
+    seatSpotlight.position.copy(world.position).add(new THREE.Vector3(0, 3.8, 0));
     yaw = Math.atan2(-world.forward.x, -world.forward.z);
     pitch = 0;
     focusRing.visible = true;
