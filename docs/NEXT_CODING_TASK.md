@@ -1,6 +1,6 @@
 # Next coding task: SC-07 standalone 3D buyer experience
 
-**Status:** First implementation vertical slice is on a feature branch. Review and WordPress/browser QA remain open. Do not merge without explicit approval.  
+**Status:** First implementation vertical slice is in [Draft PR #10](https://github.com/dreammy1/seatcanvas-wordpress-plugin/pull/10). Review and WordPress/browser QA remain open. Do not merge without explicit approval.  
 **Branch:** `feature/sc-07-buyer-3d-experience`  
 **Design source:** `docs/product/seatcanvas-3d-buyer-implementation.md` and `docs/product/frontend-3d-buyer-ux-requirements.md`.
 
