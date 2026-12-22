@@ -753,6 +753,67 @@ layout.seats.forEach((geometry,index)=>{const id=uuid();seatIds.push(id);const s
 const row={id:rowId,type:'row',label:'Row '+(S.doc.objects.filter(x=>x.type==='row').length+1),seat_ids:seatIds,section_id:section?.id,floor_id:f.id,numbering_direction:'left-to-right',start_seat_number:1,geometry:{x:layout.start.x,y:layout.start.y,width:layout.length,height:0,rotation:layout.angle*180/Math.PI}};
 if(section?.category_id)row.category_id=section.category_id;S.doc.objects.push(row);S.selected=rowId;S.selectedIds=[rowId];dirty();
 }
+function fillSelectedSection(){
+const section=S.doc?.sections.find(item=>item.id===S.selected);
+const f=floor();
+if(!section||!f){notice('Select a section on the active floor before generating rows.',true);return}
+const g=section.geometry||{};
+if((S.doc.objects||[]).some(item=>item.type==='row'&&item.section_id===section.id)){
+notice('This section already contains generated rows. Remove its existing rows before filling it again.',true);return
+}
+let boundary=sectionBoundaryPoints(section);
+if(!boundary||boundary.length<3){
+const x=Number(g.x)||0,y=Number(g.y)||0,w=Math.max(1,Number(g.width)||1),h=Math.max(1,Number(g.height)||1),cx=x+w/2,cy=y+h/2,angle=(Number(g.rotation)||0)*Math.PI/180;
+boundary=[{x,y},{x:x+w,y},{x:x+w,y:y+h},{x,y:y+h}].map(point=>rotatePoint(point,cx,cy,angle));
+}
+const points=boundary.filter(point=>Number.isFinite(Number(point.x))&&Number.isFinite(Number(point.y))).map(point=>({x:Number(point.x),y:Number(point.y)}));
+if(points.length<3){notice('This section does not have a usable boundary for automatic row generation.',true);return}
+const minX=Math.min(...points.map(point=>point.x)),maxX=Math.max(...points.map(point=>point.x)),minY=Math.min(...points.map(point=>point.y)),maxY=Math.max(...points.map(point=>point.y));
+const inside=(x,y)=>polygonGeometry?.containsPoint?polygonGeometry.containsPoint(x,y,points):(()=>{let found=false;for(let i=0,j=points.length-1;i<points.length;j=i++){const a=points[i],b=points[j];if(((a.y>y)!==(b.y>y))&&(x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x))found=!found}return found})();
+const rowStep=44,verticalInset=Math.min(30,Math.max(12,(maxY-minY)*.15)),firstY=minY+verticalInset,lastY=maxY-verticalInset;
+let rowYs=[];for(let y=firstY;y<=lastY+0.001&&rowYs.length<24;y+=rowStep)rowYs.push(y);
+if(!rowYs.length)rowYs=[(minY+maxY)/2];
+const plans=[];
+rowYs.forEach(y=>{
+const intersections=[];
+for(let i=0,j=points.length-1;i<points.length;j=i++){
+const a=points[j],b=points[i];
+if((a.y<=y&&b.y>y)||(b.y<=y&&a.y>y)){const x=a.x+(y-a.y)*(b.x-a.x)/(b.y-a.y);if(Number.isFinite(x))intersections.push(x)}
+}
+intersections.sort((a,b)=>a-b);
+for(let i=0;i+1<intersections.length;i+=2){
+const startX=intersections[i]+24,endX=intersections[i+1]-24;
+if(endX-startX<64)continue;
+const layout=interaction?.rowLayout({x:startX,y},{x:endX,y},32,80);
+if(!layout?.ok)continue;
+const seats=layout.seats.filter(seat=>{
+const centerX=seat.x+(Number(seat.width)||20)/2,centerY=seat.y+(Number(seat.height)||20)/2;
+if(!inside(centerX,centerY))return false;
+return !(Array.isArray(g.cutouts)&&g.cutouts.some(cutout=>polygonGeometry?.seatFootprintIntersectsCutout?.(seat,cutout,g)));
+});
+if(seats.length>=2)plans.push({layout,seats});
+}
+});
+if(!plans.length){notice('No clear rows fit inside this section. Enlarge the section or remove obstructions and try again.',true);return}
+checkpoint();
+const startIndex=S.doc.objects.filter(item=>item.type==='row').length+1;
+plans.forEach((plan,rowIndex)=>{
+const rowId=uuid(),seatIds=[];
+plan.seats.forEach((geometry,seatIndex)=>{
+const id=uuid();seatIds.push(id);
+const seat={id,type:'seat',label:String(seatIndex+1),seat_number:seatIndex+1,row_id:rowId,section_id:section.id,floor_id:section.floor_id||f.id,zone_id:section.zone_id,geometry,style:{fill:'#536dfe'}};
+if(section.category_id)seat.category_id=section.category_id;
+S.doc.objects.push(seat);
+});
+const row={id:rowId,type:'row',label:'Row '+(startIndex+rowIndex),seat_ids:seatIds,section_id:section.id,floor_id:section.floor_id||f.id,zone_id:section.zone_id,numbering_direction:'left-to-right',start_seat_number:1,geometry:{x:plan.layout.start.x,y:plan.layout.start.y,width:plan.layout.length,height:0,rotation:plan.layout.angle*180/Math.PI}};
+if(section.category_id)row.category_id=section.category_id;
+S.doc.objects.push(row);
+});
+const firstRow=S.doc.objects.find(item=>item.type==='row'&&item.section_id===section.id);
+S.selected=firstRow?.id||section.id;S.selectedIds=[S.selected];S.structureDirty=true;dirty();
+const createdSeats=plans.reduce((sum,plan)=>sum+plan.seats.length,0);
+notice('Generated '+plans.length+' rows and '+createdSeats+' seats inside '+(section.name||'the selected section')+'.');
+}
 function draw(start,end,toolName=S.tool){
 const f=floor();if(!f){notice('Add a floor before drawing.',true);return}
 if(toolName==='row'){drawRow(start,end);return}
