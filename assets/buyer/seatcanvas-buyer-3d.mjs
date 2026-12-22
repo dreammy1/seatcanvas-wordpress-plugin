@@ -625,7 +625,8 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       pitch = clamp(startPitch + (midpointY - pinchStart.midpointY) * 0.003, 0.16, 1.42);
       const angle = Math.atan2(points[1].y - points[0].y, points[1].x - points[0].x);
       const twist = angle - pinchStart.angle;
-      yaw = pinchStart.yaw + (Math.abs(twist) > Math.PI ? twist - Math.sign(twist) * Math.PI * 2 : twist);
+      const normalizedTwist = Math.abs(twist) > Math.PI ? twist - Math.sign(twist) * Math.PI * 2 : twist;
+      yaw = pinchStart.yaw + (Math.abs(normalizedTwist) > Math.PI / 18 ? normalizedTwist : 0);
       applyCamera();
       if (dragOrigin) dragOrigin.moved = true;
       return;
