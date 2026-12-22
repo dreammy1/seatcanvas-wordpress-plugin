@@ -124,6 +124,7 @@ test('WordPress editor supports section movement, row creation and Structure sel
   await page.goto(chartUrl.href);
   await expect(page.locator('#sc-save-state')).toContainText('Draft loaded', { timeout: 60_000 });
   await expect(page.locator('#sc-floor-tabs button')).toHaveCount(1);
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 
   const mapping = await page.locator('#sc-canvas').evaluate((canvas) => {
     const rect = canvas.getBoundingClientRect();
