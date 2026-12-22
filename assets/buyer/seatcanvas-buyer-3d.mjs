@@ -1,0 +1,506 @@
+
+import * as THREE from "./vendor/three.module.js";
+import { seatWorldPoint } from "./seatcanvas-buyer-core.mjs";
+
+const SELECTED_COLOR = "#ffc247";
+const SEAT_DARK = "#343c4c";
+
+function clamp(value, minimum, maximum) {
+  return Math.max(minimum, Math.min(maximum, value));
+}
+
+function sectionPolygon(section, scale, centerX, centerY) {
+  const geometry = section.geometry || {};
+  let points = Array.isArray(geometry.points) && geometry.points.length >= 3
+    ? geometry.points.map((point) => ({ x: Number(point.x), y: Number(point.y) }))
+    : null;
+  if (!points) {
+    const x = Number(geometry.x || 0);
+    const y = Number(geometry.y || 0);
+    const width = Math.max(1, Number(geometry.width || 1));
+    const height = Math.max(1, Number(geometry.height || 1));
+    points = [
+      { x, y }, { x: x + width, y },
+      { x: x + width, y: y + height }, { x, y: y + height }
+    ];
+    const angle = Number(geometry.rotation || 0) * Math.PI / 180;
+    if (angle) {
+      const cx = x + width / 2;
+      const cy = y + height / 2;
+      points = points.map((point) => {
+        const dx = point.x - cx;
+        const dy = point.y - cy;
+        return {
+          x: cx + dx * Math.cos(angle) - dy * Math.sin(angle),
+          y: cy + dx * Math.sin(angle) + dy * Math.cos(angle)
+        };
+      });
+    }
+  }
+  const shape = new THREE.Shape();
+  points.forEach((point, index) => {
+    const x = (point.x - centerX) * scale;
+    const y = (point.y - centerY) * scale;
+    if (index === 0) shape.moveTo(x, y);
+    else shape.lineTo(x, y);
+  });
+  shape.closePath();
+  return shape;
+}
+
+export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}) {
+  if (!container || !model) throw new TypeError("A canvas container and buyer chart model are required.");
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  renderer.setClearColor(0x101522, 1);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+  renderer.domElement.className = "scb-webgl-canvas";
+  renderer.domElement.setAttribute("aria-label", "Interactive 3D venue. Use the keyboard seat list for an accessible alternative.");
+  renderer.domElement.tabIndex = -1;
+  container.replaceChildren(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color("#111827");
+  scene.fog = new THREE.Fog("#111827", 90, 260);
+  const camera = new THREE.PerspectiveCamera(43, 1, 0.1, 500);
+  const ambient = new THREE.HemisphereLight(0xcbd5e1, 0x24202a, 2.0);
+  scene.add(ambient);
+  const keyLight = new THREE.DirectionalLight(0xffe1b0, 3.1);
+  keyLight.position.set(-35, 60, 45);
+  scene.add(keyLight);
+  const rimLight = new THREE.DirectionalLight(0x8da8ff, 1.25);
+  rimLight.position.set(30, 22, -45);
+  scene.add(rimLight);
+
+  const width = Math.max(1, Number(model.chart?.width || 1600));
+  const height = Math.max(1, Number(model.chart?.height || 1000));
+  const scale = model.chart?.unit === "m" ? 1 : 100 / Math.max(width, height);
+  const centerX = width / 2;
+  const centerY = height / 2;
+  const worldWidth = width * scale;
+  const worldDepth = height * scale;
+  const maxDimension = Math.max(worldWidth, worldDepth);
+  const target = new THREE.Vector3(0, 0, 0);
+  let yaw = Math.PI * 0.22;
+  let pitch = 0.78;
+  let distance = maxDimension * 1.38 + 16;
+  let viewSeatId = null;
+  let animationFrame = 0;
+  let disposed = false;
+  const seatWorld = new Map();
+  const seatMeshGroups = new Map();
+  const sectionMeshes = [];
+  const badgeElements = [];
+  const pointerPositions = new Map();
+  const selected = new Set();
+  const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches || false;
+
+  function sectionElevation(section) {
+    const settings = section.settings3D || {};
+    return Math.max(0, Number(settings.frontElevationM || 0)) + clamp(Number(settings.tier || 0), 0, 3) * 1.25;
+  }
+
+  const floorMaterial = new THREE.MeshStandardMaterial({ color: "#292a31", roughness: 0.95, metalness: 0.02 });
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(worldWidth + 12, worldDepth + 12), floorMaterial);
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.9;
+  scene.add(ground);
+
+  const plinth = new THREE.Mesh(
+    new THREE.BoxGeometry(worldWidth + 12, 1.15, worldDepth + 12),
+    new THREE.MeshStandardMaterial({ color: "#3b342e", roughness: 0.88 })
+  );
+  plinth.position.y = -1.55;
+  scene.add(plinth);
+
+  const stageMaterial = new THREE.MeshStandardMaterial({ color: "#4a4039", roughness: 0.72 });
+  model.stageObjects.filter((item) => item.type === "stage" || item.type === "shape").forEach((item) => {
+    const g = item.geometry || {};
+    const w = Math.max(0.5, Number(g.width || 40) * scale);
+    const d = Math.max(0.5, Number(g.height || 20) * scale);
+    const stage = new THREE.Mesh(new THREE.BoxGeometry(w, item.type === "stage" ? 1.2 : 0.3, d), stageMaterial);
+    stage.position.set((Number(g.x || 0) + Number(g.width || 40) / 2 - centerX) * scale, 0.05, -(Number(g.y || 0) + Number(g.height || 20) / 2 - centerY) * scale);
+    stage.rotation.y = -Number(g.rotation || 0) * Math.PI / 180;
+    scene.add(stage);
+  });
+
+  model.sections.forEach((section) => {
+    const settings = section.settings3D || {};
+    const materialColor = model.categoryColors.get(section.categoryId) || "#64748b";
+    const material = new THREE.MeshStandardMaterial({
+      color: materialColor, roughness: 0.86, metalness: 0.04,
+      transparent: true, opacity: 0.86, side: THREE.DoubleSide
+    });
+    const geometry = new THREE.ExtrudeGeometry(sectionPolygon(section, scale, centerX, centerY), {
+      depth: 0.62, bevelEnabled: true, bevelSegments: 1,
+      steps: 1, bevelSize: 0.08, bevelThickness: 0.05
+    });
+    geometry.rotateX(-Math.PI / 2);
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.y = sectionElevation(section) - 0.68;
+    mesh.userData.sectionId = section.id;
+    mesh.userData.isSectionSurface = true;
+    scene.add(mesh);
+    sectionMeshes.push(mesh);
+
+    if (badgeLayer) {
+      const badge = document.createElement("span");
+      badge.className = "scb-3d-badge";
+      badge.textContent = section.label;
+      badgeLayer.appendChild(badge);
+      badgeElements.push({ element: badge, section, mesh });
+    }
+  });
+
+  const categorySeats = new Map();
+  model.seats.forEach((seat) => {
+    if (!categorySeats.has(seat.categoryId)) categorySeats.set(seat.categoryId, []);
+    categorySeats.get(seat.categoryId).push(seat);
+    const point = seatWorldPoint(seat, model);
+    const section = model.sections.find((item) => item.id === seat.sectionId);
+    const tierY = sectionElevation(section || { settings3D: {} });
+    const y = Math.max(tierY, point.y);
+    const position = new THREE.Vector3(point.x, y, point.z);
+    let rotation = -seat.rotation * Math.PI / 180;
+    if (model.focalPoint && Number.isFinite(Number(model.focalPoint.x)) && Number.isFinite(Number(model.focalPoint.y))) {
+      const focusX = (Number(model.focalPoint.x) - centerX) * scale;
+      const focusZ = -(Number(model.focalPoint.y) - centerY) * scale;
+      rotation = Math.atan2(-(focusX - point.x), focusZ - point.z);
+    }
+    const seatWidth = clamp(seat.width * scale * 0.74, 0.32, 0.94);
+    const seatDepth = clamp(seat.height * scale * 0.68, 0.28, 0.82);
+    const backOffset = new THREE.Vector3(0, 0, seatDepth * 0.44).applyAxisAngle(new THREE.Vector3(0, 1, 0), rotation);
+    seatWorld.set(seat.id, {
+      position: position.clone(), rotation, seatWidth, seatDepth, sectionId: seat.sectionId,
+      forward: new THREE.Vector3(-Math.sin(rotation), 0, -Math.cos(rotation))
+    });
+  });
+
+  const box = new THREE.BoxGeometry(1, 1, 1);
+  const legMaterial = new THREE.MeshStandardMaterial({ color: SEAT_DARK, roughness: 0.92 });
+  categorySeats.forEach((seats, categoryId) => {
+    const baseMaterial = new THREE.MeshStandardMaterial({ color: model.categoryColors.get(categoryId), roughness: 0.72 });
+    const backMaterial = new THREE.MeshStandardMaterial({ color: model.categoryColors.get(categoryId), roughness: 0.76 });
+    const cushion = new THREE.InstancedMesh(box, baseMaterial, seats.length);
+    const back = new THREE.InstancedMesh(box, backMaterial, seats.length);
+    const legs = new THREE.InstancedMesh(box, legMaterial, seats.length);
+    cushion.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    back.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    legs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    const ids = [];
+    const dummy = new THREE.Object3D();
+    seats.forEach((seat, index) => {
+      const item = seatWorld.get(seat.id);
+      ids[index] = seat.id;
+      const backOffset = new THREE.Vector3(0, 0, item.seatDepth * 0.37).applyAxisAngle(new THREE.Vector3(0, 1, 0), item.rotation);
+      dummy.position.copy(item.position).add(new THREE.Vector3(0, 0.34, 0));
+      dummy.rotation.set(0, item.rotation, 0);
+      dummy.scale.set(item.seatWidth, 0.19, item.seatDepth);
+      dummy.updateMatrix();
+      cushion.setMatrixAt(index, dummy.matrix);
+
+      dummy.position.copy(item.position).add(new THREE.Vector3(0, 0.65, 0)).add(backOffset);
+      dummy.scale.set(item.seatWidth, 0.63, 0.14);
+      dummy.updateMatrix();
+      back.setMatrixAt(index, dummy.matrix);
+
+      dummy.position.copy(item.position).add(new THREE.Vector3(0, 0.13, 0));
+      dummy.scale.set(item.seatWidth * 0.78, 0.25, item.seatDepth * 0.72);
+      dummy.updateMatrix();
+      legs.setMatrixAt(index, dummy.matrix);
+    });
+    cushion.instanceMatrix.needsUpdate = true;
+    back.instanceMatrix.needsUpdate = true;
+    legs.instanceMatrix.needsUpdate = true;
+    cushion.userData.seatIds = ids;
+    back.userData.seatIds = ids;
+    legs.userData.seatIds = ids;
+    scene.add(cushion, back, legs);
+    seatMeshGroups.set(categoryId, { cushion, back, legs, ids, baseColor: model.categoryColors.get(categoryId) });
+  });
+
+  const focusRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.66, 0.055, 8, 28),
+    new THREE.MeshBasicMaterial({ color: SELECTED_COLOR, transparent: true, opacity: 0.95 })
+  );
+  focusRing.rotation.x = Math.PI / 2;
+  focusRing.visible = false;
+  scene.add(focusRing);
+
+  function applyCamera() {
+    if (viewSeatId) return;
+    const horizontal = Math.cos(pitch) * distance;
+    camera.position.set(
+      target.x + Math.sin(yaw) * horizontal,
+      target.y + Math.sin(pitch) * distance,
+      target.z + Math.cos(yaw) * horizontal
+    );
+    camera.lookAt(target);
+  }
+
+  function animateCamera(nextTarget, nextDistance, nextYaw = yaw, nextPitch = pitch) {
+    const from = { target: target.clone(), distance, yaw, pitch };
+    const duration = reducedMotion ? 1 : 520;
+    const start = performance.now();
+    const toTarget = nextTarget.clone();
+    const frame = (now) => {
+      if (disposed) return;
+      const t = clamp((now - start) / duration, 0, 1);
+      const ease = 1 - Math.pow(1 - t, 3);
+      target.lerpVectors(from.target, toTarget, ease);
+      distance = from.distance + (nextDistance - from.distance) * ease;
+      yaw = from.yaw + (nextYaw - from.yaw) * ease;
+      pitch = from.pitch + (nextPitch - from.pitch) * ease;
+      applyCamera();
+      if (t < 1) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
+
+  function resetView() {
+    viewSeatId = null;
+    focusRing.visible = false;
+    const bounds = new THREE.Vector3(0, 0, 0);
+    animateCamera(bounds, maxDimension * 1.38 + 16, Math.PI * 0.22, 0.78);
+    if (callbacks.onViewMode) callbacks.onViewMode("overview", null);
+  }
+
+  function focusSection(sectionId) {
+    const section = model.sections.find((item) => item.id === sectionId);
+    if (!section) return;
+    const bounds = section.bounds;
+    const center = new THREE.Vector3(
+      ((bounds.minX + bounds.maxX) / 2 - centerX) * scale,
+      sectionElevation(section) + 0.6,
+      -((bounds.minY + bounds.maxY) / 2 - centerY) * scale
+    );
+    const span = Math.max(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY) * scale;
+    viewSeatId = null;
+    focusRing.visible = false;
+    animateCamera(center, clamp(span * 2.1 + 8, 8, maxDimension * 1.7), yaw, 0.82);
+    if (callbacks.onViewMode) callbacks.onViewMode("section", sectionId);
+  }
+
+  function viewFromSeat(seatId) {
+    const seat = model.seats.find((item) => item.id === seatId);
+    const world = seatWorld.get(seatId);
+    if (!seat || !world) return;
+    viewSeatId = seatId;
+    focusRing.visible = true;
+    focusRing.position.copy(world.position).add(new THREE.Vector3(0, 0.1, 0));
+    const eye = world.position.clone().add(new THREE.Vector3(0, 1.15, 0));
+    const look = eye.clone().add(world.forward.clone().multiplyScalar(8));
+    camera.position.copy(eye);
+    camera.lookAt(look);
+    target.copy(look);
+    if (callbacks.onViewMode) callbacks.onViewMode("seat", seatId);
+  }
+
+  function zoomBy(factor) {
+    if (viewSeatId) return;
+    distance = clamp(distance * factor, 6, maxDimension * 3.3 + 25);
+    applyCamera();
+  }
+
+  function setSelectedSeatIds(ids) {
+    selected.clear();
+    (ids || []).forEach((id) => selected.add(String(id)));
+    seatMeshGroups.forEach((group) => {
+      const apply = (mesh) => {
+        group.ids.forEach((id, index) => {
+          const color = selected.has(id) ? SELECTED_COLOR : group.baseColor;
+          mesh.setColorAt(index, new THREE.Color(color));
+        });
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      };
+      apply(group.cushion);
+      apply(group.back);
+      group.legs.instanceColor = null;
+    });
+  }
+
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  function pick(clientX, clientY) {
+    const rect = renderer.domElement.getBoundingClientRect();
+    pointer.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+    raycaster.setFromCamera(pointer, camera);
+    const meshes = [];
+    seatMeshGroups.forEach((group) => meshes.push(group.cushion));
+    const hits = raycaster.intersectObjects([...meshes, ...sectionMeshes], false);
+    if (!hits.length) return;
+    const hit = hits[0];
+    if (hit.object.userData.seatIds && Number.isInteger(hit.instanceId)) {
+      const id = hit.object.userData.seatIds[hit.instanceId];
+      if (id) callbacks.onSeatPick?.(id, { touch: lastPointerType === "touch" });
+      return;
+    }
+    if (hit.object.userData.sectionId) {
+      callbacks.onSectionPick?.(hit.object.userData.sectionId);
+      focusSection(hit.object.userData.sectionId);
+    }
+  }
+
+  let lastPointerType = "mouse";
+  let dragOrigin = null;
+  let startYaw = yaw;
+  let startPitch = pitch;
+  let startDistance = distance;
+  let pinchStart = null;
+  renderer.domElement.addEventListener("pointerdown", (event) => {
+    if (disposed) return;
+    lastPointerType = event.pointerType || "mouse";
+    renderer.domElement.setPointerCapture?.(event.pointerId);
+    pointerPositions.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointerPositions.size === 1) {
+      dragOrigin = { x: event.clientX, y: event.clientY, moved: false, shift: event.shiftKey || event.button === 2 };
+      startYaw = yaw;
+      startPitch = pitch;
+      startDistance = distance;
+    } else if (pointerPositions.size === 2) {
+      const points = [...pointerPositions.values()];
+      pinchStart = {
+        distance: Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y),
+        midpointY: (points[0].y + points[1].y) / 2,
+        yaw
+      };
+    }
+  });
+  renderer.domElement.addEventListener("pointermove", (event) => {
+    if (!pointerPositions.has(event.pointerId)) return;
+    pointerPositions.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointerPositions.size >= 2 && pinchStart && !viewSeatId) {
+      const points = [...pointerPositions.values()];
+      const currentDistance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+      const midpointY = (points[0].y + points[1].y) / 2;
+      distance = clamp(startDistance * (pinchStart.distance / Math.max(20, currentDistance)), 6, maxDimension * 3.3 + 25);
+      pitch = clamp(startPitch + (midpointY - pinchStart.midpointY) * 0.003, 0.16, 1.42);
+      yaw = pinchStart.yaw + (event.clientX - points[0].x) * 0.001;
+      applyCamera();
+      if (dragOrigin) dragOrigin.moved = true;
+      return;
+    }
+    if (!dragOrigin || pointerPositions.size !== 1) return;
+    const dx = event.clientX - dragOrigin.x;
+    const dy = event.clientY - dragOrigin.y;
+    if (Math.abs(dx) + Math.abs(dy) > 5) dragOrigin.moved = true;
+    if (viewSeatId) {
+      const seat = seatWorld.get(viewSeatId);
+      if (!seat) return;
+      const lookDistance = 8;
+      const nextYaw = yaw - dx * 0.004;
+      const nextPitch = clamp(pitch - dy * 0.003, -Math.PI / 3, Math.PI / 3);
+      yaw = nextYaw;
+      pitch = nextPitch;
+      const eye = seat.position.clone().add(new THREE.Vector3(0, 1.15, 0));
+      const direction = new THREE.Vector3(-Math.sin(yaw), Math.sin(pitch), -Math.cos(yaw)).normalize();
+      const look = eye.clone().add(direction.multiplyScalar(lookDistance));
+      camera.position.copy(eye);
+      camera.lookAt(look);
+      target.copy(look);
+    } else if (dragOrigin.shift) {
+      const panScale = distance * 0.0014;
+      target.x -= dx * panScale;
+      target.z += dy * panScale;
+      target.x = clamp(target.x, -worldWidth * 0.6, worldWidth * 0.6);
+      target.z = clamp(target.z, -worldDepth * 0.6, worldDepth * 0.6);
+      applyCamera();
+    } else {
+      yaw = startYaw - dx * 0.004;
+      pitch = clamp(startPitch + dy * 0.003, 0.16, 1.42);
+      applyCamera();
+    }
+    dragOrigin.x = event.clientX;
+    dragOrigin.y = event.clientY;
+  });
+  renderer.domElement.addEventListener("pointerup", (event) => {
+    const moved = dragOrigin?.moved;
+    const pointerType = event.pointerType;
+    pointerPositions.delete(event.pointerId);
+    if (pointerPositions.size < 2) pinchStart = null;
+    if (!moved && pointerPositions.size === 0) pick(event.clientX, event.clientY);
+    if (pointerPositions.size === 0) dragOrigin = null;
+    lastPointerType = pointerType || lastPointerType;
+  });
+  renderer.domElement.addEventListener("pointercancel", (event) => {
+    pointerPositions.delete(event.pointerId);
+    dragOrigin = null;
+    pinchStart = null;
+  });
+  renderer.domElement.addEventListener("wheel", (event) => {
+    if (viewSeatId) return;
+    event.preventDefault();
+    zoomBy(event.deltaY > 0 ? 1.08 : 0.92);
+  }, { passive: false });
+  renderer.domElement.addEventListener("contextmenu", (event) => event.preventDefault());
+
+  function resize() {
+    if (disposed) return;
+    const rect = container.getBoundingClientRect();
+    const w = Math.max(1, rect.width);
+    const h = Math.max(1, rect.height);
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(resize) : null;
+  observer?.observe(container);
+  window.addEventListener("resize", resize, { passive: true });
+  resize();
+  applyCamera();
+
+  function updateBadges() {
+    if (!badgeElements.length || !badgeLayer) return;
+    const rect = renderer.domElement.getBoundingClientRect();
+    badgeElements.forEach(({ element, section }) => {
+      const bounds = section.bounds;
+      const position = new THREE.Vector3(
+        ((bounds.minX + bounds.maxX) / 2 - centerX) * scale,
+        sectionElevation(section) + 1.0,
+        -((bounds.minY + bounds.maxY) / 2 - centerY) * scale
+      );
+      position.project(camera);
+      const visible = position.z > -1 && position.z < 1 && Math.abs(position.x) < 1.15 && Math.abs(position.y) < 1.15;
+      element.hidden = !visible;
+      if (visible) {
+        element.style.transform = `translate(-50%, -50%) translate(${(position.x * 0.5 + 0.5) * rect.width}px, ${(-position.y * 0.5 + 0.5) * rect.height}px)`;
+      }
+    });
+  }
+
+  function renderLoop() {
+    if (disposed) return;
+    animationFrame = requestAnimationFrame(renderLoop);
+    renderer.render(scene, camera);
+    updateBadges();
+  }
+  renderLoop();
+
+  const contextLost = () => callbacks.onContextLost?.();
+  renderer.domElement.addEventListener("webglcontextlost", contextLost, false);
+
+  return {
+    resetView,
+    focusSection,
+    viewFromSeat,
+    zoomIn: () => zoomBy(0.86),
+    zoomOut: () => zoomBy(1.16),
+    setSelectedSeatIds,
+    destroy() {
+      disposed = true;
+      cancelAnimationFrame(animationFrame);
+      observer?.disconnect();
+      window.removeEventListener("resize", resize);
+      scene.traverse((object) => {
+        object.geometry?.dispose?.();
+        if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose());
+        else object.material?.dispose?.();
+      });
+      renderer.dispose();
+      badgeElements.forEach(({ element }) => element.remove());
+      container.replaceChildren();
+    }
+  };
+}
