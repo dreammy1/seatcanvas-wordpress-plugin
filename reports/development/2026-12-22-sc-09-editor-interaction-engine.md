@@ -27,7 +27,7 @@
 - Deferred undo checkpoint creation until a gesture actually changes geometry.
 - Added click-drag placement/sizing for sections, stages, rows, tables, booths, GA, aisles and entrances. Rows now generate evenly spaced linked seats along the drag direction.
 - Added desktop palette drag/drop; touch flow remains tap a tool, then draw/place on canvas.
-- Fixed selection state on created elements, row hit testing for rotated rows, marquee hit testing and handle target sizes.
+- Fixed selection state on created elements, row hit testing for rotated rows, marquee hit testing, handle target sizes and seat-circle placement so rendered seat centers match the geometry used by hit-testing.
 - Added automated tests, enqueued the new helper before the editor, updated CI syntax checks and bumped plugin version to 0.1.1.
 
 ## Checks run
