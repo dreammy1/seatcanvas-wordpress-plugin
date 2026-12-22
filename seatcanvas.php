@@ -22,6 +22,7 @@ require_once SEATCANVAS_PATH . 'includes/class-seatcanvas-chart-repository.php';
 require_once SEATCANVAS_PATH . 'includes/class-seatcanvas-admin.php';
 require_once SEATCANVAS_PATH . 'includes/class-seatcanvas-editor-admin.php';
 require_once SEATCANVAS_PATH . 'includes/class-seatcanvas-rest-controller.php';
+require_once SEATCANVAS_PATH . 'includes/class-seatcanvas-buyer.php';
 require_once SEATCANVAS_PATH . 'includes/class-seatcanvas.php';
 register_activation_hook( __FILE__, array( 'SeatCanvas\\Activator', 'activate' ) );
 register_deactivation_hook( __FILE__, array( 'SeatCanvas\\Activator', 'deactivate' ) );

@@ -10,6 +10,11 @@ use WP_REST_Response;
 defined( 'ABSPATH' ) || exit;
 final class REST_Controller {
 	public function register_routes() {
+		register_rest_route( 'seatcanvas/v1', '/public/charts/(?P<id>\\d+)', array(
+			'methods' => 'GET', 'callback' => array( $this, 'get_public_chart' ),
+			'permission_callback' => '__return_true',
+			'args' => array( 'id' => array( 'required' => true, 'sanitize_callback' => 'absint' ) ),
+		) );
 		register_rest_route( 'seatcanvas/v1', '/imports/hockey-arena/preview', array(
 			'methods' => 'POST', 'callback' => array( $this, 'preview_hockey_arena_import' ),
 			'permission_callback' => array( $this, 'can_edit_charts' ),
@@ -117,4 +122,196 @@ final class REST_Controller {
 		if ( is_wp_error( $result ) ) { return $result; }
 		return new WP_REST_Response( array( 'id' => absint( $request['id'] ), 'status' => 'archived' ), 200 );
 	}
+	/**
+	 * Public buyer endpoint. It exposes only the immutable published revision
+	 * and a strict allow-list of buyer-safe chart fields.
+	 */
+	public function get_public_chart( WP_REST_Request $request ) {
+		$chart = Chart_Repository::get_chart( absint( $request['id'] ) );
+		if ( ! $chart || 'archived' === $chart->status || ! $chart->current_published_revision_id ) {
+			return new WP_Error( 'seatcanvas_public_chart_not_found', __( 'This published venue is not available.', 'seatcanvas' ), array( 'status' => 404 ) );
+		}
+		$revision = Chart_Repository::get_revision( $chart->current_published_revision_id );
+		$document = $revision ? json_decode( $revision->document, true ) : null;
+		if ( ! is_array( $document ) ) {
+			return new WP_Error( 'seatcanvas_public_chart_invalid', __( 'The published venue data could not be read.', 'seatcanvas' ), array( 'status' => 500 ) );
+		}
+		return new WP_REST_Response( array(
+			'revision' => absint( $revision->revision_number ),
+			'chart' => $this->buyer_safe_document( $document ),
+		), 200 );
+	}
+
+	private function buyer_safe_document( $document ) {
+		$chart = isset( $document['chart'] ) && is_array( $document['chart'] ) ? $document['chart'] : array();
+		$output = array(
+			'chart' => array(
+				'title' => isset( $chart['title'] ) ? sanitize_text_field( $chart['title'] ) : __( 'Venue', 'seatcanvas' ),
+				'unit' => isset( $chart['unit'] ) && in_array( $chart['unit'], array( 'px', 'm' ), true ) ? $chart['unit'] : 'px',
+			),
+			'floors' => array(),
+			'zones' => array(),
+			'sections' => array(),
+			'objects' => array(),
+		);
+		foreach ( array( 'width', 'height' ) as $dimension ) {
+			if ( isset( $chart[ $dimension ] ) && is_numeric( $chart[ $dimension ] ) && is_finite( (float) $chart[ $dimension ] ) && (float) $chart[ $dimension ] > 0 ) {
+				$output['chart'][ $dimension ] = (float) $chart[ $dimension ];
+			}
+		}
+		if ( isset( $chart['description'] ) && is_string( $chart['description'] ) ) {
+			$output['chart']['description'] = sanitize_textarea_field( $chart['description'] );
+		}
+		foreach ( array( 'floors', 'zones', 'sections' ) as $collection ) {
+			if ( empty( $document[ $collection ] ) || ! is_array( $document[ $collection ] ) ) {
+				continue;
+			}
+			foreach ( $document[ $collection ] as $item ) {
+				if ( ! is_array( $item ) || empty( $item['id'] ) ) {
+					continue;
+				}
+				$record = array( 'id' => sanitize_text_field( $item['id'] ) );
+				if ( isset( $item['name'] ) ) {
+					$record['name'] = sanitize_text_field( $item['name'] );
+				}
+				foreach ( array( 'floor_id', 'zone_id', 'category_id' ) as $field ) {
+					if ( isset( $item[ $field ] ) && is_scalar( $item[ $field ] ) ) {
+						$record[ $field ] = sanitize_text_field( (string) $item[ $field ] );
+					}
+				}
+				if ( isset( $item['elevation'] ) && is_numeric( $item['elevation'] ) ) {
+					$record['elevation'] = (float) $item['elevation'];
+				}
+				if ( isset( $item['curve'] ) && is_numeric( $item['curve'] ) ) {
+					$record['curve'] = (float) $item['curve'];
+				}
+				if ( isset( $item['geometry'] ) && is_array( $item['geometry'] ) ) {
+					$record['geometry'] = $this->buyer_safe_geometry( $item['geometry'] );
+				}
+				$output[ $collection ][] = $record;
+			}
+		}
+		$metadata = isset( $document['metadata'] ) && is_array( $document['metadata'] ) ? $document['metadata'] : array();
+		if ( isset( $metadata['categories'] ) && is_array( $metadata['categories'] ) ) {
+			$output['categories'] = array();
+			foreach ( $metadata['categories'] as $category ) {
+				if ( ! is_array( $category ) || empty( $category['id'] ) || empty( $category['name'] ) ) {
+					continue;
+				}
+				if ( ( isset( $category['buyer_visible'] ) && false === $category['buyer_visible'] ) || ( isset( $category['buyerVisible'] ) && false === $category['buyerVisible'] ) ) {
+					continue;
+				}
+				$record = array(
+					'id' => sanitize_text_field( (string) $category['id'] ),
+					'name' => sanitize_text_field( (string) $category['name'] ),
+				);
+				if ( isset( $category['color'] ) && is_string( $category['color'] ) && preg_match( '/^#[0-9a-fA-F]{6}$/', $category['color'] ) ) {
+					$record['color'] = strtoupper( $category['color'] );
+				}
+				if ( isset( $category['sort_order'] ) && is_numeric( $category['sort_order'] ) && is_finite( (float) $category['sort_order'] ) ) {
+					$record['sort_order'] = (float) $category['sort_order'];
+				}
+				$output['categories'][] = $record;
+			}
+		}
+		$allowed_types = array( 'seat', 'row', 'stage', 'shape', 'aisle', 'entrance', 'wayfinding' );
+		if ( ! empty( $document['objects'] ) && is_array( $document['objects'] ) ) {
+			foreach ( $document['objects'] as $item ) {
+				if ( ! is_array( $item ) || empty( $item['id'] ) || empty( $item['type'] ) || ! in_array( $item['type'], $allowed_types, true ) ) {
+					continue;
+				}
+				if ( isset( $item['visible'] ) && false === $item['visible'] ) {
+					continue;
+				}
+				$record = array(
+					'id' => sanitize_text_field( $item['id'] ),
+					'type' => sanitize_key( $item['type'] ),
+					'geometry' => isset( $item['geometry'] ) && is_array( $item['geometry'] ) ? $this->buyer_safe_geometry( $item['geometry'] ) : array(),
+				);
+				foreach ( array( 'floor_id', 'zone_id', 'section_id', 'row_id', 'category_id', 'label', 'seat_number', 'wayfinding_type' ) as $field ) {
+					if ( isset( $item[ $field ] ) && is_scalar( $item[ $field ] ) ) {
+						$record[ $field ] = 'wayfinding_type' === $field ? sanitize_key( $item[ $field ] ) : sanitize_text_field( (string) $item[ $field ] );
+					}
+				}
+				foreach ( array( 'accessible', 'capacity', 'accessible_capacity' ) as $field ) {
+					if ( isset( $item[ $field ] ) && is_scalar( $item[ $field ] ) ) {
+						$record[ $field ] = 'accessible' === $field ? (bool) $item[ $field ] : absint( $item[ $field ] );
+					}
+				}
+				if ( 'row' === $item['type'] && isset( $item['seat_ids'] ) && is_array( $item['seat_ids'] ) ) {
+					$record['seat_ids'] = array_values( array_map( 'sanitize_text_field', $item['seat_ids'] ) );
+				}
+				$output['objects'][] = $record;
+			}
+		}
+		$extensions = isset( $document['pluginExtensions'] ) && is_array( $document['pluginExtensions'] ) ? $document['pluginExtensions'] : array();
+		if ( isset( $extensions['focalPoint'] ) && is_array( $extensions['focalPoint'] ) ) {
+			$output['pluginExtensions']['focalPoint'] = array();
+			foreach ( array( 'x', 'y', 'z' ) as $axis ) {
+				if ( isset( $extensions['focalPoint'][ $axis ] ) && is_numeric( $extensions['focalPoint'][ $axis ] ) && is_finite( (float) $extensions['focalPoint'][ $axis ] ) ) {
+					$output['pluginExtensions']['focalPoint'][ $axis ] = (float) $extensions['focalPoint'][ $axis ];
+				}
+			}
+		}
+		if ( isset( $extensions['seatAttributes'] ) && is_array( $extensions['seatAttributes'] ) ) {
+			$output['pluginExtensions']['seatAttributes'] = array();
+			foreach ( $extensions['seatAttributes'] as $seat_id => $attributes ) {
+				if ( ! is_array( $attributes ) ) {
+					continue;
+				}
+				$record = array();
+				if ( isset( $attributes['types'] ) && is_array( $attributes['types'] ) ) {
+					$allowed_seat_types = array( 'standard', 'wheelchair', 'companion', 'aisle_transfer', 'limited_view', 'premium' );
+					$record['types'] = array_values( array_intersect( $allowed_seat_types, array_map( 'sanitize_key', $attributes['types'] ) ) );
+				}
+				if ( isset( $attributes['aisle'] ) ) {
+					$record['aisle'] = (bool) $attributes['aisle'];
+				}
+				if ( ! empty( $record ) ) {
+					$output['pluginExtensions']['seatAttributes'][ sanitize_text_field( $seat_id ) ] = $record;
+				}
+			}
+		}
+		if ( isset( $extensions['sections3D'] ) && is_array( $extensions['sections3D'] ) ) {
+			$output['pluginExtensions']['sections3D'] = array();
+			foreach ( $extensions['sections3D'] as $settings ) {
+				if ( ! is_array( $settings ) || empty( $settings['sectionId'] ) ) {
+					continue;
+				}
+				$record = array( 'sectionId' => sanitize_text_field( $settings['sectionId'] ) );
+				foreach ( array( 'tier', 'slopeDegrees', 'frontElevationM' ) as $field ) {
+					if ( isset( $settings[ $field ] ) && is_numeric( $settings[ $field ] ) && is_finite( (float) $settings[ $field ] ) ) {
+						$record[ $field ] = (float) $settings[ $field ];
+					}
+				}
+				if ( isset( $settings['slopePreset'] ) && in_array( $settings['slopePreset'], array( 'flat', 'gentle', 'stadium', 'steep' ), true ) ) {
+					$record['slopePreset'] = $settings['slopePreset'];
+				}
+				$output['pluginExtensions']['sections3D'][] = $record;
+			}
+		}
+		if ( empty( $output['pluginExtensions'] ) ) {
+			unset( $output['pluginExtensions'] );
+		}
+		return $output;
+	}
+
+	private function buyer_safe_geometry( $geometry ) {
+		$safe = array();
+		foreach ( array( 'x', 'y', 'width', 'height', 'rotation' ) as $field ) {
+			if ( isset( $geometry[ $field ] ) && is_numeric( $geometry[ $field ] ) && is_finite( (float) $geometry[ $field ] ) ) {
+				$safe[ $field ] = (float) $geometry[ $field ];
+			}
+		}
+		if ( isset( $geometry['points'] ) && is_array( $geometry['points'] ) ) {
+			$safe['points'] = array();
+			foreach ( $geometry['points'] as $point ) {
+				if ( is_array( $point ) && isset( $point['x'], $point['y'] ) && is_numeric( $point['x'] ) && is_numeric( $point['y'] ) && is_finite( (float) $point['x'] ) && is_finite( (float) $point['y'] ) ) {
+					$safe['points'][] = array( 'x' => (float) $point['x'], 'y' => (float) $point['y'] );
+				}
+			}
+		}
+		return $safe;
+	}
+
 }

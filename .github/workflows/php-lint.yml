@@ -27,7 +27,7 @@ jobs:
         with:
           node-version: '22'
       - name: Check editor JavaScript syntax
-        run: node --check assets/editor/seatcanvas-geometry.js && node --check assets/editor/seatcanvas-editor.js
+        run: node --check assets/editor/seatcanvas-geometry.js && node --check assets/editor/seatcanvas-editor.js && node --check assets/buyer/seatcanvas-buyer-core.mjs && node --check assets/buyer/seatcanvas-buyer.mjs && node --check assets/buyer/seatcanvas-buyer-3d.mjs && node --check assets/buyer/vendor/three.core.js && node --check assets/buyer/vendor/three.module.js
       - name: Test editor polygon geometry
         run: node --test tests/js/*.test.js
       - name: Validate Composer manifest

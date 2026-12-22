@@ -18,5 +18,7 @@ final class Plugin {
 		}
 		$rest = new REST_Controller();
 		add_action( 'rest_api_init', array( $rest, 'register_routes' ) );
+		$buyer = new Buyer_Public();
+		$buyer->register_hooks();
 	}
 }
