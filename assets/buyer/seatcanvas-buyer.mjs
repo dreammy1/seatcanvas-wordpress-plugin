@@ -598,3 +598,8 @@ function initBuyer(root) {
 }
 
 document.querySelectorAll(ROOT_SELECTOR).forEach(initBuyer);
+
+export function createBuyerMapPreview(canvas, model) {
+  return createMapRenderer(canvas, model, () => {}, new Set(), false);
+}
+
