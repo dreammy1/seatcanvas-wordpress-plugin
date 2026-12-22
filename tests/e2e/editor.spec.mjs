@@ -158,8 +158,8 @@ test('WordPress editor supports section movement, row creation and Structure sel
   mapping = await readCanvasMapping(page);
 
   // Drag the section to exercise SC-09 move/pointer lifecycle and autosave.
-  const sectionDragStart = chartPoint(mapping, 650, 450);
-  const sectionDestination = chartPoint(mapping, 690, 470);
+  const sectionDragStart = chartPoint(mapping, 650, 250);
+  const sectionDestination = chartPoint(mapping, 690, 270);
   await page.mouse.move(sectionDragStart.x, sectionDragStart.y);
   await page.mouse.down();
   await page.mouse.move(sectionDestination.x, sectionDestination.y, { steps: 5 });
