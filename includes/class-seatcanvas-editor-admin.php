@@ -109,7 +109,7 @@ final class Editor_Admin {
 					<aside class="sc-inspector" aria-label="<?php esc_attr_e( 'Properties inspector', 'seatcanvas' ); ?>">
 						<div class="sc-inspector-head"><strong><?php esc_html_e( 'Properties', 'seatcanvas' ); ?></strong><span id="sc-selection-type"><?php esc_html_e( 'Nothing selected', 'seatcanvas' ); ?></span></div>
 						<div id="sc-inspector-fields" class="sc-inspector-fields"><p><?php esc_html_e( 'Select an object on the canvas to edit its properties.', 'seatcanvas' ); ?></p></div>
-						<div class="sc-inspector-actions"><button type="button" class="button" id="sc-duplicate" disabled><?php esc_html_e( 'Duplicate', 'seatcanvas' ); ?></button><button type="button" class="button" id="sc-delete" disabled><?php esc_html_e( 'Delete', 'seatcanvas' ); ?></button></div>
+						<div class="sc-inspector-actions"><button type="button" class="button" id="sc-duplicate" title="<?php esc_attr_e( 'Create a copy beside the selected item, including linked seats', 'seatcanvas' ); ?>" aria-label="<?php esc_attr_e( 'Duplicate selected item', 'seatcanvas' ); ?>" disabled><?php esc_html_e( 'Duplicate', 'seatcanvas' ); ?></button><button type="button" class="button" id="sc-delete" title="<?php esc_attr_e( 'Delete the selected item and its linked children', 'seatcanvas' ); ?>" aria-label="<?php esc_attr_e( 'Delete selected item', 'seatcanvas' ); ?>" disabled><?php esc_html_e( 'Delete', 'seatcanvas' ); ?></button></div>
 					</aside>
 				</div>
 				<div id="sc-editor-notice" class="sc-editor-notice" role="status" aria-live="polite"></div>
