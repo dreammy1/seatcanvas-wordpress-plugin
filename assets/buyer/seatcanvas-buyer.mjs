@@ -64,7 +64,25 @@ function createMapRenderer(canvas, model, onSeat, selection, accessibleOnly) {
       if (Array.isArray(g.points) && g.points.length >= 3) {
         g.points.forEach((point, index) => index ? context.lineTo(point.x, point.y) : context.moveTo(point.x, point.y));
       } else {
-        context.rect(b.minX, b.minY, b.maxX - b.minX, b.maxY - b.minY);
+        const x = Number(g.x || 0);
+        const y = Number(g.y || 0);
+        const width = Math.max(1, Number(g.width || 1));
+        const height = Math.max(1, Number(g.height || 1));
+        const angle = Number(g.rotation || 0) * Math.PI / 180;
+        const cx = x + width / 2;
+        const cy = y + height / 2;
+        const corners = [
+          { x, y }, { x: x + width, y },
+          { x: x + width, y: y + height }, { x, y: y + height }
+        ].map((point) => {
+          const dx = point.x - cx;
+          const dy = point.y - cy;
+          return {
+            x: cx + dx * Math.cos(angle) - dy * Math.sin(angle),
+            y: cy + dx * Math.sin(angle) + dy * Math.cos(angle)
+          };
+        });
+        corners.forEach((point, index) => index ? context.lineTo(point.x, point.y) : context.moveTo(point.x, point.y));
       }
       context.closePath();
       context.fillStyle = color + "35";
