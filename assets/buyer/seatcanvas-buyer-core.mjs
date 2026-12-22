@@ -96,7 +96,7 @@ export function buildBuyerModel(document) {
   return {
     chart: document.chart || { title: "Venue", unit: "px" },
     floors, zones, sections: sectionList, rows, seats, stageObjects,
-    categoryColors, focalPoint, sectionById
+    categoryColors, focalPoint, sectionById, floorById: new Map(floors.map((floor) => [String(floor.id), floor]))
   };
 }
 
@@ -114,7 +114,8 @@ export function seatWorldPoint(seat, model) {
   const tier = Math.max(0, Math.min(3, safeNumber(settings.tier)));
   const slope = Math.max(0, Math.min(45, safeNumber(settings.slopeDegrees))) * Math.PI / 180;
   const baseY = section?.bounds?.minY ?? seat.y;
-  const elevation = Math.max(0, safeNumber(settings.frontElevationM)) + tier * 1.25 + Math.max(0, seat.y - baseY) * scale * Math.tan(slope);
+  const floorElevation = safeNumber(model.floorById?.get(String(seat.floorId))?.elevation);
+  const elevation = floorElevation + Math.max(0, safeNumber(settings.frontElevationM)) + tier * 1.25 + Math.max(0, seat.y - baseY) * scale * Math.tan(slope);
   return {
     x: (seat.x - width / 2) * scale,
     y: elevation,
