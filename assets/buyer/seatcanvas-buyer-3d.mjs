@@ -287,7 +287,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     const backMaterial = new THREE.MeshStandardMaterial({ color: model.categoryColors.get(categoryId), roughness: 0.76 });
     const cushion = new THREE.InstancedMesh(box, baseMaterial, seats.length);
     const back = new THREE.InstancedMesh(box, backMaterial, seats.length);
-    const legs = new THREE.InstancedMesh(box, legMaterial, seats.length);
+    const legs = new THREE.InstancedMesh(box, legMaterial, seats.length * 4);
     cushion.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     back.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     legs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -311,11 +311,24 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       baseMatrices.back[index] = dummy.matrix.clone();
       back.setMatrixAt(index, dummy.matrix);
 
-      dummy.position.copy(item.position).add(new THREE.Vector3(0, 0.13, 0));
-      dummy.scale.set(item.seatWidth * 0.78, 0.25, item.seatDepth * 0.72);
-      dummy.updateMatrix();
-      baseMatrices.legs[index] = dummy.matrix.clone();
-      legs.setMatrixAt(index, dummy.matrix);
+      const legOffsets = [
+        [-0.34, -0.28], [0.34, -0.28],
+        [-0.34, 0.28], [0.34, 0.28]
+      ];
+      legOffsets.forEach((offset, legIndex) => {
+        const localOffset = new THREE.Vector3(
+          offset[0] * item.seatWidth,
+          0,
+          offset[1] * item.seatDepth
+        ).applyAxisAngle(new THREE.Vector3(0, 1, 0), item.rotation);
+        dummy.position.copy(item.position).add(localOffset).add(new THREE.Vector3(0, 0.19, 0));
+        dummy.rotation.set(0, item.rotation, 0);
+        dummy.scale.set(0.055, 0.38, 0.055);
+        dummy.updateMatrix();
+        const instanceIndex = index * 4 + legIndex;
+        baseMatrices.legs[instanceIndex] = dummy.matrix.clone();
+        legs.setMatrixAt(instanceIndex, dummy.matrix);
+      });
     });
     cushion.instanceMatrix.needsUpdate = true;
     back.instanceMatrix.needsUpdate = true;
@@ -455,7 +468,10 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
         const matrix = (key) => visible ? group.baseMatrices[key][index] : invisible;
         group.cushion.setMatrixAt(index, matrix("cushion"));
         group.back.setMatrixAt(index, matrix("back"));
-        group.legs.setMatrixAt(index, matrix("legs"));
+        for (let legIndex = 0; legIndex < 4; legIndex += 1) {
+          const instanceIndex = index * 4 + legIndex;
+          group.legs.setMatrixAt(instanceIndex, visible ? group.baseMatrices.legs[instanceIndex] : invisible);
+        }
       });
       group.cushion.instanceMatrix.needsUpdate = true;
       group.back.instanceMatrix.needsUpdate = true;
