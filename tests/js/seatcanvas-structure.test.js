@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {buildStructureTree,structureNodeKey,indexStructureTree,getVisibleStructureKeys,getStructureNavigationAction}=require('../../assets/editor/seatcanvas-structure.js');
+const {buildStructureTree,structureNodeKey,getVisibleStructureKeys,getStructureNavigationAction}=require('../../assets/editor/seatcanvas-structure.js');
 function find(node,id){if(String(node?.id||'')===String(id))return node;for(const child of node?.children||[]){const match=find(child,id);if(match)return match}return null}
 function ids(node,out=[]){if(node?.kind==='object'&&node.id)out.push(node.id);for(const child of node?.children||[])ids(child,out);return out}
 function sample(){return{
@@ -85,7 +85,7 @@ assert.deepEqual(getStructureNavigationAction(root,'object:row-a','ArrowLeft',ex
 assert.deepEqual(getStructureNavigationAction(root,'section:section-a','ArrowLeft',expanded),{type:'collapse',key:'section:section-a'});
 });
 test('Enter and Space activate the focused item without changing canonical identity',()=>{
-const root=buildStructureTree(sample()).root;
-assert.deepEqual(getStructureNavigationAction(root,'object:row-a','Enter',[]),{type:'activate',key:'object:row-a'});
-assert.deepEqual(getStructureNavigationAction(root,'object:row-a',' ',[]),{type:'activate',key:'object:row-a'});
+const root=buildStructureTree(sample()).root,expanded=navigationKeys(root);
+assert.deepEqual(getStructureNavigationAction(root,'object:row-a','Enter',expanded),{type:'activate',key:'object:row-a'});
+assert.deepEqual(getStructureNavigationAction(root,'object:row-a',' ',expanded),{type:'activate',key:'object:row-a'});
 });
