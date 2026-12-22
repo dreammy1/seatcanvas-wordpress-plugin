@@ -1,7 +1,7 @@
 (function(){
 'use strict';const root=document.getElementById('seatcanvas-editor');if(!root)return;
-const cfg=window.SeatCanvasEditorConfig||{},polygonGeometry=window.SeatCanvasGeometry||null,$=id=>document.getElementById(id),canvas=$('sc-canvas'),ctx=canvas.getContext('2d');
-const S={id:0,rev:0,doc:null,selected:null,selectedIds:[],tool:'select',floor:null,scale:.5,offset:{x:0,y:0},undo:[],redo:[],dirty:false,saving:false,conflict:false,drag:null,polygonPoints:[],vertexIndex:null,cutoutIndex:null,timer:null,activeCategoryId:null,activeSeatType:'wheelchair',activeWayfindingType:'gate',spacePanTool:null};
+const cfg=window.SeatCanvasEditorConfig||{},polygonGeometry=window.SeatCanvasGeometry||null,interaction=window.SeatCanvasInteraction||null,$=id=>document.getElementById(id),canvas=$('sc-canvas'),ctx=canvas.getContext('2d');
+const S={id:0,rev:0,doc:null,selected:null,selectedIds:[],tool:'select',floor:null,scale:.5,offset:{x:0,y:0},undo:[],redo:[],dirty:false,saving:false,conflict:false,drag:null,pointerSession:null,polygonPoints:[],vertexIndex:null,cutoutIndex:null,timer:null,activeCategoryId:null,activeSeatType:'wheelchair',activeWayfindingType:'gate',spacePanTool:null};
 const uuid=()=> 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)}),copy=o=>JSON.parse(JSON.stringify(o));
 async function api(path,opts={}){const r=await fetch(cfg.apiRoot+path,{...opts,headers:{'Content-Type':'application/json','X-WP-Nonce':cfg.nonce,...opts.headers}});let d={};try{d=await r.json()}catch(e){}if(!r.ok){const x=new Error(d.message||'Request failed');x.status=r.status;throw x}return d}
 function notice(t,bad=false){const n=$('sc-editor-notice');n.textContent=t;n.className='sc-editor-notice is-visible'+(bad?' is-error':'')}
@@ -175,7 +175,7 @@ function dirty(){S.dirty=true;status('Unsaved changes');clearTimeout(S.timer);S.
 function selected(){return S.doc?.objects.find(o=>o.id===S.selected)||S.doc?.sections.find(o=>o.id===S.selected)||null}
 function floor(){return S.doc?.floors.find(f=>f.id===S.floor)||S.doc?.floors[0]||null}
 function objects(){const f=floor();return S.doc.objects.filter(o=>!o.floor_id||!f||o.floor_id===f.id)}
-function world(p){return{x:(p.x-S.offset.x)/S.scale,y:(p.y-S.offset.y)/S.scale}}function screen(p){return{x:p.x*S.scale+S.offset.x,y:p.y*S.scale+S.offset.y}}function pos(e){const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
+function world(p){return interaction?.toWorld(p,S.scale,S.offset)||{x:(p.x-S.offset.x)/S.scale,y:(p.y-S.offset.y)/S.scale}}function screen(p){return interaction?.toScreen(p,S.scale,S.offset)||{x:p.x*S.scale+S.offset.x,y:p.y*S.scale+S.offset.y}}function pos(e){const r=canvas.getBoundingClientRect();return interaction?.pointFromClient(e,r)||{x:e.clientX-r.left,y:e.clientY-r.top}}
 function fit(){const r=canvas.getBoundingClientRect(),w=+S.doc.chart.width||1600,h=+S.doc.chart.height||1000;S.scale=Math.min((r.width-70)/w,(r.height-70)/h);S.offset={x:(r.width-w*S.scale)/2,y:(r.height-h*S.scale)/2};render()}
 function sectionBoundaryPoints(section){
 const g=section?.geometry||{};
@@ -185,7 +185,7 @@ if(curve!==0&&polygonGeometry?.curvedSectionPoints)return polygonGeometry.curved
 return null;
 }
 function cutoutHandlePoints(cutout,geometry){const b=polygonGeometry?.normalizedCutoutBounds(cutout,geometry);if(!b)return[];const x=b.x,y=b.y,w=b.width,h=b.height,mx=x+w/2,my=y+h/2;return[{id:'nw',x,y},{id:'n',x:mx,y},{id:'ne',x:x+w,y},{id:'e',x:x+w,y:my},{id:'se',x:x+w,y:y+h},{id:'s',x:mx,y:y+h},{id:'sw',x,y:y+h},{id:'w',x,y:my}].map(p=>({...p,...screen(p)}))}
-function cutoutHandleAt(pointer,cutout,geometry){let found=null,distance=10;cutoutHandlePoints(cutout,geometry).forEach(h=>{const d=Math.hypot(pointer.x-h.x,pointer.y-h.y);if(d<distance){distance=d;found=h.id}});return found}
+function cutoutHandleAt(pointer,cutout,geometry){let found=null,distance=16;cutoutHandlePoints(cutout,geometry).forEach(h=>{const d=Math.hypot(pointer.x-h.x,pointer.y-h.y);if(d<distance){distance=d;found=h.id}});return found}
 function resizeCutoutFromPointer(original,geometry,handle,startPointer,currentPointer){const dx=(currentPointer.x-startPointer.x)/Number(geometry.width),dy=(currentPointer.y-startPointer.y)/Number(geometry.height);let left=original.x,top=original.y,right=left+original.width,bottom=top+original.height;const min=.01;if(handle.includes('w'))left=Math.max(0,Math.min(right-min,original.x+dx));if(handle.includes('e'))right=Math.min(1,Math.max(left+min,original.x+original.width+dx));if(handle.includes('n'))top=Math.max(0,Math.min(bottom-min,original.y+dy));if(handle.includes('s'))bottom=Math.min(1,Math.max(top+min,original.y+original.height+dy));return{...original,x:left,y:top,width:right-left,height:bottom-top}}
 function drawSection(section){
 const g=section.geometry||{},points=sectionBoundaryPoints(section),cutouts=Array.isArray(g.cutouts)?g.cutouts:[];
@@ -218,11 +218,11 @@ function drawBox(g,fill,stroke){const p=screen(g),w=(g.width||0)*S.scale,h=(g.he
 function transformTarget(){return S.selectedIds.length===1?S.doc.objects.find(x=>x.id===S.selected)||S.doc.sections.find(x=>x.id===S.selected):null}
 function transformBounds(o){const g=o?.geometry||{};if(Array.isArray(g.points)&&g.points.length){const xs=g.points.map(p=>p.x),ys=g.points.map(p=>p.y);return{x:Math.min(...xs),y:Math.min(...ys),width:Math.max(...xs)-Math.min(...xs),height:Math.max(...ys)-Math.min(...ys)}}const x=Number(g.x)||0,y=Number(g.y)||0,w=Number(g.width)||0,h=Number(g.height)||0,a=(Number(g.rotation)||0)*Math.PI/180,cx=x+w/2,cy=y+h/2,pts=[{x,y},{x:x+w,y},{x:x+w,y:y+h},{x,y:y+h}].map(pt=>rotatePoint(pt,cx,cy,a)),xs=pts.map(pt=>pt.x),ys=pts.map(pt=>pt.y);return{x:Math.min(...xs),y:Math.min(...ys),width:Math.max(...xs)-Math.min(...xs),height:Math.max(...ys)-Math.min(...ys)}}
 function transformHandles(o){const g=o.geometry||{},b=transformBounds(o),x=Number(g.x)||0,y=Number(g.y)||0,w=Number(g.width)||0,h=Number(g.height)||0,cx=x+w/2,cy=y+h/2,a=(Number(g.rotation)||0)*Math.PI/180,local=[{id:'nw',x,y},{id:'ne',x:x+w,y},{id:'se',x:x+w,y:y+h},{id:'sw',x,y:y+h}],hs=local.map(pt=>{const q=rotatePoint(pt,cx,cy,a),p=screen(q);return{id:pt.id,x:p.x,y:p.y}}),top=rotatePoint({x:cx,y:y-26/Math.max(.01,S.scale)},cx,cy,a),rp=screen(top);if(!(!o.type&&Array.isArray(g.cutouts)&&g.cutouts.length))hs.push({id:'rotate',x:rp.x,y:rp.y});return hs}
-function transformHandleAt(p,o){let best=null,dist=11;transformHandles(o).forEach(h=>{const d=Math.hypot(p.x-h.x,p.y-h.y);if(d<dist){dist=d;best=h.id}});return best}
+function transformHandleAt(p,o){let best=null,dist=16;transformHandles(o).forEach(h=>{const d=Math.hypot(p.x-h.x,p.y-h.y);if(d<dist){dist=d;best=h.id}});return best}
 function rotatePoint(pt,cx,cy,a){const x=pt.x-cx,y=pt.y-cy,co=Math.cos(a),si=Math.sin(a);return{x:cx+x*co-y*si,y:cy+x*si+y*co}}
 function applyResize(o,start,handle,p){const g=o.geometry,old=start.geometry,b={x:Number(old.x)||0,y:Number(old.y)||0,width:Number(old.width)||0,height:Number(old.height)||0},q=world(p),cx=b.x+b.width/2,cy=b.y+b.height/2,a=-(Number(old.rotation)||0)*Math.PI/180,local=rotatePoint(q,cx,cy,a),anchor={x:handle.includes('w')?b.x+b.width:b.x,y:handle.includes('n')?b.y+b.height:b.y};let x=handle.includes('w')?Math.min(local.x,anchor.x-16):anchor.x,y=handle.includes('n')?Math.min(local.y,anchor.y-16):anchor.y,w=Math.max(16,Math.abs(anchor.x-local.x)),h=Math.max(16,Math.abs(anchor.y-local.y));if(Array.isArray(old.points)){const pb=transformBounds({geometry:old}),sx=w/Math.max(1,pb.width),sy=h/Math.max(1,pb.height);g.points=old.points.map(pt=>({x:x+(pt.x-pb.x)*sx,y:y+(pt.y-pb.y)*sy}));updatePolygonBounds(o)}else{g.x=x;g.y=y;g.width=w;g.height=h}}
 function applyRotation(o,start,p){if(!o.type&&Array.isArray(o.geometry?.cutouts)&&o.geometry.cutouts.length){notice('Remove section cut-outs before rotating this section.',true);return}const old=start.geometry,b=transformBounds({geometry:old}),cx=b.x+b.width/2,cy=b.y+b.height/2,center=screen({x:cx,y:cy}),a=Math.atan2(p.y-center.y,p.x-center.x),delta=a-start.pointerAngle,base=(Number(old.rotation)||0)*Math.PI/180;const deg=(base+delta)*180/Math.PI;o.geometry.rotation=deg;if(Array.isArray(old.points)){o.geometry.points=old.points.map(pt=>rotatePoint(pt,cx,cy,delta));updatePolygonBounds(o)}}
-function drawTransformHandles(o){if(!o?.geometry)return;const hs=transformHandles(o),p=hs[0],q=hs[1],rotate=hs.find(h=>h.id==='rotate');ctx.save();ctx.strokeStyle='#263ed1';ctx.lineWidth=1.5;ctx.setLineDash([]);if(rotate){ctx.beginPath();ctx.moveTo((p.x+q.x)/2,p.y);ctx.lineTo(rotate.x,rotate.y+5);ctx.stroke()}hs.forEach(h=>{ctx.beginPath();ctx.arc(h.x,h.y,h.id==='rotate'?6:5,0,Math.PI*2);ctx.fillStyle=h.id==='rotate'?'#f59e0b':'#fff';ctx.fill();ctx.strokeStyle='#263ed1';ctx.stroke()});ctx.restore()}
+function drawTransformHandles(o){if(!o?.geometry)return;const hs=transformHandles(o),p=hs[0],q=hs[1],rotate=hs.find(h=>h.id==='rotate');ctx.save();ctx.strokeStyle='#263ed1';ctx.lineWidth=1.5;ctx.setLineDash([]);if(rotate){ctx.beginPath();ctx.moveTo((p.x+q.x)/2,p.y);ctx.lineTo(rotate.x,rotate.y+7);ctx.stroke()}hs.forEach(h=>{ctx.beginPath();ctx.arc(h.x,h.y,h.id==='rotate'?8:7,0,Math.PI*2);ctx.fillStyle=h.id==='rotate'?'#f59e0b':'#fff';ctx.fill();ctx.strokeStyle='#263ed1';ctx.stroke()});ctx.restore()}
 function drawSeatTag(seat,p){
 const types=seatAttributes(seat.id).types||[];
 if(!types.length||types.includes('standard')&&types.length===1)return;
@@ -258,9 +258,9 @@ objects().filter(o=>['stage','shape','booth','aisle','entrance'].includes(o.type
 objects().filter(o=>o.type==='wayfinding').forEach(drawWayfinding);
 objects().filter(o=>o.type==='general_admission').forEach(o=>{drawBox(o.geometry,o.style?.fill||'#e8f5e9',o.style?.stroke||'#2e7d32');const p=screen(o.geometry);ctx.save();ctx.fillStyle='#1b5e20';ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillText((o.label||'General Admission')+' · '+o.capacity+' capacity',p.x+(o.geometry.width||0)*S.scale/2,p.y+(o.geometry.height||0)*S.scale/2-(o.entry_label?7:0));if(o.entry_label){ctx.font='11px sans-serif';ctx.fillText('Entry: '+o.entry_label,p.x+(o.geometry.width||0)*S.scale/2,p.y+(o.geometry.height||0)*S.scale/2+11)}ctx.restore()});
 drawFocalPoint();
-objects().filter(o=>o.type==='table').forEach(o=>{const p=screen(o.geometry),w=(o.geometry.width||80)*S.scale,h=(o.geometry.height||60)*S.scale;ctx.beginPath();ctx.ellipse(p.x+w/2,p.y+h/2,w/2,h/2,0,0,Math.PI*2);ctx.fillStyle=o.style?.fill||'#d9e2ec';ctx.strokeStyle=o.style?.stroke||'#64748b';ctx.fill();ctx.stroke();ctx.fillStyle='#344054';ctx.font='11px sans-serif';ctx.textAlign='center';ctx.fillText(o.label||'Table',p.x+w/2,p.y+h/2+4);ctx.textAlign='start';(o.seat_ids||[]).forEach(id=>{const seat=S.doc.objects.find(x=>x.id===id);if(!seat)return;const q=screen(seat.geometry);ctx.beginPath();ctx.arc(q.x,q.y,Math.max(3,7*S.scale),0,Math.PI*2);ctx.fillStyle=seat.style?.fill||'#536dfe';ctx.fill();ctx.strokeStyle='#fff';ctx.stroke();drawSeatTag(seat,q)})});
-objects().filter(o=>o.type==='row').forEach(row=>{(row.seat_ids||[]).forEach(id=>{const s=S.doc.objects.find(x=>x.id===id);if(!s)return;const p=screen(s.geometry);ctx.beginPath();ctx.arc(p.x,p.y,Math.max(3,8*S.scale),0,Math.PI*2);ctx.fillStyle=s.style?.fill||'#536dfe';ctx.fill();ctx.strokeStyle='#fff';ctx.stroke();drawSeatTag(s,p)});const p=screen(row.geometry);ctx.fillStyle='#536174';ctx.font='11px sans-serif';ctx.fillText(row.label||'Row',p.x,p.y-8)});
-objects().filter(o=>o.type==='seat'&&!o.row_id&&!o.table_id).forEach(s=>{const p=screen(s.geometry);ctx.beginPath();ctx.arc(p.x,p.y,Math.max(4,8*S.scale),0,Math.PI*2);ctx.fillStyle=s.style?.fill||'#536dfe';ctx.fill();drawSeatTag(s,p)});
+objects().filter(o=>o.type==='table').forEach(o=>{const p=screen(o.geometry),w=(o.geometry.width||80)*S.scale,h=(o.geometry.height||60)*S.scale;ctx.beginPath();ctx.ellipse(p.x+w/2,p.y+h/2,w/2,h/2,0,0,Math.PI*2);ctx.fillStyle=o.style?.fill||'#d9e2ec';ctx.strokeStyle=o.style?.stroke||'#64748b';ctx.fill();ctx.stroke();ctx.fillStyle='#344054';ctx.font='11px sans-serif';ctx.textAlign='center';ctx.fillText(o.label||'Table',p.x+w/2,p.y+h/2+4);ctx.textAlign='start';(o.seat_ids||[]).forEach(id=>{const seat=S.doc.objects.find(x=>x.id===id);if(!seat)return;const q=screen({x:(Number(seat.geometry.x)||0)+(Number(seat.geometry.width)||14)/2,y:(Number(seat.geometry.y)||0)+(Number(seat.geometry.height)||14)/2});ctx.beginPath();ctx.arc(q.x,q.y,Math.max(3,7*S.scale),0,Math.PI*2);ctx.fillStyle=seat.style?.fill||'#536dfe';ctx.fill();ctx.strokeStyle='#fff';ctx.stroke();drawSeatTag(seat,q)})});
+objects().filter(o=>o.type==='row').forEach(row=>{(row.seat_ids||[]).forEach(id=>{const s=S.doc.objects.find(x=>x.id===id);if(!s)return;const p=screen({x:(Number(s.geometry.x)||0)+(Number(s.geometry.width)||16)/2,y:(Number(s.geometry.y)||0)+(Number(s.geometry.height)||16)/2});ctx.beginPath();ctx.arc(p.x,p.y,Math.max(3,8*S.scale),0,Math.PI*2);ctx.fillStyle=s.style?.fill||'#536dfe';ctx.fill();ctx.strokeStyle='#fff';ctx.stroke();drawSeatTag(s,p)});const p=screen(row.geometry);ctx.fillStyle='#536174';ctx.font='11px sans-serif';ctx.fillText(row.label||'Row',p.x,p.y-8)});
+objects().filter(o=>o.type==='seat'&&!o.row_id&&!o.table_id).forEach(s=>{const p=screen({x:(Number(s.geometry.x)||0)+(Number(s.geometry.width)||16)/2,y:(Number(s.geometry.y)||0)+(Number(s.geometry.height)||16)/2});ctx.beginPath();ctx.arc(p.x,p.y,Math.max(4,8*S.scale),0,Math.PI*2);ctx.fillStyle=s.style?.fill||'#536dfe';ctx.fill();drawSeatTag(s,p)});
 objects().filter(o=>o.type==='label').forEach(o=>{const p=screen(o.geometry);ctx.fillStyle='#243247';ctx.font='600 14px sans-serif';ctx.fillText(o.label||'Label',p.x,p.y)});
 const selectedItems=S.selectedIds.length?S.selectedIds:[S.selected];selectedItems.filter(Boolean).forEach(id=>{const o=S.doc.objects.find(x=>x.id===id)||S.doc.sections.find(x=>x.id===id);if(!o?.geometry)return;const b=transformBounds(o),p=screen(b);ctx.save();ctx.strokeStyle='#263ed1';ctx.lineWidth=2;ctx.setLineDash([5,3]);ctx.strokeRect(p.x-4,p.y-4,b.width*S.scale+8,b.height*S.scale+8);ctx.restore();if(selectedItems.length===1)drawTransformHandles(o)});if(S.drag?.mode==='marquee'||S.drag?.mode==='brush'){const a=S.drag.start,b=S.drag.last;ctx.save();ctx.fillStyle='rgba(83,109,254,.10)';ctx.strokeStyle='#536dfe';ctx.setLineDash([4,3]);ctx.fillRect(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.abs(b.x-a.x),Math.abs(b.y-a.y));ctx.strokeRect(Math.min(a.x,b.x),Math.min(b.y,a.y),Math.abs(b.x-a.x),Math.abs(b.y-a.y));ctx.restore()}
 $('sc-canvas-empty').style.display=S.doc.floors.length?'none':'block';$('sc-zoom-level').textContent=Math.round(S.scale*100)+'%';if(previewOnly)return;updateValidationChip();renderInspector();renderFloors();renderCategories()}
@@ -435,13 +435,13 @@ pan:'Drag to pan the canvas.',
 section:'Drag to draw a rectangular section.',
 polygon:'Click points; double-click to finish a polygon section.',
 edit_points:'Select a polygon section, then drag its vertex handles. Use the inspector to insert or delete vertices.',
-row:'Click to place a row of seats.',
+row:'Drag to draw a row; drag length controls the number of linked seats.',
 seat:'Click to place a single seat.',
-table:'Click to place a round table and linked chairs.',
-booth:'Click to place a bookable booth area.',
-general_admission:'Click to place a capacity-limited General Admission area.',
-aisle:'Click to place an aisle; adjust its width in the inspector.',
-entrance:'Click to place an entrance marker.',
+table:'Drag to size a table and place its linked chairs.',
+booth:'Drag to size a bookable booth area.',
+general_admission:'Drag to size a capacity-limited General Admission area.',
+aisle:'Drag to size an aisle; adjust its dimensions in the inspector.',
+entrance:'Drag to size an entrance marker.',
 wayfinding:S.activeWayfindingType==='step_free_route'?'Drag to draw a step-free route.':'Click to place a '+(S.activeWayfindingType||'wayfinding')+' marker.',
 focal_point:'Click the chart to set the shared 2D/3D focal point.',
 paint_category:'Drag across seats, rows, tables, sections or GA areas to apply the selected ticket category.',
@@ -548,162 +548,162 @@ if(!confirm('Delete floor "'+f.name+'" and its '+zones.length+' zone(s)?'))retur
 checkpoint();S.doc.floors=S.doc.floors.filter(x=>x.id!==f.id);S.doc.zones=S.doc.zones.filter(x=>x.floor_id!==f.id);S.floor=S.doc.floors[0].id;S.selected=null;dirty();
 }else{notice('Unknown action. Use rename-floor, add-zone, rename-zone, delete-zone, or delete-floor.',true)}
 }
-function hit(p){const q=world(p),insideBox=g=>{const cx=(Number(g.x)||0)+(Number(g.width)||0)/2,cy=(Number(g.y)||0)+(Number(g.height)||0)/2,a=-(Number(g.rotation)||0)*Math.PI/180,l=rotatePoint(q,cx,cy,a);return l.x>=(Number(g.x)||0)&&l.x<=(Number(g.x)||0)+(Number(g.width)||0)&&l.y>=(Number(g.y)||0)&&l.y<=(Number(g.y)||0)+(Number(g.height)||0)};for(const o of objects().slice().reverse()){const g=o.geometry||{};if(g.width&&insideBox(g))return o;if(o.type==='row'){if(q.x>=g.x&&q.x<=g.x+(g.width||0)&&Math.abs(q.y-g.y)<18)return o;for(const id of o.seat_ids||[]){const s=S.doc.objects.find(x=>x.id===id);if(s&&Math.hypot(q.x-s.geometry.x,q.y-s.geometry.y)<16)return s}}}for(const s of S.doc.sections.slice().reverse()){const g=s.geometry||{};if(s.floor_id!==floor()?.id)continue;if(Array.isArray(g.cutouts)&&g.cutouts.some(c=>polygonGeometry?.pointInSectionCutout(q.x,q.y,c,g)))continue;const boundary=sectionBoundaryPoints(s);if(boundary&&polygonGeometry?.containsPoint){if(polygonGeometry.containsPoint(q.x,q.y,boundary))return s}else if(Array.isArray(g.points)&&g.points.length>=3){let inside=false;for(let i=0,j=g.points.length-1;i<g.points.length;j=i++){const a=g.points[i],b=g.points[j];if(((a.y>q.y)!==(b.y>q.y))&&(q.x<(b.x-a.x)*(q.y-a.y)/(b.y-a.y)+a.x))inside=!inside}if(inside)return s}else if(g.width&&insideBox(g))return s}return null}
+function hit(p){
+const q=world(p),insideBox=g=>{const cx=(Number(g.x)||0)+(Number(g.width)||0)/2,cy=(Number(g.y)||0)+(Number(g.height)||0)/2,a=-(Number(g.rotation)||0)*Math.PI/180,l=rotatePoint(q,cx,cy,a);return l.x>=(Number(g.x)||0)&&l.x<=(Number(g.x)||0)+(Number(g.width)||0)&&l.y>=(Number(g.y)||0)&&l.y<=(Number(g.y)||0)+(Number(g.height)||0)};
+for(const o of objects().slice().reverse()){
+const g=o.geometry||{};
+if(o.type==='row'){
+const angle=(Number(g.rotation)||0)*Math.PI/180,a={x:Number(g.x)||0,y:Number(g.y)||0},b={x:a.x+(Number(g.width)||0)*Math.cos(angle),y:a.y+(Number(g.width)||0)*Math.sin(angle)},dx=b.x-a.x,dy=b.y-a.y,length=dx*dx+dy*dy,t=length?Math.max(0,Math.min(1,((q.x-a.x)*dx+(q.y-a.y)*dy)/length)):0;
+if(Math.hypot(q.x-(a.x+t*dx),q.y-(a.y+t*dy))<18)return o;
+for(const id of o.seat_ids||[]){const seat=S.doc.objects.find(x=>x.id===id);if(seat&&Math.hypot(q.x-(Number(seat.geometry.x)+Number(seat.geometry.width||16)/2),q.y-(Number(seat.geometry.y)+Number(seat.geometry.height||16)/2))<16)return seat}
+continue;
+}
+if(g.width&&insideBox(g))return o;
+}
+for(const section of S.doc.sections.slice().reverse()){
+const g=section.geometry||{};if(section.floor_id!==floor()?.id)continue;
+if(Array.isArray(g.cutouts)&&g.cutouts.some(c=>polygonGeometry?.pointInSectionCutout(q.x,q.y,c,g)))continue;
+const boundary=sectionBoundaryPoints(section);
+if(boundary&&polygonGeometry?.containsPoint){if(polygonGeometry.containsPoint(q.x,q.y,boundary))return section}
+else if(Array.isArray(g.points)&&g.points.length>=3){let inside=false;for(let i=0,j=g.points.length-1;i<g.points.length;j=i++){const a=g.points[i],b=g.points[j];if(((a.y>q.y)!==(b.y>q.y))&&(q.x<(b.x-a.x)*(q.y-a.y)/(b.y-a.y)+a.x))inside=!inside}if(inside)return section}
+else if(g.width&&insideBox(g))return section;
+}
+return null;
+}
+
 function selectedPolygon(){const o=S.doc?.sections.find(x=>x.id===S.selected);return o&&Array.isArray(o.geometry?.points)?o:null}
 function polygonVertexAt(p){const o=selectedPolygon();if(!o)return -1;let best=-1,dist=12; o.geometry.points.forEach((pt,i)=>{const q=screen(pt),d=Math.hypot(q.x-p.x,q.y-p.y);if(d<dist){dist=d;best=i}});return best}
 function updatePolygonBounds(o){const pts=o.geometry.points,xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);o.geometry.x=Math.min(...xs);o.geometry.y=Math.min(...ys);o.geometry.width=Math.max(...xs)-o.geometry.x;o.geometry.height=Math.max(...ys)-o.geometry.y}
 function insertPolygonVertex(){const o=selectedPolygon();if(!o)return;const pts=o.geometry.points;if(pts.length<3)return;let best=0,longest=-1;pts.forEach((a,i)=>{const b=pts[(i+1)%pts.length],d=Math.hypot(b.x-a.x,b.y-a.y);if(d>longest){longest=d;best=i}});const a=pts[best],b=pts[(best+1)%pts.length];checkpoint();pts.splice(best+1,0,{x:(a.x+b.x)/2,y:(a.y+b.y)/2});S.vertexIndex=best+1;updatePolygonBounds(o);dirty()}
 function deletePolygonVertex(){const o=selectedPolygon();if(!o)return;if(o.geometry.points.length<=3){notice('A polygon section must keep at least three vertices.',true);return}const i=Number.isInteger(S.vertexIndex)?S.vertexIndex:o.geometry.points.length-1;checkpoint();o.geometry.points.splice(i,1);S.vertexIndex=null;updatePolygonBounds(o);dirty()}
 function finishPolygon(){if(S.polygonPoints.length<3){notice('A polygon section needs at least three points.',true);S.polygonPoints=[];return}const f=floor(),points=S.polygonPoints.map(p=>world(p));const xs=points.map(p=>p.x),ys=points.map(p=>p.y);const z=S.doc.zones.find(x=>x.floor_id===f.id);checkpoint();const s={id:uuid(),name:'Section '+(S.doc.sections.length+1),floor_id:f.id,zone_id:z?.id,geometry:{x:Math.min(...xs),y:Math.min(...ys),width:Math.max(...xs)-Math.min(...xs),height:Math.max(...ys)-Math.min(...ys),rotation:0,points}};S.doc.sections.push(s);S.selected=s.id;S.selectedIds=[s.id];S.polygonPoints=[];dirty()}
-function draw(start,end){const f=floor();if(!f){notice('Add a floor and zone before drawing.',true);return}const a=world(start),b=world(end),g={x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),width:Math.max(24,Math.abs(b.x-a.x)),height:Math.max(24,Math.abs(b.y-a.y)),rotation:0};checkpoint();if(S.tool==='section'){const z=S.doc.zones.find(x=>x.floor_id===f.id);const s={id:uuid(),name:'Section '+(S.doc.sections.length+1),floor_id:f.id,zone_id:z?.id,geometry:g};S.doc.sections.push(s);S.selected=s.id}else{const o={id:uuid(),type:'stage',label:'STAGE',floor_id:f.id,geometry:g,style:{fill:'#dbe5f0',stroke:'#71839a'}};S.doc.objects.push(o);S.selected=o.id}dirty()}
-function placeRow(p){const f=floor();if(!f){notice('Add a floor and zone first.',true);return}const at=world(p),sec=S.doc.sections.find(x=>x.id===S.selected)||S.doc.sections.find(x=>x.floor_id===f.id),n=Math.max(2,Math.min(80,Number(prompt('Seats in this row?','12'))||12)),spacing=Math.max(16,Math.min(100,Number(prompt('Seat center spacing (px)?','25'))||25)),radius=Math.max(0,Math.min(2000,Number(prompt('Curve radius in px (0 = straight)?','0'))||0));checkpoint();const rid=uuid(),ids=[];for(let i=0;i<n;i++){const id=uuid(),offset=(i-(n-1)/2)*spacing;ids.push(id);const angle=radius?offset/radius:0;const sx=radius?at.x+Math.sin(angle)*radius:at.x+i*spacing;const sy=radius?at.y+radius*(1-Math.cos(angle)):at.y;S.doc.objects.push({id,type:'seat',label:String(i+1),seat_number:i+1,row_id:rid,section_id:sec?.id,floor_id:f.id,geometry:{x:sx,y:sy,width:16,height:16,rotation:radius?angle*180/Math.PI:0},style:{fill:'#536dfe'}})}S.doc.objects.push({id:rid,type:'row',label:'Row '+(S.doc.objects.filter(x=>x.type==='row').length+1),seat_ids:ids,section_id:sec?.id,floor_id:f.id,geometry:{x:at.x,y:at.y,width:n*25,height:0,rotation:0}});S.selected=rid;S.selectedIds=[rid];dirty()}
-function fillSelectedSection(){
-const section=selected();
-if(!section||section.type){notice('Select a section first.',true);return}
-const g=section.geometry||{},isPolygon=Array.isArray(g.points)&&g.points.length>=3,curve=Number(section.curve)||0,isCurved=!isPolygon&&curve!==0;
-const x=Number(g.x)||0,y=Number(g.y)||0,w=Number(g.width)||0,h=Number(g.height)||0;
-if(!isPolygon&&(w<40||h<40)){notice('Give this section more width and height before filling it.',true);return}
-const rowsInput=prompt('Number of rows to create?','5');if(rowsInput===null)return;
-const seatsInput=prompt('Seats per row?','12');if(seatsInput===null)return;
-const spacingInput=prompt('Seat center spacing (px)?','25');if(spacingInput===null)return;
-const rowSpacingInput=prompt('Row center spacing (px)?','42');if(rowSpacingInput===null)return;
-const rows=Number(rowsInput),seats=Number(seatsInput),spacing=Number(spacingInput),rowSpacing=Number(rowSpacingInput);
-if(!Number.isInteger(rows)||rows<1||rows>30||!Number.isInteger(seats)||seats<2||seats>80||!Number.isFinite(spacing)||spacing<16||spacing>100||!Number.isFinite(rowSpacing)||rowSpacing<24||rowSpacing>160){notice('Use 1–30 rows, 2–80 seats per row, 16–100 px seat spacing and 24–160 px row spacing.',true);return}
-const rowSpan=(seats-1)*spacing,neededWidth=rowSpan+16,neededHeight=(rows-1)*rowSpacing+16;
-const f=floor();if(!f){notice('Add a floor before filling a section.',true);return}
-const targetFloorId=section.floor_id||f.id;
-if(S.doc.objects.length+rows*(seats+1)>10000){notice('This fill would exceed the chart limit of 10,000 objects. Reduce the number of rows or seats.',true);return}
-let rowLayouts=[];
-if(isPolygon||isCurved){
-if(!polygonGeometry||typeof polygonGeometry.planPolygonFill!=='function'){notice('Boundary-aware placement tools are not available. Reload the editor and try again.',true);return}
-const boundary=sectionBoundaryPoints(section);
-if(!boundary){notice('This section curve is invalid. Adjust the curve value before filling.',true);return}
-const plan=polygonGeometry.planPolygonFill(boundary,rows,seats,spacing,rowSpacing,16);
-if(!plan.ok){notice(plan.error||'The requested rows do not fit inside this polygon.',true);return}
-rowLayouts=plan.rows;
-}else{
-if(neededWidth>w||neededHeight>h){notice('The requested grid does not fit inside this section. Reduce rows, seats or spacing, or enlarge the section.',true);return}
-const firstSeatCenterX=x+(w-rowSpan)/2,firstRowCenterY=y+(h-neededHeight)/2+8;
-for(let r=0;r<rows;r++)rowLayouts.push({firstSeatCenterX,centerY:firstRowCenterY+r*rowSpacing});
-}
-const confirmText='Create '+rows+' rows and '+(rows*seats)+' seats in '+(section.name||'this section')+'?'+((isPolygon||isCurved)?' Every seat footprint will be kept inside the section boundary.':'');
-if(!confirm(confirmText))return;
-// Keep generated seat footprints clear of existing seats on the same floor. Nothing is
-// written to the chart until every new seat has passed this check.
-const occupancy=new Map(),cellSize=64;
-const existingSeats=S.doc.objects.filter(o=>o.type==='seat'&&(o.floor_id===targetFloorId||(!o.floor_id&&o.section_id===section.id))).map(o=>({geometry:o.geometry,bounds:polygonGeometry?.seatFootprintBounds(o.geometry)})).filter(p=>p.bounds);
-const maxSeatHalf=existingSeats.reduce((max,p)=>Math.max(max,p.bounds.halfWidth,p.bounds.halfHeight),8);
-const searchCells=Math.max(1,Math.ceil((8+maxSeatHalf)/cellSize)+1);
-const cellKey=(cx,cy)=>Math.floor(cx/cellSize)+','+Math.floor(cy/cellSize);
-const addOccupied=(geometry,bounds=polygonGeometry?.seatFootprintBounds(geometry))=>{if(!bounds)return;const key=cellKey(bounds.centerX,bounds.centerY),bucket=occupancy.get(key)||[];bucket.push({geometry,bounds});occupancy.set(key,bucket)};
-const collides=(cx,cy)=>{
-const candidate={x:cx-8,y:cy-8,width:16,height:16,rotation:0},bounds=polygonGeometry?.seatFootprintBounds(candidate);
-if(!bounds)return true;
-const gx=Math.floor(bounds.centerX/cellSize),gy=Math.floor(bounds.centerY/cellSize);
-for(let ox=-searchCells;ox<=searchCells;ox++)for(let oy=-searchCells;oy<=searchCells;oy++){
-const bucket=occupancy.get((gx+ox)+','+(gy+oy))||[];
-for(const p of bucket){if(polygonGeometry.seatFootprintsOverlap(candidate,p.geometry))return true}
-}
-return false;
-};
-existingSeats.forEach(p=>addOccupied(p.geometry,p.bounds));
-for(let r=0;r<rowLayouts.length;r++){
-for(let c=0;c<seats;c++){
-const cx=rowLayouts[r].firstSeatCenterX+c*spacing,cy=rowLayouts[r].centerY;
-const candidateSeat={x:cx-8,y:cy-8,width:16,height:16,rotation:0};
-if((g.cutouts||[]).some(cutout=>polygonGeometry?.seatFootprintIntersectsCutout(candidateSeat,cutout,g))){notice('Row '+(r+1)+' would place a seat inside a section cut-out. No changes were made; adjust the seat count or spacing.',true);return}
-if(collides(cx,cy)){notice('Row '+(r+1)+' would overlap an existing seat. No changes were made; move the existing seats or adjust the fill spacing.',true);return}
-addOccupied(candidateSeat);
-}
-}
-const existingRows=S.doc.objects.filter(o=>o.type==='row'&&o.section_id===section.id).length;
+function drawRow(start,end){
+const f=floor();if(!f){notice('Add a floor before drawing a row.',true);return}
+const a=world(start),b=world(end),layout=interaction?.rowLayout(a,b,25,80);
+if(!layout?.ok){notice('Could not create a row from this drag.',true);return}
+const section=S.doc.sections.find(x=>x.id===S.selected&&x.floor_id===f.id)||S.doc.sections.find(x=>x.floor_id===f.id),rowId=uuid(),seatIds=[];
 checkpoint();
-let lastRowId=null;
-for(let r=0;r<rows;r++){
-const rid=uuid(),seatIds=[],rowLayout=rowLayouts[r],rowY=rowLayout.centerY,firstCenterX=rowLayout.firstSeatCenterX;
-for(let c=0;c<seats;c++){
-const sid=uuid(),seatNo=c+1;seatIds.push(sid);
-const seat={id:sid,type:'seat',label:String(seatNo),seat_number:seatNo,row_id:rid,section_id:section.id,floor_id:targetFloorId,geometry:{x:firstCenterX+c*spacing-8,y:rowY-8,width:16,height:16,rotation:0},style:{fill:'#536dfe'}};
-if(section.category_id)seat.category_id=section.category_id;
-S.doc.objects.push(seat);
+layout.seats.forEach((geometry,index)=>{const id=uuid();seatIds.push(id);const seat={id,type:'seat',label:String(index+1),seat_number:index+1,row_id:rowId,section_id:section?.id,floor_id:f.id,geometry,style:{fill:'#536dfe'}};if(section?.category_id)seat.category_id=section.category_id;S.doc.objects.push(seat)});
+const row={id:rowId,type:'row',label:'Row '+(S.doc.objects.filter(x=>x.type==='row').length+1),seat_ids:seatIds,section_id:section?.id,floor_id:f.id,numbering_direction:'left-to-right',start_seat_number:1,geometry:{x:layout.start.x,y:layout.start.y,width:layout.length,height:0,rotation:layout.angle*180/Math.PI}};
+if(section?.category_id)row.category_id=section.category_id;S.doc.objects.push(row);S.selected=rowId;S.selectedIds=[rowId];dirty();
 }
-const row={id:rid,type:'row',label:'Row '+(existingRows+r+1),seat_ids:seatIds,section_id:section.id,floor_id:targetFloorId,geometry:{x:firstCenterX-8,y:rowY,width:rowSpan+16,height:0,rotation:0}};
-if(section.category_id)row.category_id=section.category_id;
-S.doc.objects.push(row);lastRowId=rid;
-}
-S.selected=lastRowId;S.selectedIds=lastRowId?[lastRowId]:[];
-notice('Created '+rows+' rows and '+(rows*seats)+' linked seats'+((isPolygon||isCurved)?' inside the section boundary.':'.'));
+function draw(start,end,toolName=S.tool){
+const f=floor();if(!f){notice('Add a floor before drawing.',true);return}
+if(toolName==='row'){drawRow(start,end);return}
+const a=world(start),b=world(end),defaults={section:{width:220,height:120},stage:{width:180,height:70},table:{width:90,height:70},booth:{width:120,height:80},general_admission:{width:180,height:120},aisle:{width:100,height:24},entrance:{width:48,height:24}},fallback=defaults[toolName]||{width:120,height:80};
+const dx=Math.abs(b.x-a.x),dy=Math.abs(b.y-a.y),width=dx<24?fallback.width:dx,height=dy<24?fallback.height:dy,g={x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),width,height,rotation:0};
+checkpoint();
+if(toolName==='section'){const z=S.doc.zones.find(x=>x.floor_id===f.id),id=uuid();S.doc.sections.push({id,name:'Section '+(S.doc.sections.length+1),floor_id:f.id,zone_id:z?.id,geometry:g});S.selected=id;S.selectedIds=[id]}
+else{
+const id=uuid(),styles={stage:{fill:'#dbe5f0',stroke:'#71839a'},table:{fill:'#d9e2ec',stroke:'#64748b'},booth:{fill:'#fff1d6',stroke:'#b7791f'},general_admission:{fill:'#e8f5e9',stroke:'#2e7d32'},aisle:{fill:'#e2e8f0',stroke:'#94a3b8'},entrance:{fill:'#dbeafe',stroke:'#2563eb'}},labels={stage:'STAGE',table:'Table',booth:'Booth',general_admission:'General Admission',aisle:'Aisle',entrance:'Entrance'},object={id,type:toolName,label:(labels[toolName]||'Object')+(toolName==='stage'?'':' '+(S.doc.objects.filter(x=>x.type===toolName).length+1)),floor_id:f.id,geometry:g,style:styles[toolName]||{fill:'#dbe5f0',stroke:'#71839a'}};
+if(toolName==='table'){const seats=[],count=8,rx=g.width/2+14,ry=g.height/2+14;for(let i=0;i<count;i++){const angle=2*Math.PI*i/count-Math.PI/2,sid=uuid(),cx=g.x+g.width/2+Math.cos(angle)*rx,cy=g.y+g.height/2+Math.sin(angle)*ry;seats.push(sid);S.doc.objects.push({id:sid,type:'seat',label:String(i+1),seat_number:i+1,table_id:id,floor_id:f.id,geometry:{x:cx-7,y:cy-7,width:14,height:14,rotation:angle*180/Math.PI},style:{fill:'#536dfe'}})}object.seat_ids=seats;object.booking_mode='whole-table'}
+if(toolName==='general_admission'){object.capacity=100;object.accessible_capacity=0;object.min_per_order=1;object.max_per_order=100}
+if(toolName==='entrance'){object.entrance_type='gate';object.public_label=''}
+if(toolName==='booth'){object.booth_layout='inline';object.open_sides=1}
+S.doc.objects.push(object);S.selected=id;S.selectedIds=[id]}
 dirty();
 }
-function placeSeat(p){const f=floor();if(!f)return;const at=world(p);checkpoint();const id=uuid();S.doc.objects.push({id,type:'seat',label:'Seat '+(S.doc.objects.filter(x=>x.type==='seat').length+1),floor_id:f.id,geometry:{x:at.x,y:at.y,width:18,height:18,rotation:0}});S.selected=id;S.selectedIds=[id];dirty()}
+function placeSeat(p){const f=floor();if(!f){notice('Add a floor before placing a seat.',true);return}const at=world(p);checkpoint();const id=uuid();S.doc.objects.push({id,type:'seat',label:'Seat '+(S.doc.objects.filter(x=>x.type==='seat').length+1),floor_id:f.id,geometry:{x:at.x-9,y:at.y-9,width:18,height:18,rotation:0}});S.selected=id;S.selectedIds=[id];dirty()}
 function placeTable(p){const f=floor();if(!f){notice('Add a floor before placing a table.',true);return}const at=world(p),count=Math.max(2,Math.min(20,Number(prompt('Chairs around this table?','6'))||6)),w=90,h=70,rx=w/2+16,ry=h/2+16;checkpoint();const id=uuid(),seatIds=[];for(let i=0;i<count;i++){const a=(Math.PI*2*i/count)-Math.PI/2,sid=uuid();seatIds.push(sid);S.doc.objects.push({id:sid,type:'seat',label:String(i+1),seat_number:i+1,table_id:id,geometry:{x:at.x+w/2+Math.cos(a)*rx-7,y:at.y+h/2+Math.sin(a)*ry-7,width:14,height:14,rotation:a*180/Math.PI},floor_id:f.id,style:{fill:'#536dfe'}})}S.doc.objects.push({id,type:'table',label:'Table '+(S.doc.objects.filter(x=>x.type==='table').length+1),seat_ids:seatIds,floor_id:f.id,geometry:{x:at.x,y:at.y,width:w,height:h,rotation:0},style:{fill:'#d9e2ec',stroke:'#64748b'}});S.selected=id;S.selectedIds=[id];dirty()}
 function placeBooth(p){const f=floor();if(!f){notice('Add a floor before placing a booth.',true);return}const at=world(p);checkpoint();const id=uuid();S.doc.objects.push({id,type:'booth',label:'Booth '+(S.doc.objects.filter(x=>x.type==='booth').length+1),floor_id:f.id,booth_layout:'inline',open_sides:1,geometry:{x:at.x,y:at.y,width:120,height:80,rotation:0},style:{fill:'#fff1d6',stroke:'#b7791f'}});S.selected=id;S.selectedIds=[id];dirty()}
 function placeGeneralAdmission(p){const f=floor();if(!f){notice('Add a floor before placing a General Admission area.',true);return}const at=world(p),id=uuid(),count=S.doc.objects.filter(x=>x.type==='general_admission').length+1;checkpoint();S.doc.objects.push({id,type:'general_admission',label:'General Admission '+count,floor_id:f.id,capacity:100,accessible_capacity:0,min_per_order:1,max_per_order:100,entry_label:'',geometry:{x:at.x,y:at.y,width:180,height:120,rotation:0},style:{fill:'#e8f5e9',stroke:'#2e7d32'}});S.selected=id;S.selectedIds=[id];dirty()}
 function placeAisle(p){const f=floor();if(!f){notice('Add a floor before placing an aisle.',true);return}const at=world(p),id=uuid();checkpoint();S.doc.objects.push({id,type:'aisle',label:'Aisle '+(S.doc.objects.filter(x=>x.type==='aisle').length+1),floor_id:f.id,aisle_width:20,geometry:{x:at.x,y:at.y,width:100,height:20,rotation:0},style:{fill:'#e2e8f0',stroke:'#94a3b8'}});S.selected=id;S.selectedIds=[id];dirty()}
 function placeEntrance(p){const f=floor();if(!f){notice('Add a floor before placing an entrance.',true);return}const at=world(p),id=uuid();checkpoint();S.doc.objects.push({id,type:'entrance',label:'Entrance '+(S.doc.objects.filter(x=>x.type==='entrance').length+1),floor_id:f.id,entrance_type:'gate',public_label:'',geometry:{x:at.x,y:at.y,width:34,height:18,rotation:0},style:{fill:'#dbeafe',stroke:'#2563eb'}});S.selected=id;S.selectedIds=[id];dirty()}
-canvas.addEventListener('pointerdown',e=>{
-canvas.setPointerCapture(e.pointerId);const p=pos(e);
-if(S.tool==='brush_select'){S.drag={mode:'brush',start:p,last:p};render();return}
-if(S.tool==='seat_select'){const seat=hitSeat(p);if(!seat){notice('Tap directly on a seat or chair to select it.',true);return}S.selected=seat.id;S.selectedIds=[seat.id];tool('select');render();return}
-if(S.tool==='paint_category'){if(!S.activeCategoryId){notice('Choose a ticket category in the bottom bar first.',true);return}S.drag={mode:'paint_category',start:p,last:p,changed:new Set(),checkpointed:false};paintCategoryAt(p,S.drag);render();return}
-if(S.tool==='paint_seat_type'){S.drag={mode:'paint_seat_type',start:p,last:p,changed:new Set(),checkpointed:false};paintSeatTypeAt(p,S.drag);render();return}
-if(S.tool==='focal_point'){setFocalPoint(p);return}
-if(S.tool==='wayfinding'){
-if(S.activeWayfindingType==='step_free_route'){S.drag={mode:'draw',tool:'wayfinding',start:p,last:p};return}
-createWayfinding(p);return;
+function createToolAtDrop(type,p){
+if(type==='seat'){placeSeat(p);return}
+if(type==='label'){const f=floor();if(!f){notice('Add a floor before placing a label.',true);return}const at=world(p),id=uuid();checkpoint();S.doc.objects.push({id,type:'label',label:'New label',floor_id:f.id,geometry:{...at,width:0,height:0,rotation:0}});S.selected=id;S.selectedIds=[id];dirty();return}
+if(type==='wayfinding'){createWayfinding(p);return}
+if(type==='focal_point'){setFocalPoint(p);return}
+const sizes={section:[220,120],row:[175,12],stage:[180,70],table:[90,70],booth:[120,80],general_admission:[180,120],aisle:[100,24],entrance:[48,24]},size=sizes[type];if(!size)return;draw(p,{x:p.x+size[0]*S.scale,y:p.y+size[1]*S.scale},type);
 }
+function setupPaletteDragDrop(){
+const allowed=new Set(['section','row','seat','table','booth','general_admission','stage','aisle','entrance','wayfinding','label','focal_point']);
+root.querySelectorAll('.sc-tool[data-tool]').forEach(button=>{const type=button.dataset.tool;if(!allowed.has(type))return;button.draggable=true;button.addEventListener('dragstart',event=>{if(!event.dataTransfer)return;event.dataTransfer.setData('application/x-seatcanvas-tool',type);event.dataTransfer.setData('text/plain',type);event.dataTransfer.effectAllowed='copy'})});
+canvas.addEventListener('dragover',event=>{const types=Array.from(event.dataTransfer?.types||[]);if(types.includes('application/x-seatcanvas-tool')){event.preventDefault();if(event.dataTransfer)event.dataTransfer.dropEffect='copy'}});
+canvas.addEventListener('drop',event=>{const type=event.dataTransfer?.getData('application/x-seatcanvas-tool')||'';if(!allowed.has(type))return;event.preventDefault();createToolAtDrop(type,pos(event))});
+}
+function checkpointGesture(g){if(!g.checkpointed){checkpoint();g.checkpointed=true}}
+function cancelCanvasGesture(){const g=S.drag;S.drag=null;S.pointerSession=null;if(g?.changed&&!['pan','marquee','brush'].includes(g.mode))dirty()}
+function finishCanvasPointer(e,cancelled=false){
+const session=S.pointerSession;if(!session||session.pointerId!==e.pointerId)return;
+const g=S.drag,end=pos(e);S.drag=null;
+if(g){
+if(!cancelled&&g.mode==='draw'){if(g.tool==='wayfinding')createWayfinding(g.start,end);else draw(g.start,end,g.tool)}
+else if(!cancelled&&g.mode==='brush')selectBrushRect(g.start,end);
+else if(!cancelled&&g.mode==='marquee'){
+if(session.moved){
+const a=world(g.start),b=world(end),rect=interaction?.normalizeRect(a,b,0)||{x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),width:Math.abs(a.x-b.x),height:Math.abs(a.y-b.y)},ids=[];
+[...S.doc.sections,...objects()].forEach(item=>{const bounds=interaction?.geometryBounds(item.geometry||{});if(bounds&&interaction?.intersectsRect(rect,bounds))ids.push(item.id)});
+S.selectedIds=ids;S.selected=ids[ids.length-1]||null;
+}else{S.selected=null;S.selectedIds=[]}render();
+}
+else if((g.mode==='paint_category'||g.mode==='paint_seat_type')&&g.changed?.size)dirty();
+else if(g.changed&&!['pan','marquee','brush'].includes(g.mode))dirty();
+}
+S.pointerSession=null;try{if(canvas.hasPointerCapture?.(e.pointerId))canvas.releasePointerCapture(e.pointerId)}catch(error){}
+if(cancelled&&g?.mode==='draw')notice('Drawing was cancelled.');
+}
+canvas.addEventListener('pointerdown',e=>{
+if((e.button!==0&&e.button!==1)||e.isPrimary===false||S.pointerSession)return;
+const p=pos(e);S.pointerSession=interaction?.beginPointerSession(e.pointerId,p)||{pointerId:e.pointerId,start:p,last:p,moved:false};
+try{canvas.setPointerCapture?.(e.pointerId)}catch(error){}if(e.cancelable)e.preventDefault();
+if(e.button===1||S.tool==='pan'){S.drag={mode:'pan',last:p,changed:false};return}
+if(S.tool==='brush_select'){S.drag={mode:'brush',start:p,last:p};return}
+if(S.tool==='seat_select'){const seat=hitSeat(p);if(!seat){notice('Tap directly on a seat or chair to select it.',true);return}S.selected=seat.id;S.selectedIds=[seat.id];tool('select');render();return}
+if(S.tool==='paint_category'){if(!S.activeCategoryId){notice('Choose a ticket category in the bottom bar first.',true);return}S.drag={mode:'paint_category',start:p,last:p,changed:new Set(),checkpointed:false};paintCategoryAt(p,S.drag);return}
+if(S.tool==='paint_seat_type'){S.drag={mode:'paint_seat_type',start:p,last:p,changed:new Set(),checkpointed:false};paintSeatTypeAt(p,S.drag);return}
+if(S.tool==='focal_point'){setFocalPoint(p);return}
+if(S.tool==='wayfinding'){if(S.activeWayfindingType==='step_free_route'){S.drag={mode:'draw',tool:'wayfinding',start:p,last:p,changed:false};return}createWayfinding(p);return}
 if(S.tool==='select'){
 const section=S.doc.sections.find(x=>x.id===S.selected);
 if(section&&Array.isArray(section.geometry?.cutouts)){
 const g=section.geometry,wp=world(p);
-if(S.cutoutSectionId===section.id&&Number.isInteger(S.cutoutIndex)&&g.cutouts[S.cutoutIndex]){const selectedCutout=g.cutouts[S.cutoutIndex],handle=cutoutHandleAt(p,selectedCutout,g);if(handle){checkpoint();S.drag={mode:'cutout-resize',sectionId:section.id,index:S.cutoutIndex,handle,start:wp,original:copy(selectedCutout)};return}}
-const index=g.cutouts.findIndex(c=>polygonGeometry?.pointInSectionCutout(wp.x,wp.y,c,g));
-if(index>=0){
-S.cutoutIndex=index;S.cutoutSectionId=section.id;checkpoint();
-S.drag={mode:'cutout-move',sectionId:section.id,index,start:wp,original:copy(g.cutouts[index])};
-return;
+if(S.cutoutSectionId===section.id&&Number.isInteger(S.cutoutIndex)&&g.cutouts[S.cutoutIndex]){const cut=g.cutouts[S.cutoutIndex],handle=cutoutHandleAt(p,cut,g);if(handle){S.drag={mode:'cutout-resize',sectionId:section.id,index:S.cutoutIndex,handle,start:wp,original:copy(cut),checkpointed:false,changed:false};return}}
+const index=g.cutouts.findIndex(c=>polygonGeometry?.pointInSectionCutout(wp.x,wp.y,c,g));if(index>=0){S.cutoutIndex=index;S.cutoutSectionId=section.id;S.drag={mode:'cutout-move',sectionId:section.id,index,start:wp,original:copy(g.cutouts[index]),checkpointed:false,changed:false};return}
 }
+const target=transformTarget();
+if(target){const handle=transformHandleAt(p,target);if(handle){const geometry=copy(target.geometry),bounds=transformBounds(target),center=screen({x:bounds.x+bounds.width/2,y:bounds.y+bounds.height/2}),linked=target.type==='row'||target.type==='table'?(target.seat_ids||[]).map(id=>{const seat=S.doc.objects.find(x=>x.id===id);return seat?{id,geometry:copy(seat.geometry)}:null}).filter(Boolean):[];S.drag={mode:handle==='rotate'?'rotate':'resize',id:target.id,handle,start:{geometry,pointerAngle:Math.atan2(p.y-center.y,p.x-center.x)},startBounds:bounds,linkedSeats:linked,checkpointed:false,changed:false};return}}
 }
-const target=transformTarget();if(target){const handle=transformHandleAt(p,target);if(handle){const g=copy(target.geometry),b=transformBounds(target),center=screen({x:b.x+b.width/2,y:b.y+b.height/2});checkpoint();S.drag={mode:handle==='rotate'?'rotate':'resize',id:target.id,handle,start:{geometry:g,pointerAngle:Math.atan2(p.y-center.y,p.x-center.x)}};return}}
-}
-if(['select','edit_points'].includes(S.tool)&&selectedPolygon()){
-const vi=polygonVertexAt(p);if(vi>=0){S.vertexIndex=vi;checkpoint();S.drag={mode:'vertex',index:vi};render();return}
-}
-if(S.tool==='edit_points'){
-const item=hit(p);
-if(item&&!item.type&&Array.isArray(item.geometry?.points)){S.selected=item.id;S.selectedIds=[item.id];S.vertexIndex=null;render();notice('Polygon selected. Drag a vertex handle or insert/delete a vertex in the inspector.');return}
-notice('Select a polygon section to edit its vertices.',true);return;
-}
+if(['select','edit_points'].includes(S.tool)&&selectedPolygon()){const vi=polygonVertexAt(p);if(vi>=0){S.vertexIndex=vi;S.drag={mode:'vertex',index:vi,checkpointed:false,changed:false};render();return}}
+if(S.tool==='edit_points'){const item=hit(p);if(item&&!item.type&&Array.isArray(item.geometry?.points)){S.selected=item.id;S.selectedIds=[item.id];S.vertexIndex=null;render();notice('Polygon selected. Drag a vertex handle or insert/delete a vertex in the inspector.');return}notice('Select a polygon section to edit its vertices.',true);return}
 if(S.tool==='polygon'){if(e.detail>1){finishPolygon();return}S.polygonPoints.push(p);render();return}
-if(S.tool==='pan'||e.button===1){S.drag={mode:'pan',last:p};return}
-if(['section','stage'].includes(S.tool)){S.drag={mode:'draw',start:p,last:p};return}
-if(S.tool==='row'){placeRow(p);return}
+if(['section','stage','row','table','booth','general_admission','aisle','entrance'].includes(S.tool)){S.drag={mode:'draw',tool:S.tool,start:p,last:p,changed:false};return}
 if(S.tool==='seat'){placeSeat(p);return}
-if(S.tool==='table'){placeTable(p);return}
-if(S.tool==='booth'){placeBooth(p);return}
-if(S.tool==='general_admission'){placeGeneralAdmission(p);return}
-if(S.tool==='aisle'){placeAisle(p);return}
-if(S.tool==='entrance'){placeEntrance(p);return}
-if(S.tool==='label'){const f=floor();if(!f)return;checkpoint();const id=uuid();S.doc.objects.push({id,type:'label',label:'New label',floor_id:f.id,geometry:{...world(p),width:0,height:0,rotation:0}});S.selected=id;dirty();return}
-const o=hit(p);if(e.shiftKey&&o){const ids=S.selectedIds.slice(),at=ids.indexOf(o.id);if(at>=0)ids.splice(at,1);else ids.push(o.id);S.selectedIds=ids;S.selected=ids[ids.length-1]||null;render();return}
-if(o&&S.selectedIds.includes(o.id)&&S.selectedIds.length>1){checkpoint();S.selected=o.id;S.drag={mode:'move-group',last:world(p),ids:S.selectedIds.slice()}}
-else if(o){S.selected=o.id;S.selectedIds=[o.id];S.vertexIndex=null;checkpoint();S.drag={mode:'move',last:world(p),id:o.id}}
+if(S.tool==='label'){const f=floor();if(!f){notice('Add a floor before placing a label.',true);return}checkpoint();const id=uuid();S.doc.objects.push({id,type:'label',label:'New label',floor_id:f.id,geometry:{...world(p),width:0,height:0,rotation:0}});S.selected=id;S.selectedIds=[id];dirty();return}
+const object=hit(p);
+if(e.shiftKey&&object){const ids=S.selectedIds.slice(),index=ids.indexOf(object.id);if(index>=0)ids.splice(index,1);else ids.push(object.id);S.selectedIds=ids;S.selected=ids[ids.length-1]||null;render();return}
+if(object&&S.selectedIds.includes(object.id)&&S.selectedIds.length>1){S.selected=object.id;S.drag={mode:'move-group',last:world(p),ids:S.selectedIds.slice(),checkpointed:false,changed:false}}
+else if(object){S.selected=object.id;S.selectedIds=[object.id];S.vertexIndex=null;S.drag={mode:'move',last:world(p),id:object.id,checkpointed:false,changed:false}}
 else{S.selected=null;S.selectedIds=[];S.drag={mode:'marquee',start:p,last:p}}
-render()
+render();
 });
-canvas.addEventListener('pointermove',e=>{if(!S.drag)return;const p=pos(e);if(S.drag.mode==='cutout-move'||S.drag.mode==='cutout-resize'){
-const section=S.doc.sections.find(x=>x.id===S.drag.sectionId),cutout=section?.geometry?.cutouts?.[S.drag.index];
-if(section&&cutout){
-const q=world(p),origin=S.drag.start,original=S.drag.original,dx=(q.x-origin.x)/Number(section.geometry.width),dy=(q.y-origin.y)/Number(section.geometry.height);
-const candidate=S.drag.mode==='cutout-resize'?resizeCutoutFromPointer(original,section.geometry,S.drag.handle,origin,q):{...original,x:Math.max(0,Math.min(1-original.width,original.x+dx)),y:Math.max(0,Math.min(1-original.height,original.y+dy))};
-const holes=section.geometry.cutouts.map((item,i)=>i===S.drag.index?candidate:item);
-const valid=polygonGeometry?.cutoutsValid?.(holes);
-const seats=S.doc.objects.filter(o=>o.type==='seat'&&String(o.section_id||'').toLowerCase()===String(section.id).toLowerCase());
-const clear=!seats.some(seat=>polygonGeometry?.seatFootprintIntersectsCutout?.(seat.geometry,candidate,section.geometry));
-if(valid?.ok&&clear){Object.assign(cutout,candidate);S.dirty=true;render()}
+canvas.addEventListener('pointermove',e=>{
+const p=pos(e),next=interaction?.updatePointerSession(S.pointerSession,e.pointerId,p);if(!next)return;S.pointerSession=next;
+const g=S.drag;if(!g)return;
+if(g.mode==='cutout-move'||g.mode==='cutout-resize'){
+const section=S.doc.sections.find(x=>x.id===g.sectionId),cut=section?.geometry?.cutouts?.[g.index];
+if(section&&cut&&next.moved){const q=world(p),dx=(q.x-g.start.x)/Number(section.geometry.width),dy=(q.y-g.start.y)/Number(section.geometry.height),candidate=g.mode==='cutout-resize'?resizeCutoutFromPointer(g.original,section.geometry,g.handle,g.start,q):{...g.original,x:Math.max(0,Math.min(1-g.original.width,g.original.x+dx)),y:Math.max(0,Math.min(1-g.original.height,g.original.y+dy))},holes=section.geometry.cutouts.map((item,i)=>i===g.index?candidate:item),valid=polygonGeometry?.cutoutsValid?.(holes),seats=S.doc.objects.filter(o=>o.type==='seat'&&String(o.section_id||'').toLowerCase()===String(section.id).toLowerCase()),clear=!seats.some(seat=>polygonGeometry?.seatFootprintIntersectsCutout?.(seat.geometry,candidate,section.geometry));if(valid?.ok&&clear&&JSON.stringify(candidate)!==JSON.stringify(cut)){checkpointGesture(g);Object.assign(cut,candidate);g.changed=true;S.dirty=true;render()}}
+}else if(g.mode==='resize'||g.mode==='rotate'){
+if(!next.moved)return;const o=S.doc.objects.find(x=>x.id===g.id)||S.doc.sections.find(x=>x.id===g.id);if(o){checkpointGesture(g);if(g.mode==='resize'){applyResize(o,{geometry:g.start.geometry},g.handle,p);if(g.linkedSeats.length){const newBounds=transformBounds(o);g.linkedSeats.forEach(entry=>{const seat=S.doc.objects.find(x=>x.id===entry.id);if(seat){const resized=interaction?.resizeLinkedGeometry(entry.geometry,g.startBounds,newBounds);if(resized)seat.geometry=resized}})}}else applyRotation(o,{geometry:g.start.geometry,pointerAngle:g.start.pointerAngle},p);g.changed=true;S.dirty=true;render()}
+}else if(g.mode==='vertex'){
+if(!next.moved)return;const o=selectedPolygon();if(o){const point=world(p),old=o.geometry.points[g.index];if(old.x!==point.x||old.y!==point.y){checkpointGesture(g);o.geometry.points[g.index]=point;S.vertexIndex=g.index;updatePolygonBounds(o);g.changed=true;S.dirty=true;render()}}
+}else if(g.mode==='pan'){if(!next.moved)return;S.offset.x+=p.x-g.last.x;S.offset.y+=p.y-g.last.y;g.last=p;g.changed=true;render()}
+else if(g.mode==='draw'){g.last=p;if(next.moved){render();ctx.save();ctx.strokeStyle='#536dfe';ctx.setLineDash([5,3]);if(g.tool==='row'){ctx.beginPath();ctx.moveTo(g.start.x,g.start.y);ctx.lineTo(p.x,p.y);ctx.stroke()}else ctx.strokeRect(Math.min(g.start.x,p.x),Math.min(g.start.y,p.y),Math.abs(p.x-g.start.x),Math.abs(p.y-g.start.y));ctx.restore()}}
+else if(g.mode==='marquee'||g.mode==='brush'){g.last=p;render()}
+else if(g.mode==='paint_category'){paintCategoryAt(p,g);g.last=p;render()}
+else if(g.mode==='paint_seat_type'){paintSeatTypeAt(p,g);g.last=p;render()}
+else if(g.mode==='move'||g.mode==='move-group'){
+if(!next.moved)return;const q=world(p),dx=q.x-g.last.x,dy=q.y-g.last.y;if(Math.abs(dx)+Math.abs(dy)<.0001)return;checkpointGesture(g);
+const roots=g.mode==='move-group'?g.ids:[g.id],moving=new Set(roots);
+roots.forEach(id=>{const base=S.doc.objects.find(x=>x.id===id)||S.doc.sections.find(x=>x.id===id);if(base?.type==='row'||base?.type==='table')(base.seat_ids||[]).forEach(seatId=>moving.add(seatId));if(!base?.type)S.doc.objects.filter(child=>child.section_id===id).forEach(child=>{moving.add(child.id);if(child.type==='row')(child.seat_ids||[]).forEach(seatId=>moving.add(seatId))})});
+moving.forEach(id=>{const item=S.doc.objects.find(x=>x.id===id)||S.doc.sections.find(x=>x.id===id);if(item?.geometry){item.geometry.x+=dx;item.geometry.y+=dy;if(Array.isArray(item.geometry.points))item.geometry.points.forEach(point=>{point.x+=dx;point.y+=dy})}});
+g.last=q;g.changed=true;S.dirty=true;render();
 }
-}else if(S.drag.mode==='resize'||S.drag.mode==='rotate'){const o=S.doc.objects.find(x=>x.id===S.drag.id)||S.doc.sections.find(x=>x.id===S.drag.id);if(o){const start={geometry:S.drag.start.geometry};if(S.drag.mode==='resize')applyResize(o,start,S.drag.handle,p);else applyRotation(o,start,p);S.dirty=true;render()}}else if(S.drag.mode==='vertex'){const o=selectedPolygon();if(o){o.geometry.points[S.drag.index]=world(p);S.vertexIndex=S.drag.index;updatePolygonBounds(o);S.dirty=true;render()}}else if(S.drag.mode==='pan'){S.offset.x+=p.x-S.drag.last.x;S.offset.y+=p.y-S.drag.last.y;S.drag.last=p;render()}else if(S.drag.mode==='draw'){S.drag.last=p;render();ctx.save();ctx.strokeStyle='#536dfe';ctx.setLineDash([5,3]);ctx.strokeRect(Math.min(S.drag.start.x,p.x),Math.min(S.drag.start.y,p.y),Math.abs(p.x-S.drag.start.x),Math.abs(p.y-S.drag.start.y));ctx.restore()}else if(S.drag.mode==='marquee'||S.drag.mode==='brush'){S.drag.last=p;render()}else if(S.drag.mode==='paint_category'){paintCategoryAt(p,S.drag);S.drag.last=p;render()}else if(S.drag.mode==='paint_seat_type'){paintSeatTypeAt(p,S.drag);S.drag.last=p;render()}else if(S.drag.mode==='move'||S.drag.mode==='move-group'){const q=world(p),dx=q.x-S.drag.last.x,dy=q.y-S.drag.last.y,roots=S.drag.mode==='move-group'?S.drag.ids:[S.drag.id],moving=new Set(roots);roots.forEach(id=>{const rootObj=S.doc.objects.find(x=>x.id===id)||S.doc.sections.find(x=>x.id===id);if(rootObj?.type==='row'||rootObj?.type==='table')(rootObj.seat_ids||[]).forEach(x=>moving.add(x));if(!rootObj?.type)S.doc.objects.filter(x=>x.section_id===id).forEach(child=>{moving.add(child.id);if(child.type==='row')(child.seat_ids||[]).forEach(x=>moving.add(x))})});moving.forEach(id=>{const item=S.doc.objects.find(x=>x.id===id)||S.doc.sections.find(x=>x.id===id);if(item?.geometry){item.geometry.x+=dx;item.geometry.y+=dy;if(Array.isArray(item.geometry.points))item.geometry.points.forEach(pt=>{pt.x+=dx;pt.y+=dy})}});S.drag.last=q;S.dirty=true;render()}});
-canvas.addEventListener('pointerup',e=>{if(!S.drag)return;const d=S.drag;S.drag=null;if((d.mode==='resize'||d.mode==='rotate'||d.mode==='vertex'||d.mode==='cutout-move'||d.mode==='cutout-resize')&&S.dirty)dirty();else if(d.mode==='draw'){if(d.tool==='wayfinding')createWayfinding(d.start,pos(e));else draw(d.start,pos(e))}else if(d.mode==='brush')selectBrushRect(d.start,pos(e));else if((d.mode==='paint_category'||d.mode==='paint_seat_type')&&d.changed.size)dirty();else if(d.mode==='marquee'){const a=world(d.start),b=world(pos(e)),x1=Math.min(a.x,b.x),x2=Math.max(a.x,b.x),y1=Math.min(a.y,b.y),y2=Math.max(a.y,b.y),ids=[];[...S.doc.sections,...objects()].forEach(item=>{const g=item.geometry||{};if(g.x>=x1&&g.x<=x2&&(g.y>=y1&&g.y<=y2))ids.push(item.id)});S.selectedIds=ids;S.selected=ids[ids.length-1]||null;render()}else if((d.mode==='move'||d.mode==='move-group')&&S.dirty)dirty()});
+});
+canvas.addEventListener('pointerup',e=>finishCanvasPointer(e,false));
+canvas.addEventListener('pointercancel',e=>finishCanvasPointer(e,true));
+canvas.addEventListener('lostpointercapture',e=>finishCanvasPointer(e,true));
+
 canvas.addEventListener('wheel',e=>{e.preventDefault();const p=pos(e),before=world(p);S.scale=Math.max(.12,Math.min(3,S.scale*(e.deltaY<0?1.1:.9)));S.offset={x:p.x-before.x*S.scale,y:p.y-before.y*S.scale};render()},{passive:false});
 canvas.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;const o=selected();if(!o?.geometry)return;e.preventDefault();checkpoint();const n=e.shiftKey?10:1;o.geometry.x+=e.key==='ArrowLeft'?-n:e.key==='ArrowRight'?n:0;o.geometry.y+=e.key==='ArrowUp'?-n:e.key==='ArrowDown'?n:0;dirty()});
 async function save(){if(!S.dirty||S.saving||!S.id||S.conflict)return;S.saving=true;status('Saving…');try{const r=await api('charts/'+S.id+'/draft',{method:'POST',body:JSON.stringify({title:$('sc-chart-title').value,document:S.doc,expected_draft_revision_id:S.rev})});S.rev=r.revision_id;S.dirty=false;status('All changes saved','saved')}catch(e){if(e.status===409){S.conflict=true;status('Save conflict','error');notice(cfg.strings?.conflict||'Reload the latest draft.',true)}else{status('Save failed','error');notice(e.message,true)}}finally{S.saving=false}}
@@ -772,7 +772,7 @@ const header=document.createElement('header');header.className='sc-command-heade
 const title=document.createElement('strong');title.id='sc-command-title';title.textContent='Editor help';
 const close=document.createElement('button');close.type='button';close.className='button';close.textContent='Close';close.setAttribute('aria-label','Close editor help');close.onclick=closeCommandDialog;
 header.append(title,close);
-const input=document.createElement('input');input.id='sc-command-input';input.type='search';input.placeholder='Search tools and actions…';input.autocomplete='off';input.className='sc-command-search';
+const input=document.createElement('input');input.id='sc-command-input';input.type='search';input.placeholder='Search tools and actions…';input.autocomplete='off';input.className='sc-command-search';input.addEventListener('input',e=>renderCommandList(e.target.value));
 const list=document.createElement('div');list.id='sc-command-list';list.className='sc-command-list';
 const footer=document.createElement('p');footer.className='sc-command-footer';footer.textContent='Esc to close · Ctrl+K to search · ? for shortcuts';
 panel.append(header,input,list,footer);overlay.append(panel);
@@ -820,7 +820,7 @@ function openCommandSearch(){openCommandDialog('search')}
 $('sc-validation-chip').onclick=()=>{const v=validateChart(),lines=[...v.errors.map(x=>'ERROR: '+x),...v.warnings.map(x=>'WARNING: '+x)];notice(lines.length?lines.slice(0,5).join(' ')+(lines.length>5?' And '+(lines.length-5)+' more.':''):'No validation issues found.');};$('sc-manage-floor').onclick=manageFloorZone;$('sc-undo').onclick=undo;$('sc-redo').onclick=redo;$('sc-save').onclick=save;$('sc-publish').onclick=publish;$('sc-new-chart').onclick=createChart;$('sc-add-floor').onclick=addFloor;$('sc-fit').onclick=()=>S.doc&&fit();$('sc-zoom-in').onclick=()=>{S.scale=Math.min(3,S.scale*1.2);render()};$('sc-zoom-out').onclick=()=>{S.scale=Math.max(.12,S.scale/1.2);render()};$('sc-chart-select').onchange=e=>load(e.target.value);
 $('sc-duplicate').onclick=()=>{const o=selected();if(!o)return;checkpoint();const c=copy(o);c.id=uuid();if(c.type==='row'||c.type==='table'){const ids=[];(c.seat_ids||[]).forEach(old=>{const s=S.doc.objects.find(x=>x.id===old);if(s){const n=copy(s);n.id=uuid();if(c.type==='row')n.row_id=c.id;if(c.type==='table')n.table_id=c.id;n.geometry.x+=30;ids.push(n.id);S.doc.objects.push(n)}});c.seat_ids=ids}if(c.geometry){c.geometry.x+=30;if(!c.type&&Array.isArray(c.geometry.points))c.geometry.points.forEach(pt=>{pt.x+=30})}(o.type?S.doc.objects:S.doc.sections).push(c);S.selected=c.id;dirty()};
 $('sc-delete').onclick=()=>{const o=selected();if(!o||!confirm('Delete selected item?'))return;checkpoint();if(!o.type){const children=S.doc.objects.filter(x=>x.section_id===o.id),ids=new Set([o.id,...children.map(x=>x.id)]);children.forEach(x=>(x.seat_ids||[]).forEach(id=>ids.add(id)));S.doc.objects=S.doc.objects.filter(x=>!ids.has(x.id));S.doc.sections=S.doc.sections.filter(x=>x.id!==o.id)}else if(o.type==='row'||o.type==='table'){const ids=new Set([o.id,...(o.seat_ids||[])]);S.doc.objects=S.doc.objects.filter(x=>!ids.has(x.id))}else{if(o.type==='seat'){S.doc.objects.filter(x=>x.type==='row').forEach(row=>{row.seat_ids=(row.seat_ids||[]).filter(id=>id!==o.id)})}S.doc.objects=S.doc.objects.filter(x=>x.id!==o.id)}S.selected=null;S.selectedIds=[];dirty()};
-$('sc-chart-title').onchange=()=>{if(S.doc){checkpoint();S.doc.chart.title=$('sc-chart-title').value;dirty()}};document.querySelectorAll('.sc-tool').forEach(b=>b.onclick=()=>tool(b.dataset.tool));$('sc-help-shortcuts').onclick=openHelp;$('sc-quick-search').onclick=openCommandSearch;$('sc-command-input').addEventListener('input',e=>renderCommandList(e.target.value));
+$('sc-chart-title').onchange=()=>{if(S.doc){checkpoint();S.doc.chart.title=$('sc-chart-title').value;dirty()}};document.querySelectorAll('.sc-tool').forEach(b=>b.onclick=()=>tool(b.dataset.tool));$('sc-help-shortcuts').onclick=openHelp;$('sc-quick-search').onclick=openCommandSearch;
 document.addEventListener('keydown',e=>{
 const dialog=$('sc-command-dialog');
 if(e.key==='Escape'&&dialog&&!dialog.hidden){e.preventDefault();closeCommandDialog();return}
@@ -849,5 +849,5 @@ if(e.key.toLowerCase()==='k'){e.preventDefault();notice('Trace from my plan requ
 });
 document.addEventListener('keyup',e=>{if(e.code==='Space'&&S.spacePanTool!==null){const previous=S.spacePanTool;S.spacePanTool=null;tool(previous)}});
 window.addEventListener('blur',()=>{if(S.spacePanTool!==null){const previous=S.spacePanTool;S.spacePanTool=null;tool(previous)}});
-function resize(){const r=canvas.getBoundingClientRect(),d=Math.max(1,Math.min(2,devicePixelRatio||1));canvas.width=Math.round(r.width*d);canvas.height=Math.round(r.height*d);ctx.setTransform(d,0,0,d,0,0);render()}window.addEventListener('resize',resize);resize();loadList();
+function resize(){const r=canvas.getBoundingClientRect(),d=Math.max(1,Math.min(2,devicePixelRatio||1)),width=Math.round(r.width*d),height=Math.round(r.height*d);if(canvas.width!==width)canvas.width=width;if(canvas.height!==height)canvas.height=height;ctx.setTransform(d,0,0,d,0,0);if(S.doc)fit();else render()}let resizeFrame=0;if(typeof ResizeObserver!=='undefined'&&canvas.parentElement){const canvasResizeObserver=new ResizeObserver(()=>{if(resizeFrame)cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(()=>{resizeFrame=0;resize()})});canvasResizeObserver.observe(canvas.parentElement)}window.addEventListener('resize',resize);window.addEventListener('blur',cancelCanvasGesture);resize();setupPaletteDragDrop();loadList();
 })();
