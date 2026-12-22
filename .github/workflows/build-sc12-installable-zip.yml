@@ -1,0 +1,55 @@
+name: Build SC-12 installable SeatCanvas ZIP
+
+on:
+  push:
+    branches:
+      - feature/sc-12-structure-keyboard-navigation
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Assemble and verify SC-12 WordPress plugin ZIP
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the SC-12 source
+        uses: actions/checkout@v4
+
+      - name: Assemble installable plugin directory
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist/seatcanvas/assets
+          cp seatcanvas.php dist/seatcanvas/
+          cp -R includes dist/seatcanvas/
+          cp -R assets/editor assets/buyer dist/seatcanvas/assets/
+          printf 'SeatCanvas version: 0.1.2\nSource commit: %s\n' "$GITHUB_SHA" > dist/seatcanvas/BUILD.txt
+          test -f dist/seatcanvas/seatcanvas.php
+          test -f dist/seatcanvas/includes/class-seatcanvas.php
+          test -f dist/seatcanvas/assets/editor/seatcanvas-editor.js
+          test -f dist/seatcanvas/assets/editor/seatcanvas-structure.js
+          test -f dist/seatcanvas/assets/buyer/seatcanvas-buyer.mjs
+          test -f dist/seatcanvas/assets/buyer/seatcanvas-buyer-3d.mjs
+          test -f dist/seatcanvas/assets/buyer/vendor/three.module.js
+          find dist/seatcanvas -type f -print | sort
+
+      - name: Validate PHP syntax in packaged plugin
+        run: find dist/seatcanvas -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Create and verify installable ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          zip -qr seatcanvas-wordpress-plugin-sc12.zip seatcanvas
+          unzip -t seatcanvas-wordpress-plugin-sc12.zip
+          unzip -l seatcanvas-wordpress-plugin-sc12.zip
+
+      - name: Upload installable plugin ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: seatcanvas-wordpress-plugin-sc12
+          path: dist/seatcanvas-wordpress-plugin-sc12.zip
+          if-no-files-found: error
+          retention-days: 7
