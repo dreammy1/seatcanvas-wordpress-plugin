@@ -1,22 +1,30 @@
 # Next coding task: SC-11 editor validation and interaction QA
 
-**Current implementation:** SC-10 canonical Structure panel is in review on its own stacked feature branch.
+**Current implementation:** SC-10 canonical Structure panel is in review. SC-09 remains the prerequisite interaction repair branch. Both PRs remain draft and unmerged pending acceptance.
 
-## SC-10 delivered
+## SC-11 automated browser coverage
 
-- Toolbar Structure button opens/closes a dedicated hierarchy panel beside the canvas.
-- The tree is derived from the canonical chart document only: floors, zones, sections and object records.
-- Rows and tables own their referenced/related seat children in the tree, without duplicating seat nodes.
-- Unzoned sections, orphaned containers and objects without a matching floor remain visible under an Unassigned floor group.
-- Tree rows are rebuilt after document mutations; canvas selection synchronizes the highlighted tree item.
-- Selecting a floor or zone switches the canvas floor; selecting a section/object selects it on canvas and changes to the Select tool.
-- Panel supports disclosure controls, keyboard focus, Escape-to-close and responsive layout.
+A disposable WordPress Playground + Chromium test suite is being added to the repository. It must verify:
 
-## Next validation gate
+- The plugin activates in a fresh WordPress instance without LatePoint.
+- The editor loads and can create a chart through its authenticated REST route.
+- A real canvas pointer drag moves a section and autosaves the canonical geometry.
+- A real canvas drag creates a row and linked seats.
+- The Structure tree reflects floors, zones, sections, rows and seat children from the saved chart document.
+- Canvas seat selection is highlighted in the tree; tree row selection updates the editor selection.
+- Linked seats appear only once beneath their owning row.
+- Structure panel remains available at desktop, tablet and phone viewport widths and Escape closes it.
 
-- Install the SC-10 package on a disposable WordPress staging site.
-- Verify new/delete/duplicate/rename/floor-zone assignment operations immediately update the tree.
-- Verify canvas click, multi-selection and tree click keep highlights synchronized across floors.
-- Verify row/table seats appear only beneath their owning row/table.
-- Verify the panel works at desktop, tablet and mobile widths and does not cover the canvas controls.
-- Do not merge until browser acceptance is recorded.
+## Required validation gates
+
+1. GitHub Actions must pass the existing PHP/JavaScript/Node/Composer checks.
+2. The WordPress Playground + Chromium browser suite must pass on the SC-11 branch.
+3. The installable SC-10 plugin must still be installed and tested on a disposable real WordPress staging site. Verify draw, drop, select, move, resize, undo/redo, touch and Structure add/rename/duplicate/delete/floor-zone updates.
+4. Record the browser, viewport and WordPress runtime evidence in a QA report. Mobile/tablet, keyboard and screen-reader checks must be stated separately.
+5. Keep PR #12 and PR #13 draft/unmerged until the real staging acceptance checklist is complete. A passing Playground test does not replace hosted-staging or device testing.
+
+## Safeguards
+
+- No production WordPress edits or live deployment.
+- No booking/payment integration or LatePoint dependency.
+- Do not push directly to main or merge any PR without explicit project-manager approval.
