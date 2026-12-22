@@ -46,11 +46,15 @@ export function buildBuyerModel(document) {
     (document.pluginExtensions?.sections3D || []).map((entry) => [String(entry.sectionId), entry])
   );
   const seatAttributes = document.pluginExtensions?.seatAttributes || {};
-  const categoryDefinitions = Array.isArray(document.categories) ? document.categories.filter((category) => category && typeof category.id === "string" && typeof category.name === "string") : [];
+  const categoryDefinitions = Array.isArray(document.categories) ? document.categories.filter((category) => category && typeof category.id === "string" && typeof category.name === "string" && category.buyer_visible !== false && category.buyerVisible !== false) : [];
   const categoryById = new Map(categoryDefinitions.map((category) => [String(category.id), category]));
   const visibleSeats = objects.filter((item) => item.type === "seat" && item.visible !== false);
-  const categoryOrder = categoryDefinitions.map((category) => String(category.id));
-  const categorySeen = new Set(categoryOrder);
+  const categoryOrder = [];
+  const categorySeen = new Set();
+  categoryDefinitions.forEach((category) => {
+    const id = String(category.id);
+    if (!categorySeen.has(id)) { categorySeen.add(id); categoryOrder.push(id); }
+  });
   const seats = visibleSeats.map((seat) => {
     const row = rowById.get(String(seat.row_id)) || null;
     const section = sectionById.get(String(seat.section_id)) || null;
