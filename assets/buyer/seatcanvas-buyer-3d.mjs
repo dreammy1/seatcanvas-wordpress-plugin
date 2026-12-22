@@ -74,6 +74,16 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   rimLight.position.set(30, 22, -45);
   scene.add(rimLight);
 
+
+
+  const width = Math.max(1, Number(model.chart?.width || 1600));
+  const height = Math.max(1, Number(model.chart?.height || 1000));
+  const scale = model.chart?.unit === "m" ? 1 : 100 / Math.max(width, height);
+  const centerX = width / 2;
+  const centerY = height / 2;
+  const worldWidth = width * scale;
+  const worldDepth = height * scale;
+
   const ceilingGroup = new THREE.Group();
   const ceilingRadius = Math.max(32, Math.max(worldWidth, worldDepth) * 0.72);
   const ceiling = new THREE.Mesh(
@@ -98,20 +108,14 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   });
   ceilingGroup.visible = false;
   scene.add(ceilingGroup);
-
-  const width = Math.max(1, Number(model.chart?.width || 1600));
-  const height = Math.max(1, Number(model.chart?.height || 1000));
-  const scale = model.chart?.unit === "m" ? 1 : 100 / Math.max(width, height);
-  const centerX = width / 2;
-  const centerY = height / 2;
-  const worldWidth = width * scale;
-  const worldDepth = height * scale;
   const maxDimension = Math.max(worldWidth, worldDepth);
   const target = new THREE.Vector3(0, 0, 0);
   let yaw = Math.PI * 0.22;
   let pitch = 0.78;
   let distance = maxDimension * 1.38 + 16;
   let viewSeatId = null;
+  let activeFloorId = null;
+  let accessibleOnly = false;
   let animationFrame = 0;
   let disposed = false;
   const seatWorld = new Map();
@@ -125,7 +129,8 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
 
   function sectionElevation(section) {
     const settings = section.settings3D || {};
-    return Math.max(0, Number(settings.frontElevationM || 0)) + clamp(Number(settings.tier || 0), 0, 3) * 1.25;
+    const floorElevation = Number(model.floorById?.get(String(section.floor_id))?.elevation || 0);
+    return floorElevation + Math.max(0, Number(settings.frontElevationM || 0)) + clamp(Number(settings.tier || 0), 0, 3) * 1.25;
   }
 
   const floorMaterial = new THREE.MeshStandardMaterial({ color: "#292a31", roughness: 0.95, metalness: 0.02 });
@@ -167,6 +172,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.y = sectionElevation(section) - 0.68;
     mesh.userData.sectionId = section.id;
+    mesh.userData.floorId = String(section.floor_id || '');
     mesh.userData.isSectionSurface = true;
     scene.add(mesh);
     const outline = new THREE.LineSegments(new THREE.EdgesGeometry(geometry), new THREE.LineBasicMaterial({ color: "#76644e", transparent: true, opacity: 0.72 }));
@@ -301,6 +307,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     focusRing.visible = false;
     seatSpotlight.visible = false;
     ceilingGroup.visible = false;
+    updateSelectionHalo();
     const bounds = new THREE.Vector3(0, 0, 0);
     animateCamera(bounds, maxDimension * 1.38 + 16, Math.PI * 0.22, 0.78);
     if (callbacks.onViewMode) callbacks.onViewMode("overview", null);
@@ -350,6 +357,44 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     applyCamera();
   }
 
+  function updateSelectionHalo() {
+    if (viewSeatId) return;
+    const selectedIds = [...selected];
+    const activeId = selectedIds.length ? selectedIds[selectedIds.length - 1] : null;
+    const world = activeId ? seatWorld.get(activeId) : null;
+    if (!world) {
+      focusRing.visible = false;
+      return;
+    }
+    focusRing.visible = true;
+    focusRing.position.copy(world.position).add(new THREE.Vector3(0, 0.12, 0));
+    const radius = Math.max(0.36, Math.min(0.9, Math.max(world.seatWidth, world.seatDepth) * 0.78));
+    focusRing.scale.setScalar(radius / 0.66);
+  }
+
+  function updateSeatVisibility() {
+    const invisible = new THREE.Matrix4().makeScale(0, 0, 0);
+    seatMeshGroups.forEach((group) => {
+      group.ids.forEach((id, index) => {
+        const seat = seatById.get(id);
+        const visible = (!accessibleOnly || Boolean(seat?.accessible)) &&
+          (!activeFloorId || String(seat?.floorId || '') === activeFloorId);
+        const matrix = (key) => visible ? group.baseMatrices[key][index] : invisible;
+        group.cushion.setMatrixAt(index, matrix("cushion"));
+        group.back.setMatrixAt(index, matrix("back"));
+        group.legs.setMatrixAt(index, matrix("legs"));
+      });
+      group.cushion.instanceMatrix.needsUpdate = true;
+      group.back.instanceMatrix.needsUpdate = true;
+      group.legs.instanceMatrix.needsUpdate = true;
+    });
+    sectionMeshes.forEach((mesh) => {
+      mesh.visible = !activeFloorId || mesh.userData.floorId === activeFloorId;
+      const badge = badgeElements.find((entry) => entry.section.id === mesh.userData.sectionId);
+      if (badge) badge.element.hidden = !mesh.visible;
+    });
+  }
+
   function setSelectedSeatIds(ids) {
     selected.clear();
     (ids || []).forEach((id) => selected.add(String(id)));
@@ -363,25 +408,27 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       };
       apply(group.cushion);
       apply(group.back);
-      group.legs.instanceColor = null;
     });
+    updateSelectionHalo();
   }
 
   function setAccessibleOnly(enabled) {
-    const invisible = new THREE.Matrix4().makeScale(0, 0, 0);
-    seatMeshGroups.forEach((group) => {
-      group.ids.forEach((id, index) => {
-        const seat = seatById.get(id);
-        const visible = !enabled || Boolean(seat?.accessible);
-        const matrix = (key) => visible ? group.baseMatrices[key][index] : invisible;
-        group.cushion.setMatrixAt(index, matrix("cushion"));
-        group.back.setMatrixAt(index, matrix("back"));
-        group.legs.setMatrixAt(index, matrix("legs"));
-      });
-      group.cushion.instanceMatrix.needsUpdate = true;
-      group.back.instanceMatrix.needsUpdate = true;
-      group.legs.instanceMatrix.needsUpdate = true;
-    });
+    accessibleOnly = Boolean(enabled);
+    updateSeatVisibility();
+  }
+
+  function setFloor(floorId) {
+    activeFloorId = floorId ? String(floorId) : null;
+    updateSeatVisibility();
+    if (activeFloorId) {
+      const floorSeats = model.seats.filter((seat) => seat.floorId === activeFloorId);
+      if (floorSeats.length) {
+        const section = model.sections.find((item) => item.id === floorSeats[0].sectionId);
+        if (section) focusSection(section.id);
+      }
+    } else {
+      resetView();
+    }
   }
 
   const raycaster = new THREE.Raycaster();
@@ -565,6 +612,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     zoomOut: () => zoomBy(1.16),
     setSelectedSeatIds,
     setAccessibleOnly,
+    setFloor,
     destroy() {
       disposed = true;
       cancelAnimationFrame(animationFrame);
