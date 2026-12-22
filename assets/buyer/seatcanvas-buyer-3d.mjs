@@ -148,14 +148,58 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   scene.add(plinth);
 
   const stageMaterial = new THREE.MeshStandardMaterial({ color: "#4a4039", roughness: 0.72 });
-  model.stageObjects.filter((item) => item.type === "stage" || item.type === "shape").forEach((item) => {
+  const aisleMaterial = new THREE.MeshStandardMaterial({ color: "#262d39", roughness: 0.92 });
+  const entranceMaterial = new THREE.MeshStandardMaterial({ color: "#9a8058", roughness: 0.76, metalness: 0.12 });
+  const wayfindingMaterial = new THREE.MeshStandardMaterial({ color: "#e5b451", roughness: 0.6, metalness: 0.12 });
+  const auxiliaryGroups = [];
+  model.stageObjects.forEach((item) => {
     const g = item.geometry || {};
-    const w = Math.max(0.5, Number(g.width || 40) * scale);
-    const d = Math.max(0.5, Number(g.height || 20) * scale);
-    const stage = new THREE.Mesh(new THREE.BoxGeometry(w, item.type === "stage" ? 1.2 : 0.3, d), stageMaterial);
-    stage.position.set((Number(g.x || 0) + Number(g.width || 40) / 2 - centerX) * scale, 0.05, -(Number(g.y || 0) + Number(g.height || 20) / 2 - centerY) * scale);
-    stage.rotation.y = -Number(g.rotation || 0) * Math.PI / 180;
-    scene.add(stage);
+    const sourceWidth = Math.max(1, Number(g.width || 40));
+    const sourceDepth = Math.max(1, Number(g.height || 20));
+    const w = Math.max(0.5, sourceWidth * scale);
+    const d = Math.max(0.5, sourceDepth * scale);
+    const cx = (Number(g.x || 0) + sourceWidth / 2 - centerX) * scale;
+    const cz = -(Number(g.y || 0) + sourceDepth / 2 - centerY) * scale;
+    const section = model.sectionById?.get(String(item.section_id)) || null;
+    const baseY = section ? sectionElevation(section) : 0;
+    const group = new THREE.Group();
+    group.userData.floorId = String(item.floor_id || section?.floor_id || "");
+    group.userData.zoneId = String(item.zone_id || section?.zone_id || "");
+    if (item.type === "stage" || item.type === "shape") {
+      const stage = new THREE.Mesh(new THREE.BoxGeometry(w, item.type === "stage" ? 1.2 : 0.3, d), stageMaterial);
+      stage.position.set(cx, baseY + (item.type === "stage" ? 0.05 : 0), cz);
+      stage.rotation.y = -Number(g.rotation || 0) * Math.PI / 180;
+      group.add(stage);
+    } else if (item.type === "aisle") {
+      const path = new THREE.Mesh(new THREE.BoxGeometry(w, 0.12, d), aisleMaterial);
+      path.position.set(cx, baseY + 0.04, cz);
+      path.rotation.y = -Number(g.rotation || 0) * Math.PI / 180;
+      group.add(path);
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.08, w * 0.035), 0.06, d), entranceMaterial);
+      edge.position.set(cx - w * 0.46, baseY + 0.12, cz);
+      edge.rotation.y = -Number(g.rotation || 0) * Math.PI / 180;
+      group.add(edge);
+    } else if (item.type === "entrance") {
+      const postHeight = 2.8;
+      const postWidth = Math.max(0.16, Math.min(0.42, w * 0.08));
+      const post = new THREE.BoxGeometry(postWidth, postHeight, 0.38);
+      [-1, 1].forEach((side) => {
+        const pillar = new THREE.Mesh(post, entranceMaterial);
+        pillar.position.set(cx + side * Math.max(0.5, w * 0.38), baseY + postHeight / 2, cz);
+        group.add(pillar);
+      });
+      const header = new THREE.Mesh(new THREE.BoxGeometry(Math.max(1, w * 0.9), 0.28, 0.5), entranceMaterial);
+      header.position.set(cx, baseY + postHeight, cz);
+      group.add(header);
+    } else if (item.type === "wayfinding") {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.7, 8), entranceMaterial);
+      pole.position.set(cx, baseY + 0.85, cz);
+      const sign = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.8, w), 0.62, 0.12), wayfindingMaterial);
+      sign.position.set(cx, baseY + 1.65, cz);
+      group.add(pole, sign);
+    }
+    scene.add(group);
+    auxiliaryGroups.push(group);
   });
 
   model.sections.forEach((section) => {
@@ -416,6 +460,10 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       group.cushion.instanceMatrix.needsUpdate = true;
       group.back.instanceMatrix.needsUpdate = true;
       group.legs.instanceMatrix.needsUpdate = true;
+    });
+    auxiliaryGroups.forEach((group) => {
+      group.visible = (!activeFloorId || !group.userData.floorId || group.userData.floorId === activeFloorId) &&
+        (!activeZoneId || !group.userData.zoneId || group.userData.zoneId === activeZoneId);
     });
     sectionMeshes.forEach((mesh) => {
       mesh.visible = (!activeFloorId || mesh.userData.floorId === activeFloorId) && (!activeZoneId || mesh.userData.zoneId === activeZoneId);
