@@ -369,6 +369,11 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       focusRing.visible = false;
       return;
     }
+    const selectedSeat = seatById.get(activeId);
+    if ((activeFloorId && selectedSeat?.floorId !== activeFloorId) || (activeZoneId && selectedSeat?.zoneId !== activeZoneId)) {
+      focusRing.visible = false;
+      return;
+    }
     focusRing.visible = true;
     focusRing.position.copy(world.position).add(new THREE.Vector3(0, 0.12, 0));
     const radius = Math.max(0.36, Math.min(0.9, Math.max(world.seatWidth, world.seatDepth) * 0.78));
@@ -447,11 +452,13 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     updateSeatVisibility();
     if (activeFloorId) focusFloor(activeFloorId);
     else resetView();
+    updateSelectionHalo();
   }
 
   function setZone(zoneId) {
     activeZoneId = zoneId ? String(zoneId) : null;
     updateSeatVisibility();
+    updateSelectionHalo();
   }
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
