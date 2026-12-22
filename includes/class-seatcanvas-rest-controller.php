@@ -230,6 +230,25 @@ final class REST_Controller {
 				}
 			}
 		}
+		if ( isset( $extensions['seatAttributes'] ) && is_array( $extensions['seatAttributes'] ) ) {
+			$output['pluginExtensions']['seatAttributes'] = array();
+			foreach ( $extensions['seatAttributes'] as $seat_id => $attributes ) {
+				if ( ! is_array( $attributes ) ) {
+					continue;
+				}
+				$record = array();
+				if ( isset( $attributes['types'] ) && is_array( $attributes['types'] ) ) {
+					$allowed_seat_types = array( 'standard', 'wheelchair', 'companion', 'aisle_transfer', 'limited_view', 'premium' );
+					$record['types'] = array_values( array_intersect( $allowed_seat_types, array_map( 'sanitize_key', $attributes['types'] ) ) );
+				}
+				if ( isset( $attributes['aisle'] ) ) {
+					$record['aisle'] = (bool) $attributes['aisle'];
+				}
+				if ( ! empty( $record ) ) {
+					$output['pluginExtensions']['seatAttributes'][ sanitize_text_field( $seat_id ) ] = $record;
+				}
+			}
+		}
 		if ( isset( $extensions['sections3D'] ) && is_array( $extensions['sections3D'] ) ) {
 			$output['pluginExtensions']['sections3D'] = array();
 			foreach ( $extensions['sections3D'] as $settings ) {
