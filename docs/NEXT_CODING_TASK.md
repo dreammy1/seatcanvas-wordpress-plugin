@@ -1,30 +1,40 @@
-# Next coding task: SC-11 editor validation and interaction QA
+# Next coding task: SC-12 keyboard navigation for the canonical Structure tree
 
-**Current implementation:** SC-10 canonical Structure panel is in review. SC-09 remains the prerequisite interaction repair branch. Both PRs remain draft and unmerged pending acceptance.
+**Current automated status:** SC-09 interaction code checks and package validation passed. SC-10 Structure code checks and package validation passed. SC-11 disposable WordPress Playground + Chromium browser acceptance passed (run 51075187514). PRs #12, #13 and #14 remain draft and unmerged pending hosted-staging acceptance.
 
-## SC-11 automated browser coverage
+## SC-12 scope
 
-A disposable WordPress Playground + Chromium test suite is being added to the repository. It must verify:
+Implement full keyboard navigation for the existing canonical Structure panel without changing its source-of-truth hierarchy or canvas-selection behavior.
 
-- The plugin activates in a fresh WordPress instance without LatePoint.
-- The editor loads and can create a chart through its authenticated REST route.
-- A real canvas pointer drag moves a section and autosaves the canonical geometry.
-- A real canvas drag creates a row and linked seats.
-- The Structure tree reflects floors, zones, sections, rows and seat children from the saved chart document.
-- Canvas seat selection is highlighted in the tree; tree row selection updates the editor selection.
-- Linked seats appear only once beneath their owning row.
-- Structure panel remains available at desktop, tablet and phone viewport widths and Escape closes it.
+- Use roving tabindex: one visible tree item in the tab order; arrow navigation moves focus among visible items.
+- ArrowDown / ArrowUp move to the next / previous visible tree item.
+- Home / End move to the first / last visible tree item.
+- ArrowRight expands a collapsed item that has children; when already expanded, it moves to the first visible child.
+- ArrowLeft collapses an expanded item; when already collapsed, it moves focus to its parent.
+- Enter / Space activates the focused item using the same selection and floor-switch path as pointer activation.
+- Keep selection highlighting and focus state distinct but synchronized where appropriate.
+- Ensure collapse/expand updates aria-expanded and hidden group state, and hidden descendants are skipped during navigation.
+- Opening the Structure panel should focus the selected item or first visible tree item; Escape should still close the panel and restore focus to the Structure toolbar button.
+- Preserve pointer/touch behavior and responsive layout.
 
-## Required validation gates
+## Automated validation
 
-1. GitHub Actions must pass the existing PHP/JavaScript/Node/Composer checks.
-2. The WordPress Playground + Chromium browser suite must pass on the SC-11 branch.
-3. The installable SC-10 plugin must still be installed and tested on a disposable real WordPress staging site. Verify draw, drop, select, move, resize, undo/redo, touch and Structure add/rename/duplicate/delete/floor-zone updates.
-4. Record the browser, viewport and WordPress runtime evidence in a QA report. Mobile/tablet, keyboard and screen-reader checks must be stated separately.
-5. Keep PR #12 and PR #13 draft/unmerged until the real staging acceptance checklist is complete. A passing Playground test does not replace hosted-staging or device testing.
+1. Add JavaScript unit tests for visible-tree traversal, parent/child navigation, collapse rules and roving tabindex decisions where logic can be isolated.
+2. Extend the WordPress Playground + Chromium browser suite to exercise ArrowUp/Down, ArrowLeft/Right, Home/End and Enter/Space; verify focus and selected item state.
+3. Run PHP lint, JavaScript syntax, existing Node tests, Composer validation and the installable ZIP workflow.
+4. Do not mark the feature complete unless the keyboard browser test passes.
+
+## Required manual acceptance
+
+- Install the current plugin on a disposable real WordPress staging site.
+- Verify the SC-09 gesture matrix: draw, move, resize, pointer cancel, undo/redo and desktop palette drop.
+- Verify SC-10 add/rename/duplicate/delete, floor/zone switching, row/table linked seats and tree selection.
+- Test keyboard-only navigation, browser focus visibility, screen reader behavior, tablet/mobile and touch hardware separately.
+- Record exact WordPress/browser versions and viewport/device evidence in the QA report.
 
 ## Safeguards
 
-- No production WordPress edits or live deployment.
-- No booking/payment integration or LatePoint dependency.
-- Do not push directly to main or merge any PR without explicit project-manager approval.
+- Finish the standalone editor before adding LatePoint or any other booking integration.
+- No production WordPress edits or live deployment without explicit approval.
+- Keep PR #12, #13 and #14 draft/unmerged until the real staging acceptance matrix is complete.
+- Do not push directly to main or merge PRs without fresh explicit project-manager approval.
