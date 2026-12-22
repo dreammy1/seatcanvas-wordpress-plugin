@@ -52,6 +52,8 @@ final class Buyer_Public {
 			<div class="scb-workspace">
 				<main class="scb-stage" aria-label="<?php esc_attr_e( 'Interactive venue map', 'seatcanvas' ); ?>">
 					<div class="scb-map-toolbar">
+						<label class="scb-map-select"><span><?php esc_html_e( 'Floor', 'seatcanvas' ); ?></span><select data-sc-floor aria-label="<?php esc_attr_e( 'Choose floor', 'seatcanvas' ); ?>"><option value=""><?php esc_html_e( 'All floors', 'seatcanvas' ); ?></option></select></label>
+						<label class="scb-map-select"><span><?php esc_html_e( 'Zone', 'seatcanvas' ); ?></span><select data-sc-zone aria-label="<?php esc_attr_e( 'Choose zone', 'seatcanvas' ); ?>"><option value=""><?php esc_html_e( 'All zones', 'seatcanvas' ); ?></option></select></label>
 						<button type="button" data-sc-fit><?php esc_html_e( 'Fit venue', 'seatcanvas' ); ?></button>
 						<button type="button" data-sc-accessibility aria-pressed="false"><?php esc_html_e( 'Accessible seats', 'seatcanvas' ); ?></button>
 						<span data-sc-mode-status role="status" aria-live="polite"><?php esc_html_e( '2D map', 'seatcanvas' ); ?></span>
