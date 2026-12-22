@@ -191,6 +191,29 @@ final class REST_Controller {
 				$output[ $collection ][] = $record;
 			}
 		}
+		$metadata = isset( $document['metadata'] ) && is_array( $document['metadata'] ) ? $document['metadata'] : array();
+		if ( isset( $metadata['categories'] ) && is_array( $metadata['categories'] ) ) {
+			$output['categories'] = array();
+			foreach ( $metadata['categories'] as $category ) {
+				if ( ! is_array( $category ) || empty( $category['id'] ) || empty( $category['name'] ) ) {
+					continue;
+				}
+				if ( ( isset( $category['buyer_visible'] ) && false === $category['buyer_visible'] ) || ( isset( $category['buyerVisible'] ) && false === $category['buyerVisible'] ) ) {
+					continue;
+				}
+				$record = array(
+					'id' => sanitize_text_field( (string) $category['id'] ),
+					'name' => sanitize_text_field( (string) $category['name'] ),
+				);
+				if ( isset( $category['color'] ) && is_string( $category['color'] ) && preg_match( '/^#[0-9a-fA-F]{6}$/', $category['color'] ) ) {
+					$record['color'] = strtoupper( $category['color'] );
+				}
+				if ( isset( $category['sort_order'] ) && is_numeric( $category['sort_order'] ) && is_finite( (float) $category['sort_order'] ) ) {
+					$record['sort_order'] = (float) $category['sort_order'];
+				}
+				$output['categories'][] = $record;
+			}
+		}
 		$allowed_types = array( 'seat', 'row', 'stage', 'shape', 'aisle', 'entrance', 'wayfinding' );
 		if ( ! empty( $document['objects'] ) && is_array( $document['objects'] ) ) {
 			foreach ( $document['objects'] as $item ) {
