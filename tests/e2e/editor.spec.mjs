@@ -89,6 +89,8 @@ function chartPoint(mapping, x, y) {
 test('WordPress editor supports section movement, row creation and Structure selection sync', async ({ page }) => {
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 1600, height: 1200 });
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(String(error?.message || error) + '\\n' + String(error?.stack || '')));
   await page.addInitScript(() => { window.__SEATCANVAS_E2E__ = true; });
 
   const editorUrl = new URL('/wp-admin/admin.php?page=seatcanvas-editor', playground.serverUrl);
@@ -176,7 +178,7 @@ test('WordPress editor supports section movement, row creation and Structure sel
     return document.sections[0].geometry.x;
   }, { timeout: 30_000, intervals: [500, 1000, 1500] }).toBeGreaterThan(100);
 
-  // Resize the selected section from its southeast corner, preserving the opposite corner.
+  // Resize the selected section from its northeast corner, preserving the opposite corner.
   await waitForCanvasLayout(page);
   mapping = await readCanvasMapping(page);
   let beforeResize = (await getDraftDocument(page, chartId)).sections[0].geometry;
@@ -197,6 +199,16 @@ test('WordPress editor supports section movement, row creation and Structure sel
     handle: 'ne',
   });
   await page.mouse.move(largerCorner.x, largerCorner.y, { steps: 6 });
+  await waitForCanvasLayout(page);
+  const resizedState = await page.evaluate(() => window.__SEATCANVAS_E2E_API__?.getInteractionState() || null);
+  expect(resizedState).toMatchObject({
+    selected: '33333333-3333-4333-8333-333333333333',
+    dragMode: 'resize',
+    dragId: '33333333-3333-4333-8333-333333333333',
+    handle: 'ne',
+  });
+  expect(resizedState.geometry.width).toBeGreaterThan(beforeResize.width);
+  expect(pageErrors.filter((error) => error.includes('seatcanvas-editor.js'))).toEqual([]);
   await page.mouse.up();
   await expect.poll(async () => {
     const geometry = (await getDraftDocument(page, chartId)).sections[0].geometry;
@@ -359,6 +371,26 @@ test('WordPress editor supports section movement, row creation and Structure sel
     const document = await getDraftDocument(page, chartId);
     return document.objects.filter((item) => item.type === 'row').length;
   }, { timeout: 30_000, intervals: [500, 1000, 1500] }).toBe(1);
+
+  // Deleting the original row leaves the section empty so its automatic fill action can be exercised.
+  await rowNode.click();
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.locator('#sc-delete').click();
+  await expect.poll(async () => {
+    const document = await getDraftDocument(page, chartId);
+    return document.objects.filter((item) => item.type === 'row').length;
+  }, { timeout: 30_000, intervals: [500, 1000, 1500] }).toBe(0);
+  await sectionNode.click();
+  await expect(page.locator('#sc-selection-type')).toHaveText('Section');
+  await page.locator('#sc-inspector-fields button').filter({ hasText: 'Fill section with rows' }).click();
+  await expect.poll(async () => {
+    const document = await getDraftDocument(page, chartId);
+    return document.objects.filter((item) => item.type === 'row').length;
+  }, { timeout: 30_000, intervals: [500, 1000, 1500] }).toBeGreaterThan(0);
+  const filledDocument = await getDraftDocument(page, chartId);
+  const generatedRows = filledDocument.objects.filter((item) => item.type === 'row');
+  expect(generatedRows.every((item) => item.seat_ids.length >= 2)).toBe(true);
+  expect(pageErrors.filter((error) => error.includes('seatcanvas-editor.js'))).toEqual([]);
 
   // The editor exposes a private buyer preview for the current draft, with 2D and 3D modes.
   await expect(page.locator('#sc-preview-open')).toBeVisible();
