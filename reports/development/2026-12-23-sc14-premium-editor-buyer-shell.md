@@ -16,7 +16,8 @@
 | Reader-friendly, responsive on desktop/tablet/mobile | Pass (CSS) / Not run (visual) | Breakpoints at 1100px and 700px; e2e visual verification not run locally |
 | Buyer 2D/3D view polished to match reference screenshots | Pass (cosmetic) | Cosmetic layer appended to `seatcanvas-buyer.css`; no layout/behaviour change |
 | Ticket categories can be created/edited (name + colour + default price) from the editor | Pass | `#sc-category-dialog` in `class-seatcanvas-editor-admin.php`; `openCategoryDialog`/`saveCategoryForm`/`deleteCategory` in `seatcanvas-editor.js`; dark styles + Escape/focus-trap added |
-| Installable plugin ZIP produced for manual upload | Pass | `dist/seatcanvas-wordpress-plugin-0.1.4.zip` (version 0.1.4) |
+| Create a chart from a built-in template or import a chart JSON document | Pass | `assets/editor/seatcanvas-templates.js` + `#sc-import-dialog`; `createChartFromDocument` posts a validated document; 15 unit tests in `tests/js/seatcanvas-templates.test.js` |
+| Installable plugin ZIP produced for manual upload | Pass | `dist/seatcanvas-wordpress-plugin-0.1.5.zip` (version 0.1.5) |
 
 ## Changes
 
@@ -28,6 +29,11 @@
   - Added a guarded shell IIFE that wires the rail drawer, inspector drawer, overflow menu (open/close, outside-click and Escape), and the command-launch / overflow search & shortcuts buttons. Exposes `window.SeatCanvasEditorShell`.
   - Replaced the crude `prompt()`-based `manageCategories()` with a dialog-driven manager: `categoryData`, `openCategoryDialog`, `closeCategoryDialog`, `resetCategoryForm`, `renderCategoryDialog`, `startEditCategory`, `deleteCategory`, `saveCategoryForm`. Categories are stored at `S.doc.metadata.categories` (editor-only metadata); deleting a category in use is blocked with an explanatory notice.
   - Added a wiring IIFE for `#sc-category-close`, the form `submit`, `#sc-category-reset` and backdrop `mousedown`, plus `Escape`-to-close and a Tab focus-trap in the existing keydown handler.
+  - Added the "New chart" flow: `createChart` now opens `#sc-import-dialog` (instead of a `prompt()`), `submitImportDialog` creates a chart either from the selected built-in template or from a pasted/uploaded chart JSON, and `createChartFromDocument` posts the validated document to `/charts`. Added `openImportDialog`/`closeImportDialog`/`renderTemplateOptions`/`updateTemplateHint`/`readImportFile`, an overflow/new-chart wiring IIFE, command-palette entries and `Escape`/focus-trap handling.
+- `assets/editor/seatcanvas-templates.js` (new)
+  - UMD helper exposing `listTemplates`, `buildTemplate`, `createBlankDocument`, `inspectDocument` and `parseDocument`. Provides a blank venue plus cinema / theatre / general-admission templates and a client-side pre-check that mirrors the server contract (schema version, required fields, positive dimensions) before a document is posted.
+- `tests/js/seatcanvas-templates.test.js` (new)
+  - 15 unit tests covering template shapes, UUID validity/uniqueness, unknown-template fallback, JSON parse failures, missing fields, unsupported schema versions, invalid dimensions and the accepted-document summary.
 - `assets/editor/seatcanvas-editor.css`
   - Appended a SC-14 premium dark shell layer: re-declared the shared design tokens (`--ink/--muted/--line/--blue`) so existing rules inherit the dark palette, then restyled the top bar, icon buttons, brand, command launch, buttons, form controls, tool rail, canvas, bottom legend bar, structure panel, inspector, and the command palette.
   - **Drawer fix:** because a `display:none` panel leaves grid flow, the collapsed `grid-template-columns` values now list only the columns for the panels that stay visible (`is-rail-collapsed`, `is-inspector-collapsed`, both, and their `has-structure` combinations). The previous templates kept a fixed third/fourth column, which pushed the canvas into a `0`-width column and made it disappear when a drawer was closed.
@@ -43,8 +49,8 @@
 |---|---|---|
 | `php -l` over all `*.php` | Pass | All files OK |
 | `node --check assets/editor/seatcanvas-editor.js` | Pass | "JS syntax OK" |
-| `npm run test:unit` (`node --test tests/js/*.test.js`) | Pass | 42 tests, 42 pass, 0 fail |
-| Package + inspect ZIP contents | Pass | 26 entries; `seatcanvas.php`, `includes/`, `assets/editor/`, `assets/buyer/` (+ vendored three.js) present |
+| `npm run test:unit` (`node --test tests/js/*.test.js`) | Pass | 57 tests, 57 pass, 0 fail (42 existing + 15 new template tests) |
+| Package + inspect ZIP contents | Pass | 26 entries; `seatcanvas.php`, `includes/`, `assets/editor/` (incl. `seatcanvas-templates.js`), `assets/buyer/` (+ vendored three.js) present |
 | Playwright e2e (`npm run test:e2e`) | Not run | `@playwright/test` and `@wp-playground/cli` are not installed locally and no browsers are provisioned; the suite runs in CI |
 | WordPress staging smoke test | Not run | Requires uploading the ZIP to the provided staging site; not performed in this environment |
 
@@ -74,5 +80,5 @@ Assessed against `docs/product/editor-designer-panel-requirements.md` and `docs/
 
 ## Next suggested task
 
-- Upload `dist/seatcanvas-wordpress-plugin-0.1.4.zip` to the staging site, activate it, and complete the hosted visual acceptance pass across desktop, tablet and mobile; then run the CI e2e suite on the task branch.
-- Then address gap #3 (overflow menu: New from Template / Paste from AI / Import venue file) followed by gap #4 (fill-by-capacity, bulk plan seats, repeat/split, seat numbering).
+- Upload `dist/seatcanvas-wordpress-plugin-0.1.5.zip` to the staging site, activate it, and complete the hosted visual acceptance pass across desktop, tablet and mobile; then run the CI e2e suite on the task branch.
+- Then address gap #4 (fill-by-capacity, bulk plan seats, repeat/split, seat numbering) and the remaining import formats in gap #3 (SVG/DXF, Paste from AI).

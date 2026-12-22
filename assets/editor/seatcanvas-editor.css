@@ -398,3 +398,25 @@
 	#seatcanvas-editor .sc-category-info{flex-basis:100%}
 }
 @media(prefers-reduced-motion:reduce){#seatcanvas-editor .sc-dialog-overlay,#seatcanvas-editor .sc-dialog-modal{animation:none!important}}
+
+/* -- New chart / import dialog extras ------------------------------------ */
+#seatcanvas-editor .sc-dialog-body .sc-field select,
+#seatcanvas-editor .sc-dialog-body .sc-field textarea,
+#seatcanvas-editor .sc-dialog-body .sc-field input[type=text],
+#seatcanvas-editor .sc-dialog-body .sc-field input[type=file]{width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid #2b3646;border-radius:8px;background:#0b1017;color:#fff;font-size:13px}
+#seatcanvas-editor .sc-dialog-body .sc-field textarea{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;line-height:1.5;resize:vertical}
+#seatcanvas-editor .sc-dialog-body .sc-field input[type=file]{padding:7px 9px;color:#9aa6b8}
+#seatcanvas-editor .sc-dialog-body .sc-field select:focus,
+#seatcanvas-editor .sc-dialog-body .sc-field textarea:focus,
+#seatcanvas-editor .sc-dialog-body .sc-field input:focus{outline:2px solid #3d4ba0;outline-offset:1px;border-color:#3d4ba0}
+#seatcanvas-editor .sc-dialog-hint{margin:0;font-size:11.5px;color:#8794a7}
+#seatcanvas-editor .sc-dialog-details{border:1px solid #26303d;border-radius:10px;background:#0f151d;padding:0 12px}
+#seatcanvas-editor .sc-dialog-details>summary{cursor:pointer;padding:11px 0;font-size:12px;font-weight:600;color:#9aa6b8}
+#seatcanvas-editor .sc-dialog-details[open]>summary{border-bottom:1px solid #232c39;margin-bottom:12px}
+#seatcanvas-editor .sc-dialog-details .sc-field{margin-bottom:12px}
+#seatcanvas-editor .sc-dialog-error{margin:0;padding:10px 12px;border:1px solid #5c2a2a;border-radius:8px;background:#2a1618;color:#f2a3a3;font-size:12px}
+#seatcanvas-editor .sc-dialog-error[hidden]{display:none!important}
+#seatcanvas-editor .sc-dialog-foot{display:flex;justify-content:flex-end;gap:8px;flex:0 0 auto;padding:14px 18px;border-top:1px solid #232c39}
+#seatcanvas-editor .sc-dialog-foot .button{min-height:36px}
+#seatcanvas-editor .sc-dialog-foot .button.button-primary{background:linear-gradient(180deg,#f7c063,#e29a2b);border-color:#c9871f;color:#241809;font-weight:600}
+#seatcanvas-editor .sc-dialog-foot .button.button-primary:hover{background:linear-gradient(180deg,#ffce78,#eb9f2e)}

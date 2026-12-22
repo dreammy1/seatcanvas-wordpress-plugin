@@ -20,7 +20,8 @@ final class Editor_Admin {
 		wp_enqueue_script( 'seatcanvas-geometry', SEATCANVAS_URL . 'assets/editor/seatcanvas-geometry.js', array(), SEATCANVAS_VERSION, true );
 		wp_enqueue_script( 'seatcanvas-interaction', SEATCANVAS_URL . 'assets/editor/seatcanvas-interaction.js', array(), SEATCANVAS_VERSION, true );
 		wp_enqueue_script( 'seatcanvas-structure', SEATCANVAS_URL . 'assets/editor/seatcanvas-structure.js', array(), SEATCANVAS_VERSION, true );
-		wp_enqueue_script( 'seatcanvas-editor', SEATCANVAS_URL . 'assets/editor/seatcanvas-editor.js', array( 'seatcanvas-geometry', 'seatcanvas-interaction', 'seatcanvas-structure' ), SEATCANVAS_VERSION, true );
+		wp_enqueue_script( 'seatcanvas-templates', SEATCANVAS_URL . 'assets/editor/seatcanvas-templates.js', array(), SEATCANVAS_VERSION, true );
+		wp_enqueue_script( 'seatcanvas-editor', SEATCANVAS_URL . 'assets/editor/seatcanvas-editor.js', array( 'seatcanvas-geometry', 'seatcanvas-interaction', 'seatcanvas-structure', 'seatcanvas-templates' ), SEATCANVAS_VERSION, true );
 		wp_localize_script( 'seatcanvas-editor', 'SeatCanvasEditorConfig', array(
 			'apiRoot' => esc_url_raw( rest_url( 'seatcanvas/v1/' ) ),
 			'nonce' => wp_create_nonce( 'wp_rest' ),
@@ -65,6 +66,8 @@ final class Editor_Admin {
 						<div class="sc-overflow">
 							<button type="button" class="sc-icon-button" id="sc-overflow-toggle" aria-haspopup="true" aria-expanded="false" aria-controls="sc-overflow-menu" title="<?php esc_attr_e( 'More actions', 'seatcanvas' ); ?>"><span class="sc-glyph" aria-hidden="true">⋯</span><span class="screen-reader-text"><?php esc_html_e( 'More actions', 'seatcanvas' ); ?></span></button>
 							<div class="sc-overflow-menu" id="sc-overflow-menu" role="menu" hidden>
+								<button type="button" role="menuitem" id="sc-overflow-new"><?php esc_html_e( 'New chart from template…', 'seatcanvas' ); ?></button>
+								<button type="button" role="menuitem" id="sc-overflow-import"><?php esc_html_e( 'Import chart JSON…', 'seatcanvas' ); ?></button>
 								<button type="button" role="menuitem" id="sc-overflow-search"><?php esc_html_e( 'Find or do anything', 'seatcanvas' ); ?></button>
 								<button type="button" role="menuitem" id="sc-overflow-shortcuts"><?php esc_html_e( 'Keyboard shortcuts', 'seatcanvas' ); ?></button>
 								<a role="menuitem" href="<?php echo esc_url( admin_url( 'admin.php?page=seatcanvas' ) ); ?>"><?php esc_html_e( 'Chart dashboard', 'seatcanvas' ); ?></a>
@@ -147,6 +150,35 @@ final class Editor_Admin {
 									<button type="submit" class="button button-primary" id="sc-category-submit"><?php esc_html_e( 'Add category', 'seatcanvas' ); ?></button>
 								</div>
 							</form>
+						</div>
+					</div>
+				</section>
+				<section id="sc-import-dialog" class="sc-dialog-overlay" role="dialog" aria-modal="true" aria-labelledby="sc-import-title" hidden>
+					<div class="sc-dialog-modal">
+						<header class="sc-dialog-head">
+							<div><strong id="sc-import-title"><?php esc_html_e( 'New chart', 'seatcanvas' ); ?></strong><small><?php esc_html_e( 'Start from a template or import a SeatCanvas chart JSON file.', 'seatcanvas' ); ?></small></div>
+							<button type="button" class="button" id="sc-import-close" aria-label="<?php esc_attr_e( 'Close new chart dialog', 'seatcanvas' ); ?>">×</button>
+						</header>
+						<div class="sc-dialog-body">
+							<div class="sc-field"><label for="sc-import-title-input"><?php esc_html_e( 'Chart title', 'seatcanvas' ); ?></label><input id="sc-import-title-input" type="text" maxlength="190" value="<?php esc_attr_e( 'New venue', 'seatcanvas' ); ?>" /></div>
+							<div class="sc-field"><label for="sc-import-template"><?php esc_html_e( 'Template', 'seatcanvas' ); ?></label><select id="sc-import-template"></select></div>
+							<p class="sc-dialog-hint" id="sc-import-template-hint"></p>
+							<details class="sc-dialog-details" id="sc-import-details">
+								<summary><?php esc_html_e( '…or import a chart JSON file', 'seatcanvas' ); ?></summary>
+								<div class="sc-field">
+									<label for="sc-import-file"><?php esc_html_e( 'Choose a .json file', 'seatcanvas' ); ?></label>
+									<input id="sc-import-file" type="file" accept=".json,application/json" />
+								</div>
+								<div class="sc-field">
+									<label for="sc-import-json"><?php esc_html_e( 'Paste chart JSON', 'seatcanvas' ); ?></label>
+									<textarea id="sc-import-json" rows="7" spellcheck="false" placeholder="{ &quot;schema_version&quot;: 1, … }"></textarea>
+								</div>
+							</details>
+							<p class="sc-dialog-error" id="sc-import-error" role="alert" hidden></p>
+						</div>
+						<div class="sc-dialog-foot">
+							<button type="button" class="button" id="sc-import-cancel"><?php esc_html_e( 'Cancel', 'seatcanvas' ); ?></button>
+							<button type="button" class="button button-primary" id="sc-import-submit"><?php esc_html_e( 'Create chart', 'seatcanvas' ); ?></button>
 						</div>
 					</div>
 				</section>
