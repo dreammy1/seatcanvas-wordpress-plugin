@@ -192,6 +192,26 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     }
   });
 
+  model.rows.forEach((row) => {
+    const label = String(row.label || row.name || "").trim();
+    if (!label || !badgeLayer) return;
+    const geometry = row.geometry || {};
+    const section = model.sectionById?.get(String(row.section_id)) || null;
+    const badge = document.createElement("span");
+    badge.className = "scb-3d-row-badge";
+    badge.textContent = label;
+    badgeLayer.appendChild(badge);
+    badgeElements.push({
+      element: badge,
+      type: "row",
+      sectionId: String(row.section_id || ""),
+      floorId: String(row.floor_id || section?.floor_id || ""),
+      zoneId: String(row.zone_id || section?.zone_id || ""),
+      x: Number(geometry.x || 0) + Number(geometry.width || 1) / 2,
+      y: Number(geometry.y || 0) + Number(geometry.height || 1) / 2
+    });
+  });
+
   const categorySeats = new Map();
   model.seats.forEach((seat) => {
     if (!categorySeats.has(seat.categoryId)) categorySeats.set(seat.categoryId, []);
@@ -400,8 +420,9 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     sectionMeshes.forEach((mesh) => {
       mesh.visible = (!activeFloorId || mesh.userData.floorId === activeFloorId) && (!activeZoneId || mesh.userData.zoneId === activeZoneId);
       if (mesh.userData.outline) mesh.userData.outline.visible = mesh.visible;
-      const badge = badgeElements.find((entry) => entry.section.id === mesh.userData.sectionId);
-      if (badge) badge.element.hidden = !mesh.visible;
+      badgeElements.filter((entry) => entry.sectionId === mesh.userData.sectionId).forEach((entry) => {
+        entry.element.hidden = !mesh.visible;
+      });
     });
   }
 
@@ -606,18 +627,34 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   function updateBadges() {
     if (!badgeElements.length || !badgeLayer) return;
     const rect = renderer.domElement.getBoundingClientRect();
-    badgeElements.forEach(({ element, section }) => {
-      const bounds = section.bounds;
-      const position = new THREE.Vector3(
-        ((bounds.minX + bounds.maxX) / 2 - centerX) * scale,
-        sectionElevation(section) + 1.0,
-        -((bounds.minY + bounds.maxY) / 2 - centerY) * scale
-      );
+    badgeElements.forEach((entry) => {
+      let position;
+      if (entry.type === "row") {
+        const section = model.sectionById?.get(entry.sectionId);
+        const sectionSettings = section?.settings3D || {};
+        const floorElevation = Number(model.floorById?.get(entry.floorId)?.elevation || 0);
+        const elevation = floorElevation + Math.max(0, Number(sectionSettings.frontElevationM || 0)) + clamp(Number(sectionSettings.tier || 0), 0, 3) * 1.25;
+        position = new THREE.Vector3(
+          (entry.x - centerX) * scale,
+          elevation + 0.92,
+          -(entry.y - centerY) * scale
+        );
+      } else {
+        const section = entry.section;
+        const bounds = section.bounds;
+        position = new THREE.Vector3(
+          ((bounds.minX + bounds.maxX) / 2 - centerX) * scale,
+          sectionElevation(section) + 1.0,
+          -((bounds.minY + bounds.maxY) / 2 - centerY) * scale
+        );
+      }
       position.project(camera);
-      const visible = position.z > -1 && position.z < 1 && Math.abs(position.x) < 1.15 && Math.abs(position.y) < 1.15;
-      element.hidden = !visible;
+      const active = (!activeFloorId || entry.floorId === activeFloorId || (entry.type === "section" && entry.section.floor_id === activeFloorId)) &&
+        (!activeZoneId || entry.zoneId === activeZoneId || (entry.type === "section" && entry.section.zone_id === activeZoneId));
+      const visible = active && position.z > -1 && position.z < 1 && Math.abs(position.x) < 1.15 && Math.abs(position.y) < 1.15;
+      entry.element.hidden = !visible;
       if (visible) {
-        element.style.transform = `translate(-50%, -50%) translate(${(position.x * 0.5 + 0.5) * rect.width}px, ${(-position.y * 0.5 + 0.5) * rect.height}px)`;
+        entry.element.style.transform = `translate(-50%, -50%) translate(${(position.x * 0.5 + 0.5) * rect.width}px, ${(-position.y * 0.5 + 0.5) * rect.height}px)`;
       }
     });
   }
