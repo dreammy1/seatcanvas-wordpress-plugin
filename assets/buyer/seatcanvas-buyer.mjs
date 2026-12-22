@@ -336,6 +336,7 @@ function initBuyer(root) {
 
   function syncSelection() {
     renderSelected();
+    renderAccessibleSeats();
   }
 
   function openSeatDetails(seatId) {
