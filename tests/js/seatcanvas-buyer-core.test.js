@@ -66,3 +66,14 @@ test("3D position applies tier, front elevation and section slope without changi
   assert.equal(point.y, 35.5);
   assert.equal(model.seats[0].id, "seat-uuid-1");
 });
+
+test("buyer model indexes enriched sections and floor elevations", async () => {
+  const core = await import("../../assets/buyer/seatcanvas-buyer-core.mjs");
+  const document = structuredClone(fixture);
+  document.floors[0].elevation = 2.5;
+  const model = core.buildBuyerModel(document);
+  const section = model.sectionById.get("section-1");
+  assert.deepEqual(section.bounds, { minX: 10, maxX: 90, minY: 20, maxY: 80 });
+  assert.equal(model.floorById.get("floor-1").elevation, 2.5);
+  assert.equal(core.seatWorldPoint(model.seats[0], model).y, 38);
+});
