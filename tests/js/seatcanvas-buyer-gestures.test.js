@@ -55,14 +55,21 @@ test("pinch camera values stay inside configured distance and pitch limits", asy
     [{ x: 0, y: 0 }, { x: 100, y: 0 }],
     { distance: 80, pitch: 0.8, yaw: 0 }
   );
-  const result = gestures.calculatePinchCamera(
+  const limits = { minDistance: 6, maxDistance: 90, minPitch: 0.16, maxPitch: 1.42 };
+  const upperBound = gestures.calculatePinchCamera(
+    baseline,
+    [{ x: 0, y: 2000 }, { x: 1, y: 2000 }],
+    limits
+  );
+  const lowerBound = gestures.calculatePinchCamera(
     baseline,
     [{ x: 0, y: -2000 }, { x: 1, y: -2000 }],
-    { minDistance: 6, maxDistance: 90, minPitch: 0.16, maxPitch: 1.42 }
+    limits
   );
 
-  assert.equal(result.distance, 90);
-  assert.equal(result.pitch, 1.42);
+  assert.equal(upperBound.distance, 90);
+  assert.equal(upperBound.pitch, 1.42);
+  assert.equal(lowerBound.pitch, 0.16);
 });
 
 test("pinch helpers reject malformed pointer and camera inputs", async () => {
