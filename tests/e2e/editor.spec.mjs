@@ -240,6 +240,46 @@ test('WordPress editor supports section movement, row creation and Structure sel
     expect(displayedSeatIds.filter((id) => id === seatId)).toHaveLength(1);
   }
 
+  // The Structure tree uses one tab stop and supports the expected keyboard tree pattern.
+  await expect(panel.locator('[role="treeitem"][tabindex="0"]')).toHaveCount(1);
+  await expect(selectedSeatNode).toBeFocused();
+  await selectedSeatNode.press('ArrowUp');
+  await expect(rowNode).toBeFocused();
+  await rowNode.press('ArrowDown');
+  await expect(selectedSeatNode).toBeFocused();
+  await selectedSeatNode.press('ArrowUp');
+  await expect(rowNode).toBeFocused();
+
+  // Left collapses the row; Left again moves to its parent section.
+  await rowNode.press('ArrowLeft');
+  await expect(rowNode).toHaveAttribute('aria-expanded', 'false');
+  await expect(selectedSeatNode).toBeHidden();
+  await rowNode.press('ArrowLeft');
+  const sectionNode = panel.locator('[data-structure-id="33333333-3333-4333-8333-333333333333"]');
+  await expect(sectionNode).toBeFocused();
+
+  // Right moves into the expanded section, expands the collapsed row, then enters its first seat.
+  await sectionNode.press('ArrowRight');
+  await expect(rowNode).toBeFocused();
+  await rowNode.press('ArrowRight');
+  await expect(rowNode).toHaveAttribute('aria-expanded', 'true');
+  await rowNode.press('ArrowRight');
+  await expect(selectedSeatNode).toBeFocused();
+  await selectedSeatNode.press('Space');
+  await expect(page.locator('#sc-selection-type')).toHaveText('seat');
+
+  // Home and End move to the first and last visible tree items.
+  await page.keyboard.press('Home');
+  await expect(panel.locator('[role="treeitem"]').first()).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(panel.locator('[role="treeitem"]').last()).toBeFocused();
+
+  // Enter activates a focused row through the same selection path as a click.
+  await rowNode.focus();
+  await rowNode.press('Enter');
+  await expect(rowNode).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#sc-selection-type')).toHaveText('row');
+
   // Selecting a tree row must select the same canonical object in the canvas inspector.
   await rowNode.click();
   await expect(rowNode).toHaveAttribute('aria-selected', 'true');

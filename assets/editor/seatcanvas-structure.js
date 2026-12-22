@@ -81,5 +81,55 @@ const metrics={floors:floors.length,zones:zones.length,sections:sections.length,
 metrics.items=metrics.floors+metrics.zones+metrics.sections+metrics.objects;
 return{root,metrics};
 }
-return{buildStructureTree,typeLabel,objectLabel};
+function structureNodeKey(node,parentKey='',index=0){
+const id=asId(node?.id),kind=asId(node?.kind)||'node';
+if(id)return kind+':'+id;
+const ownKey=asId(node?.key);
+return kind+':'+(ownKey||((parentKey||'root')+'-'+index));
+}
+function indexStructureTree(root){
+const byKey=new Map();
+function visit(node,parentKey,index){
+const key=structureNodeKey(node,parentKey,index);
+const entry={key,node,parentKey:parentKey||null,children:[]};
+byKey.set(key,entry);
+const children=Array.isArray(node?.children)?node.children:[];
+entry.children=children.map((child,childIndex)=>visit(child,key,childIndex));
+return key;
+}
+const rootKey=root?visit(root,'',0):null;
+return{rootKey,byKey};
+}
+function getVisibleStructureKeys(root,expandedKeys=[]){
+const index=indexStructureTree(root),expanded=new Set(expandedKeys||[]),visible=[];
+function visit(key){
+const entry=index.byKey.get(key);if(!entry)return;
+visible.push(key);
+if(key===index.rootKey||expanded.has(key))entry.children.forEach(visit);
+}
+if(index.rootKey)visit(index.rootKey);
+return visible;
+}
+function getStructureNavigationAction(root,currentKey,command,expandedKeys=[]){
+const index=indexStructureTree(root),current=index.byKey.get(String(currentKey||''));
+if(!current)return null;
+const expanded=new Set(expandedKeys||[]),visible=getVisibleStructureKeys(root,expanded),position=visible.indexOf(current.key);
+if(position<0)return null;
+if(command==='ArrowDown')return position<visible.length-1?{type:'focus',key:visible[position+1]}:null;
+if(command==='ArrowUp')return position>0?{type:'focus',key:visible[position-1]}:null;
+if(command==='Home')return{type:'focus',key:visible[0]};
+if(command==='End')return{type:'focus',key:visible[visible.length-1]};
+if(command==='ArrowRight'){
+if(!current.children.length)return null;
+if(current.key!==index.rootKey&&!expanded.has(current.key))return{type:'expand',key:current.key};
+return{type:'focus',key:current.children[0]};
+}
+if(command==='ArrowLeft'){
+if(current.children.length&&current.key!==index.rootKey&&expanded.has(current.key))return{type:'collapse',key:current.key};
+return current.parentKey?{type:'focus',key:current.parentKey}:null;
+}
+if(command==='Enter'||command===' '||command==='Spacebar')return{type:'activate',key:current.key};
+return null;
+}
+return{buildStructureTree,typeLabel,objectLabel,structureNodeKey,indexStructureTree,getVisibleStructureKeys,getStructureNavigationAction};
 });
