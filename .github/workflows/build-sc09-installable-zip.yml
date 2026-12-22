@@ -31,7 +31,7 @@ jobs:
           test -f dist/seatcanvas/assets/editor/seatcanvas-interaction.js
           test -f dist/seatcanvas/assets/buyer/seatcanvas-buyer.mjs
           test -f dist/seatcanvas/assets/buyer/seatcanvas-buyer-3d.mjs
-          test -f dist/seatcanvas/assets/buyer/seatcanvas-buyer-gestures.mjs
+          test -f dist/seatcanvas/assets/buyer/seatcanvas-buyer-core.mjs
           test -f dist/seatcanvas/assets/buyer/vendor/three.module.js
           find dist/seatcanvas -type f -print | sort
 
