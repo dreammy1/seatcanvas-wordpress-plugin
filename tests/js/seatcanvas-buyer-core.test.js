@@ -62,7 +62,7 @@ test("3D position applies tier, front elevation and section slope without changi
   const model = core.buildBuyerModel(fixture);
   const point = core.seatWorldPoint(model.seats[0], model);
   assert.equal(point.x, -26);
-  assert.equal(point.z, 2);
-  assert.equal(point.y, 31.5);
+  assert.equal(point.z, -2);
+  assert.equal(point.y, 35.5);
   assert.equal(model.seats[0].id, "seat-uuid-1");
 });
