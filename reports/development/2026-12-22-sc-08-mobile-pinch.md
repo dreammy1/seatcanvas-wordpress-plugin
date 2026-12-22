@@ -30,7 +30,7 @@
 
 | Command or test | Result | Notes |
 |---|---|---|
-| GitHub Actions code-check workflow | Pending | Pull request workflow will provide PHP lint, JavaScript syntax, Node tests and Composer validation. |
+| GitHub Actions code-check workflow | Pass | PR run [#460](https://github.com/dreammy1/seatcanvas-wordpress-plugin/actions/runs/51018611076) completed successfully: PHP lint, JavaScript syntax checks, all 27 Node tests (27 pass / 0 fail), and Composer validation. Composer reports the existing non-blocking missing-license warning. |
 | Local Node test command | Not run | No local repository checkout/runtime was available through this connected GitHub workflow. |
 | WordPress activation / REST smoke test | Blocked | No staging site is configured. |
 | Browser visual / mobile touch QA | Blocked | No browser or touch-device test environment is configured. |
