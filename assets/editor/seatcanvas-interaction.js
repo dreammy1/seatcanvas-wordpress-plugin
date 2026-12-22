@@ -27,10 +27,8 @@ const start={x:clamp(Number(anchor.x),chartWidth-width),y:clamp(Number(anchor.y)
 if(!collides(start.x,start.y))return{...start,overlapResolved:false};
 const maxRing=Math.ceil(chartWidth/Math.max(1,stepX))+Math.ceil(chartHeight/Math.max(1,stepY))+4,seen=new Set();
 for(let ring=1;ring<=maxRing;ring++){
-const candidates=[];
-for(let dy=-ring;dy<=ring;dy++){
-const dx=ring-Math.abs(dy);candidates.push([dx,dy]);if(dx)candidates.push([-dx,dy]);
-}
+const candidates=[[ring,0],[-ring,0],[0,ring],[0,-ring]];
+for(let distance=1;distance<ring;distance++){const other=ring-distance;candidates.push([distance,other],[-distance,other],[distance,-other],[-distance,-other],[other,distance],[-other,distance],[other,-distance],[-other,-distance])}
 for(const [dx,dy] of candidates){const x=clamp(start.x+dx*stepX,chartWidth-width),y=clamp(start.y+dy*stepY,chartHeight-height),key=x.toFixed(2)+':'+y.toFixed(2);if(seen.has(key))continue;seen.add(key);if(!collides(x,y))return{x,y,overlapResolved:true}}
 }
 for(let y=0;y<=chartHeight-height;y+=Math.max(24,Math.min(stepY,64))){for(let x=0;x<=chartWidth-width;x+=Math.max(24,Math.min(stepX,64))){if(!collides(x,y))return{x,y,overlapResolved:true}}}
