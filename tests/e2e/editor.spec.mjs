@@ -54,6 +54,27 @@ async function getDraftDocument(page, chartId) {
   }, chartId);
 }
 
+async function readCanvasMapping(page) {
+  return page.locator('#sc-canvas').evaluate((canvas) => {
+    const rect = canvas.getBoundingClientRect();
+    const chartWidth = 1600;
+    const chartHeight = 1000;
+    const scale = Math.min((rect.width - 70) / chartWidth, (rect.height - 70) / chartHeight);
+
+    return {
+      left: rect.left,
+      top: rect.top,
+      scale,
+      offsetX: (rect.width - chartWidth * scale) / 2,
+      offsetY: (rect.height - chartHeight * scale) / 2,
+    };
+  });
+}
+
+async function waitForCanvasLayout(page) {
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+
 function chartPoint(mapping, x, y) {
   return {
     x: mapping.left + mapping.offsetX + x * mapping.scale,
@@ -124,31 +145,22 @@ test('WordPress editor supports section movement, row creation and Structure sel
   await page.goto(chartUrl.href);
   await expect(page.locator('#sc-save-state')).toContainText('Draft loaded', { timeout: 60_000 });
   await expect(page.locator('#sc-floor-tabs button')).toHaveCount(1);
-  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-
-  const mapping = await page.locator('#sc-canvas').evaluate((canvas) => {
-    const rect = canvas.getBoundingClientRect();
-    const chartWidth = 1600;
-    const chartHeight = 1000;
-    const scale = Math.min((rect.width - 70) / chartWidth, (rect.height - 70) / chartHeight);
-
-    return {
-      left: rect.left,
-      top: rect.top,
-      scale,
-      offsetX: (rect.width - chartWidth * scale) / 2,
-      offsetY: (rect.height - chartHeight * scale) / 2,
-    };
-  });
+  await waitForCanvasLayout(page);
+  let mapping = await readCanvasMapping(page);
 
   // Select the seeded section with a real canvas pointer event.
-  const sectionCenter = chartPoint(mapping, 650, 150);
+  const sectionCenter = chartPoint(mapping, 650, 450);
   await page.mouse.click(sectionCenter.x, sectionCenter.y);
   await expect(page.locator('#sc-selection-type')).toHaveText('Section');
 
+  // Re-read the canvas transform after the inspector expands for the section.
+  await waitForCanvasLayout(page);
+  mapping = await readCanvasMapping(page);
+
   // Drag the section to exercise SC-09 move/pointer lifecycle and autosave.
-  const sectionDestination = chartPoint(mapping, 690, 170);
-  await page.mouse.move(sectionCenter.x, sectionCenter.y);
+  const sectionDragStart = chartPoint(mapping, 650, 450);
+  const sectionDestination = chartPoint(mapping, 690, 470);
+  await page.mouse.move(sectionDragStart.x, sectionDragStart.y);
   await page.mouse.down();
   await page.mouse.move(sectionDestination.x, sectionDestination.y, { steps: 5 });
   await page.mouse.up();
@@ -160,8 +172,10 @@ test('WordPress editor supports section movement, row creation and Structure sel
 
   // Draw a linked row inside the moved section using canvas drag, not a test-only helper.
   await page.locator('.sc-tool[data-tool="row"]').click();
-  const rowStart = chartPoint(mapping, 300, 220);
-  const rowEnd = chartPoint(mapping, 700, 220);
+  await waitForCanvasLayout(page);
+  const rowMapping = await readCanvasMapping(page);
+  const rowStart = chartPoint(rowMapping, 300, 220);
+  const rowEnd = chartPoint(rowMapping, 700, 220);
   await page.mouse.move(rowStart.x, rowStart.y);
   await page.mouse.down();
   await page.mouse.move(rowEnd.x, rowEnd.y, { steps: 6 });
@@ -181,11 +195,13 @@ test('WordPress editor supports section movement, row creation and Structure sel
 
   // Switch to individual-seat selection and select a generated child seat.
   await page.locator('.sc-tool[data-tool="seat_select"]').click();
+  await waitForCanvasLayout(page);
+  const seatMapping = await readCanvasMapping(page);
   const firstSeat = savedDocument.objects.find((item) => item.id === row.seat_ids[0]);
   expect(firstSeat).toBeTruthy();
   const seatGeometry = firstSeat.geometry || {};
   const firstSeatCenter = chartPoint(
-    mapping,
+    seatMapping,
     Number(seatGeometry.x) + (Number(seatGeometry.width) || 0) / 2,
     Number(seatGeometry.y) + (Number(seatGeometry.height) || 0) / 2,
   );
