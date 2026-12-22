@@ -596,7 +596,6 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   let dragOrigin = null;
   let startYaw = yaw;
   let startPitch = pitch;
-  let startDistance = distance;
   let pinchStart = null;
   renderer.domElement.addEventListener("pointerdown", (event) => {
     if (disposed) return;
@@ -608,12 +607,10 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       dragOrigin = { x: event.clientX, y: event.clientY, lastX: event.clientX, lastY: event.clientY, moved: false, shift: event.shiftKey || event.button === 2 };
       startYaw = yaw;
       startPitch = pitch;
-      startDistance = distance;
     } else if (pointerPositions.size === 2) {
       const points = [...pointerPositions.values()];
       pinchStart = capturePinchBaseline(points, { distance, pitch, yaw });
       pinchStart.target = target.clone();
-      startDistance = distance;
       startPitch = pitch;
     }
   });
@@ -628,7 +625,6 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       };
       startYaw = yaw;
       startPitch = pitch;
-      startDistance = distance;
     } else {
       dragOrigin = null;
     }
