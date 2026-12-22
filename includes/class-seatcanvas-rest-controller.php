@@ -128,7 +128,7 @@ final class REST_Controller {
 	 */
 	public function get_public_chart( WP_REST_Request $request ) {
 		$chart = Chart_Repository::get_chart( absint( $request['id'] ) );
-		if ( ! $chart || 'published' !== $chart->status || ! $chart->current_published_revision_id ) {
+		if ( ! $chart || 'archived' === $chart->status || ! $chart->current_published_revision_id ) {
 			return new WP_Error( 'seatcanvas_public_chart_not_found', __( 'This published venue is not available.', 'seatcanvas' ), array( 'status' => 404 ) );
 		}
 		$revision = Chart_Repository::get_revision( $chart->current_published_revision_id );
