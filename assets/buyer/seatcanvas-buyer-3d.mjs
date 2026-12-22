@@ -434,7 +434,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       return;
     }
     const selectedSeat = seatById.get(activeId);
-    if ((activeFloorId && selectedSeat?.floorId !== activeFloorId) || (activeZoneId && selectedSeat?.zoneId !== activeZoneId)) {
+    if ((accessibleOnly && !selectedSeat?.accessible) || (activeFloorId && selectedSeat?.floorId !== activeFloorId) || (activeZoneId && selectedSeat?.zoneId !== activeZoneId)) {
       focusRing.visible = false;
       return;
     }
