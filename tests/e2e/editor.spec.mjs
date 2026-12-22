@@ -170,6 +170,36 @@ test('WordPress editor supports section movement, row creation and Structure sel
     return document.sections[0].geometry.x;
   }, { timeout: 30_000, intervals: [500, 1000, 1500] }).toBeGreaterThan(100);
 
+  // Resize the selected section from its southeast corner, preserving the opposite corner.
+  await waitForCanvasLayout(page);
+  mapping = await readCanvasMapping(page);
+  let beforeResize = (await getDraftDocument(page, chartId)).sections[0].geometry;
+  const southeast = chartPoint(mapping, beforeResize.x + beforeResize.width, beforeResize.y + beforeResize.height);
+  const largerCorner = chartPoint(mapping, beforeResize.x + beforeResize.width + 80, beforeResize.y + beforeResize.height + 50);
+  await page.mouse.move(southeast.x, southeast.y);
+  await page.mouse.down();
+  await page.mouse.move(largerCorner.x, largerCorner.y, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => {
+    const geometry = (await getDraftDocument(page, chartId)).sections[0].geometry;
+    return geometry.width;
+  }, { timeout: 30_000, intervals: [500, 1000, 1500] }).toBeGreaterThan(beforeResize.width);
+
+  // Edge handles must resize a single axis without shifting the opposite edge.
+  await waitForCanvasLayout(page);
+  mapping = await readCanvasMapping(page);
+  beforeResize = (await getDraftDocument(page, chartId)).sections[0].geometry;
+  const northEdge = chartPoint(mapping, beforeResize.x + beforeResize.width / 2, beforeResize.y);
+  const northTarget = chartPoint(mapping, beforeResize.x + beforeResize.width / 2, beforeResize.y - 30);
+  await page.mouse.move(northEdge.x, northEdge.y);
+  await page.mouse.down();
+  await page.mouse.move(northTarget.x, northTarget.y, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => {
+    const geometry = (await getDraftDocument(page, chartId)).sections[0].geometry;
+    return geometry.y;
+  }, { timeout: 30_000, intervals: [500, 1000, 1500] }).toBeLessThan(beforeResize.y);
+
   // Draw a linked row inside the moved section using canvas drag, not a test-only helper.
   await page.locator('.sc-tool[data-tool="row"]').click();
   await waitForCanvasLayout(page);
@@ -284,6 +314,44 @@ test('WordPress editor supports section movement, row creation and Structure sel
   await rowNode.click();
   await expect(rowNode).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#sc-selection-type')).toHaveText('row');
+
+  // Duplicate and delete controls must remain operable for a single selected linked row.
+  await expect(page.locator('#sc-duplicate')).toBeEnabled();
+  await expect(page.locator('#sc-delete')).toBeEnabled();
+  const originalSeatIds = row.seat_ids.slice();
+  await page.locator('#sc-duplicate').click();
+  await expect.poll(async () => {
+    const document = await getDraftDocument(page, chartId);
+    return document.objects.filter((item) => item.type === 'row').length;
+  }, { timeout: 30_000, intervals: [500, 1000, 1500] }).toBe(2);
+  let afterDuplicate = await getDraftDocument(page, chartId);
+  const duplicateRow = afterDuplicate.objects.find((item) => item.type === 'row' && item.id !== row.id);
+  expect(duplicateRow).toBeTruthy();
+  expect(duplicateRow.seat_ids).toHaveLength(originalSeatIds.length);
+  expect(duplicateRow.seat_ids.some((id) => originalSeatIds.includes(id))).toBe(false);
+
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.locator('#sc-delete').click();
+  await expect.poll(async () => {
+    const document = await getDraftDocument(page, chartId);
+    return document.objects.filter((item) => item.type === 'row').length;
+  }, { timeout: 30_000, intervals: [500, 1000, 1500] }).toBe(1);
+
+  // The editor exposes a private buyer preview for the current draft, with 2D and 3D modes.
+  await expect(page.locator('#sc-preview-open')).toBeVisible();
+  await expect(page.locator('#sc-preview-2d-launch')).toBeVisible();
+  await expect(page.locator('#sc-preview-3d-launch')).toBeVisible();
+  await page.locator('#sc-preview-2d-launch').click();
+  const preview = page.locator('#sc-preview-dialog');
+  await expect(preview).toBeVisible();
+  await expect(page.locator('#sc-preview-canvas')).toBeVisible();
+  await expect(page.locator('#sc-preview-status')).toContainText('2D map');
+  await page.locator('#sc-preview-mode-3d').click();
+  await expect.poll(async () => page.locator('#sc-preview-status').textContent(), { timeout: 30_000 }).toMatch(/3D venue|3D preview is unavailable/);
+  await page.locator('#sc-preview-mode-2d').click();
+  await expect(page.locator('#sc-preview-canvas')).toBeVisible();
+  await page.locator('#sc-preview-close').click();
+  await expect(preview).toBeHidden();
 
   // Check the panel remains available at tablet and phone breakpoints.
   await page.setViewportSize({ width: 900, height: 900 });
