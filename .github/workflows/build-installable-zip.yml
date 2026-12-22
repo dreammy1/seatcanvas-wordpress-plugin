@@ -1,0 +1,55 @@
+name: Build installable SeatCanvas plugin ZIP
+
+on:
+  push:
+    branches:
+      - build/seatcanvas-installable-zip
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Assemble and verify WordPress plugin ZIP
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out tested SeatCanvas source
+        uses: actions/checkout@v4
+
+      - name: Assemble installable plugin directory
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist/seatcanvas/assets
+          cp seatcanvas.php dist/seatcanvas/
+          cp -R includes dist/seatcanvas/
+          cp -R assets/editor assets/buyer dist/seatcanvas/assets/
+          printf 'SeatCanvas version: 0.1.0\nSource commit: %s\n' "$GITHUB_SHA" > dist/seatcanvas/BUILD.txt
+          test -f dist/seatcanvas/seatcanvas.php
+          test -f dist/seatcanvas/includes/class-seatcanvas.php
+          test -f dist/seatcanvas/assets/editor/seatcanvas-editor.js
+          test -f dist/seatcanvas/assets/buyer/seatcanvas-buyer.mjs
+          test -f dist/seatcanvas/assets/buyer/seatcanvas-buyer-3d.mjs
+          test -f dist/seatcanvas/assets/buyer/seatcanvas-buyer-gestures.mjs
+          test -f dist/seatcanvas/assets/buyer/vendor/three.module.js
+          find dist/seatcanvas -type f -print | sort
+
+      - name: Validate PHP syntax in packaged plugin
+        run: find dist/seatcanvas -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Create and test installable ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          zip -qr seatcanvas-wordpress-plugin.zip seatcanvas
+          unzip -t seatcanvas-wordpress-plugin.zip
+          unzip -l seatcanvas-wordpress-plugin.zip
+
+      - name: Upload installable plugin ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: seatcanvas-wordpress-plugin
+          path: dist/seatcanvas-wordpress-plugin.zip
+          if-no-files-found: error
+          retention-days: 7
