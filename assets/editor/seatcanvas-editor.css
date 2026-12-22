@@ -323,12 +323,15 @@
 #seatcanvas-editor .sc-workspace.is-inspector-collapsed .sc-inspector{display:none!important}
 @media(min-width:1101px){
 	#seatcanvas-editor .sc-workspace.is-rail-collapsed .sc-leftbar{display:none!important}
-	#seatcanvas-editor .sc-workspace.is-rail-collapsed{grid-template-columns:0 minmax(320px,1fr) 280px}
-	#seatcanvas-editor .sc-workspace.is-inspector-collapsed{grid-template-columns:176px minmax(320px,1fr) 0}
-	#seatcanvas-editor .sc-workspace.is-rail-collapsed.is-inspector-collapsed{grid-template-columns:0 minmax(320px,1fr) 0}
-	#seatcanvas-editor .sc-workspace.has-structure.is-rail-collapsed{grid-template-columns:0 264px minmax(320px,1fr) 280px}
-	#seatcanvas-editor .sc-workspace.has-structure.is-inspector-collapsed{grid-template-columns:176px 264px minmax(320px,1fr) 0}
-	#seatcanvas-editor .sc-workspace.has-structure.is-rail-collapsed.is-inspector-collapsed{grid-template-columns:0 264px minmax(320px,1fr) 0}
+	/* Hidden panels leave grid flow, so each template lists only the columns for
+	   the panels that are still visible - otherwise the canvas slides into a
+	   0-width column and disappears. */
+	#seatcanvas-editor .sc-workspace.is-rail-collapsed{grid-template-columns:minmax(320px,1fr) 280px}
+	#seatcanvas-editor .sc-workspace.is-inspector-collapsed{grid-template-columns:176px minmax(320px,1fr)}
+	#seatcanvas-editor .sc-workspace.is-rail-collapsed.is-inspector-collapsed{grid-template-columns:minmax(320px,1fr)}
+	#seatcanvas-editor .sc-workspace.has-structure.is-rail-collapsed{grid-template-columns:264px minmax(320px,1fr) 280px}
+	#seatcanvas-editor .sc-workspace.has-structure.is-inspector-collapsed{grid-template-columns:176px 264px minmax(320px,1fr)}
+	#seatcanvas-editor .sc-workspace.has-structure.is-rail-collapsed.is-inspector-collapsed{grid-template-columns:264px minmax(320px,1fr)}
 }
 @media(max-width:1100px){#seatcanvas-editor #sc-toggle-rail{display:none}}
 
