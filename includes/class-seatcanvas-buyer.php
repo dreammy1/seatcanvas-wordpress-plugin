@@ -28,7 +28,7 @@ final class Buyer_Public {
 			return '<p class="seatcanvas-buyer-message">' . esc_html__( 'Choose a published SeatCanvas chart with the chart attribute.', 'seatcanvas' ) . '</p>';
 		}
 		$chart = Chart_Repository::get_chart( $chart_id );
-		if ( ! $chart || 'published' !== $chart->status || ! $chart->current_published_revision_id ) {
+		if ( ! $chart || 'archived' === $chart->status || ! $chart->current_published_revision_id ) {
 			return '<p class="seatcanvas-buyer-message">' . esc_html__( 'This SeatCanvas chart is not available to buyers.', 'seatcanvas' ) . '</p>';
 		}
 
