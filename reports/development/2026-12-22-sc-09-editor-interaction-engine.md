@@ -2,7 +2,7 @@
 
 - Date: 2026-12-22
 - Branch: `feature/sc-09-editor-interaction-engine`
-- Commit / pull request: pending
+- Commit: final implementation commit (see PR #12 head)\n- Pull request: [#12](https://github.com/dreammy1/seatcanvas-wordpress-plugin/pull/12), draft/open/unmerged
 - Task ID: SC-09
 - Environment: Repository source inspection plus automated checks. No reproducible WordPress browser session was available; no staging/runtime/device test is claimed.
 
@@ -10,7 +10,7 @@
 
 | Criterion | Status | Evidence |
 |---|---|---|
-| Centralized canvas coordinate and pointer helpers | Implemented; CI pending | `assets/editor/seatcanvas-interaction.js` |
+| Centralized canvas coordinate and pointer helpers | Implemented; CI passed | `assets/editor/seatcanvas-interaction.js` |
 | Pointer ID tracking and cancellation recovery | Implemented in source; browser QA not run | Canvas handlers |
 | Lazy undo snapshot on actual gesture mutation | Implemented in source; browser QA not run | `checkpointGesture` |
 | Drag-sized drawing and row generation | Implemented in source; browser QA not run | `draw`, `drawRow` |
@@ -18,7 +18,7 @@
 | Selection synchronization and larger transform targets | Implemented in source; browser QA not run | placement and transform helpers |
 | Marquee intersects rotated bounds | Implemented; CI pending | Interaction helpers |
 | Linked row/table seats follow parent resize | Implemented; CI pending | `resizeLinkedGeometry` helper |
-| Automated regression coverage | Added; CI pending | `tests/js/seatcanvas-interaction.test.js` |
+| Automated regression coverage | Added; CI passed | `tests/js/seatcanvas-interaction.test.js` |
 
 ## Changes
 
@@ -34,13 +34,13 @@
 
 | Check | Result | Notes |
 |---|---|---|
-| Node interaction regression tests | Pending CI | Eight tests |
-| Existing Node suite | Pending CI | `node --test tests/js/*.test.js` |
-| PHP lint | Pending CI | Workflow check |
-| JS syntax | Pending CI | Includes interaction helper |
-| Composer validation | Pending CI | Workflow check |
+| Node interaction regression tests | Pass | Eight new tests; full test step passed in run 51054015567 |
+| Existing Node suite | Pass | GitHub Actions run 51054015567 |
+| PHP lint | Pass | GitHub Actions run 51054015567 |
+| JS syntax | Pass | GitHub Actions run 51054015567 |
+| Composer validation | Pass | GitHub Actions run 51054015567 |
 | WordPress staging/browser test | Not run | Browser access not verified in this implementation session |
-| Touch, Safari, Firefox and screen-reader QA | Not run | Requires hands-on device/browser testing |
+| Touch, Safari, Firefox and screen-reader QA | Not run | Requires hands-on device/browser testing |\n| Install ZIP assembly and integrity | Pass | Build run 51054003988; packaged PHP lint and `unzip -t` succeeded |
 
 ## Known gaps and risks
 
