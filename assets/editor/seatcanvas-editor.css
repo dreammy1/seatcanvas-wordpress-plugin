@@ -75,3 +75,44 @@
 #seatcanvas-editor .sc-tool[draggable="true"]:active{cursor:grabbing}
 #seatcanvas-editor .sc-canvas-viewport canvas{touch-action:none;user-select:none;-webkit-user-select:none}
 #seatcanvas-editor .sc-tool:focus-visible{outline-offset:3px}
+
+/* SC-10 canonical Structure panel */
+#seatcanvas-editor .sc-workspace.has-structure{grid-template-columns:176px 264px minmax(320px,1fr) 280px}
+#seatcanvas-editor .sc-structure-panel{min-width:0;min-height:0;max-height:calc(100vh - 158px);display:flex;flex-direction:column;background:#fff;border-right:1px solid var(--line);overflow:hidden}
+#seatcanvas-editor .sc-structure-panel[hidden]{display:none!important}
+#seatcanvas-editor .sc-structure-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px;border-bottom:1px solid var(--line)}
+#seatcanvas-editor .sc-structure-head>div{display:grid;gap:3px;min-width:0}
+#seatcanvas-editor .sc-structure-head strong{font-size:13px;color:#263548}
+#seatcanvas-editor .sc-structure-head small{font-size:10px;color:var(--muted)}
+#seatcanvas-editor .sc-structure-tree{min-height:0;overflow:auto;padding:8px 7px 14px}
+#seatcanvas-editor .sc-structure-tree-list,#seatcanvas-editor .sc-structure-children{list-style:none;margin:0;padding:0}
+#seatcanvas-editor .sc-structure-node{min-width:0}
+#seatcanvas-editor .sc-structure-row{display:flex;align-items:center;gap:3px;min-height:29px;min-width:0;padding-right:4px;border-radius:6px}
+#seatcanvas-editor .sc-structure-toggle{flex:0 0 20px;width:20px;height:24px;min-height:24px;padding:0;border:0;background:transparent;color:#78869a;cursor:pointer;font-size:13px;line-height:1}
+#seatcanvas-editor .sc-structure-toggle:hover{background:#edf1f8;color:#34445b}
+#seatcanvas-editor .sc-structure-toggle-spacer{flex:0 0 20px;width:20px}
+#seatcanvas-editor .sc-structure-item{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;flex:1;width:100%;min-height:27px;padding:4px 7px;border:1px solid transparent;border-radius:5px;background:transparent;color:#344054;text-align:left;cursor:pointer}
+#seatcanvas-editor .sc-structure-item-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+#seatcanvas-editor .sc-structure-item-type{flex:0 0 auto;color:#8a96a7;font-size:9px;white-space:nowrap}
+#seatcanvas-editor .sc-structure-item:hover{background:#f3f5fa}
+#seatcanvas-editor .sc-structure-item.is-current-floor{color:#4054b5;font-weight:700}
+#seatcanvas-editor .sc-structure-item.is-selected{background:#e9edff;border-color:#aebcff;color:#2e42aa;font-weight:700;box-shadow:inset 3px 0 0 var(--blue)}
+#seatcanvas-editor .sc-structure-item:focus-visible,#seatcanvas-editor .sc-structure-toggle:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+#seatcanvas-editor .sc-structure-root-label{font-size:11px;font-weight:700;color:#344054}
+#seatcanvas-editor .sc-structure-group-label{font-size:10px;font-weight:700;color:#7a8798;padding:5px 6px}
+#seatcanvas-editor .sc-structure-children{margin-left:7px}
+#seatcanvas-editor .sc-structure-children[hidden]{display:none!important}
+#seatcanvas-editor .sc-structure-empty{padding:10px;color:#718096;font-size:11px;line-height:1.5}
+#seatcanvas-editor #sc-structure-toggle.is-active{border-color:#aebcff;background:#eef1ff;color:#3448b5}
+@media(max-width:1100px){
+ #seatcanvas-editor .sc-workspace.has-structure{grid-template-columns:148px minmax(280px,1fr)}
+ #seatcanvas-editor .sc-workspace.has-structure .sc-structure-panel{grid-column:1/-1;grid-row:2;max-height:260px;border-right:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+ #seatcanvas-editor .sc-workspace.has-structure .sc-canvas-area{grid-column:2;grid-row:1}
+ #seatcanvas-editor .sc-workspace.has-structure .sc-inspector{grid-row:3}
+}
+@media(max-width:700px){
+ #seatcanvas-editor .sc-workspace.has-structure{display:flex;flex-direction:column}
+ #seatcanvas-editor .sc-workspace.has-structure .sc-structure-panel{order:initial;max-height:250px;flex:0 0 auto;border:0;border-bottom:1px solid var(--line)}
+ #seatcanvas-editor .sc-structure-head{padding:9px 11px}
+ #seatcanvas-editor .sc-structure-tree{padding:6px}
+}

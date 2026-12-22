@@ -19,7 +19,8 @@ final class Editor_Admin {
 		wp_enqueue_style( 'seatcanvas-editor', SEATCANVAS_URL . 'assets/editor/seatcanvas-editor.css', array(), SEATCANVAS_VERSION );
 		wp_enqueue_script( 'seatcanvas-geometry', SEATCANVAS_URL . 'assets/editor/seatcanvas-geometry.js', array(), SEATCANVAS_VERSION, true );
 		wp_enqueue_script( 'seatcanvas-interaction', SEATCANVAS_URL . 'assets/editor/seatcanvas-interaction.js', array(), SEATCANVAS_VERSION, true );
-		wp_enqueue_script( 'seatcanvas-editor', SEATCANVAS_URL . 'assets/editor/seatcanvas-editor.js', array( 'seatcanvas-geometry', 'seatcanvas-interaction' ), SEATCANVAS_VERSION, true );
+		wp_enqueue_script( 'seatcanvas-structure', SEATCANVAS_URL . 'assets/editor/seatcanvas-structure.js', array(), SEATCANVAS_VERSION, true );
+		wp_enqueue_script( 'seatcanvas-editor', SEATCANVAS_URL . 'assets/editor/seatcanvas-editor.js', array( 'seatcanvas-geometry', 'seatcanvas-interaction', 'seatcanvas-structure' ), SEATCANVAS_VERSION, true );
 		wp_localize_script( 'seatcanvas-editor', 'SeatCanvasEditorConfig', array(
 			'apiRoot' => esc_url_raw( rest_url( 'seatcanvas/v1/' ) ),
 			'nonce' => wp_create_nonce( 'wp_rest' ),
@@ -90,8 +91,12 @@ final class Editor_Admin {
 						</div>
 						<div class="sc-tool-group"><span><?php esc_html_e( 'VIEW & HELP', 'seatcanvas' ); ?></span><button type="button" class="button" id="sc-fit"><?php esc_html_e( 'Fit canvas', 'seatcanvas' ); ?></button><button type="button" class="button" id="sc-add-floor"><?php esc_html_e( '+ Floor & zone', 'seatcanvas' ); ?></button><button type="button" class="button" id="sc-manage-floor"><?php esc_html_e( 'Manage floor / zone', 'seatcanvas' ); ?></button><button type="button" class="button" id="sc-help-shortcuts"><?php esc_html_e( 'Help & shortcuts (?)', 'seatcanvas' ); ?></button><button type="button" class="button" id="sc-quick-search"><?php esc_html_e( 'Quick search (Ctrl+K)', 'seatcanvas' ); ?></button></div>
 					</aside>
+					<aside id="sc-structure-panel" class="sc-structure-panel" hidden aria-label="<?php esc_attr_e( 'Canonical canvas structure', 'seatcanvas' ); ?>">
+						<header class="sc-structure-head"><div><strong><?php esc_html_e( 'Structure', 'seatcanvas' ); ?></strong><small id="sc-structure-summary"><?php esc_html_e( 'Chart items', 'seatcanvas' ); ?></small></div><button type="button" class="button" id="sc-structure-close"><?php esc_html_e( 'Close', 'seatcanvas' ); ?></button></header>
+						<div id="sc-structure-tree" class="sc-structure-tree" aria-live="polite"></div>
+					</aside>
 					<main class="sc-canvas-area">
-						<div class="sc-canvas-toolbar"><span id="sc-tool-hint"><?php esc_html_e( 'Select objects or choose a drawing tool.', 'seatcanvas' ); ?></span><div><button type="button" class="button sc-validation-chip is-valid" id="sc-validation-chip" aria-live="polite"><?php esc_html_e( 'Valid', 'seatcanvas' ); ?></button><button type="button" class="button" id="sc-zoom-out" aria-label="<?php esc_attr_e( 'Zoom out', 'seatcanvas' ); ?>">−</button><span id="sc-zoom-level">100%</span><button type="button" class="button" id="sc-zoom-in" aria-label="<?php esc_attr_e( 'Zoom in', 'seatcanvas' ); ?>">+</button></div></div>
+						<div class="sc-canvas-toolbar"><span id="sc-tool-hint"><?php esc_html_e( 'Select objects or choose a drawing tool.', 'seatcanvas' ); ?></span><div><button type="button" class="button" id="sc-structure-toggle" aria-expanded="false" aria-controls="sc-structure-panel"><?php esc_html_e( 'Structure', 'seatcanvas' ); ?></button><button type="button" class="button sc-validation-chip is-valid" id="sc-validation-chip" aria-live="polite"><?php esc_html_e( 'Valid', 'seatcanvas' ); ?></button><button type="button" class="button" id="sc-zoom-out" aria-label="<?php esc_attr_e( 'Zoom out', 'seatcanvas' ); ?>">−</button><span id="sc-zoom-level">100%</span><button type="button" class="button" id="sc-zoom-in" aria-label="<?php esc_attr_e( 'Zoom in', 'seatcanvas' ); ?>">+</button></div></div>
 						<div class="sc-canvas-viewport"><canvas id="sc-canvas" tabindex="0" aria-label="<?php esc_attr_e( 'Venue chart canvas. Use arrow keys to move selection.', 'seatcanvas' ); ?>"></canvas><div id="sc-canvas-empty" class="sc-canvas-empty"><?php esc_html_e( 'Add a floor and zone, then draw your first section.', 'seatcanvas' ); ?></div></div>
 						<div class="sc-bottom-bar"><div id="sc-floor-tabs" class="sc-floor-tabs"></div><div id="sc-category-bar" class="sc-category-bar"><span><?php esc_html_e( 'Categories are configured in chart settings.', 'seatcanvas' ); ?></span></div></div>
 					</main>
