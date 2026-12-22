@@ -10,7 +10,19 @@ function createMapRenderer(canvas, model, onSeat, selection, accessibleOnly) {
   let pointer = null;
   let dragMoved = false;
   let visibleSeats = model.seats;
+  let accessibleOnlyState = Boolean(accessibleOnly);
+  let activeFloorId = null;
+  let activeZoneId = null;
   const hitRadius = 18;
+
+  function applyFilters() {
+    visibleSeats = model.seats.filter((seat) =>
+      (!accessibleOnlyState || seat.accessible) &&
+      (!activeFloorId || seat.floorId === activeFloorId) &&
+      (!activeZoneId || seat.zoneId === activeZoneId)
+    );
+    render();
+  }
 
   function resize() {
     const rect = canvas.getBoundingClientRect();
@@ -44,7 +56,7 @@ function createMapRenderer(canvas, model, onSeat, selection, accessibleOnly) {
     context.translate(view.x, view.y);
     context.scale(view.scale, view.scale);
 
-    model.sections.forEach((section) => {
+    model.sections.filter((section) => (!activeFloorId || String(section.floor_id || '') === activeFloorId) && (!activeZoneId || String(section.zone_id || '') === activeZoneId)).forEach((section) => {
       const g = section.geometry || {};
       const b = section.bounds;
       const color = model.categoryColors.get(section.categoryId) || CATEGORY_PALETTE[0];
@@ -146,8 +158,17 @@ function createMapRenderer(canvas, model, onSeat, selection, accessibleOnly) {
     render,
     fit,
     setAccessibleOnly(value) {
-      visibleSeats = value ? model.seats.filter((seat) => seat.accessible) : model.seats;
-      render();
+      accessibleOnlyState = Boolean(value);
+      applyFilters();
+    },
+    setFloor(floorId) {
+      activeFloorId = floorId ? String(floorId) : null;
+      applyFilters();
+      fit();
+    },
+    setZone(zoneId) {
+      activeZoneId = zoneId ? String(zoneId) : null;
+      applyFilters();
     },
     destroy() {
       observer?.disconnect();
@@ -193,6 +214,8 @@ function initBuyer(root) {
   let accessibleOnly = false;
   let currentView = "map";
   let categorySearch = "";
+  let currentFloorId = "";
+  let currentZoneId = "";
 
   const seatById = new Map();
   const sectionById = new Map();
@@ -220,6 +243,18 @@ function initBuyer(root) {
       button.setAttribute("aria-pressed", active ? "true" : "false");
     });
     setStatus(mode === "3d" ? "3D live venue" : "2D map");
+  }
+
+  function renderNavigationControls() {
+    const floorSelect = $(root, "[data-sc-floor]");
+    const zoneSelect = $(root, "[data-sc-zone]");
+    if (!floorSelect || !zoneSelect) return;
+    floorSelect.replaceChildren(new Option("All floors", ""));
+    model.floors.forEach((floor) => floorSelect.add(new Option(String(floor.name || floor.id), String(floor.id))));
+    zoneSelect.replaceChildren(new Option("All zones", ""));
+    model.zones.forEach((zone) => zoneSelect.add(new Option(String(zone.name || zone.id), String(zone.id))));
+    floorSelect.value = currentFloorId;
+    zoneSelect.value = currentZoneId;
   }
 
   function renderCategories() {
@@ -332,7 +367,9 @@ function initBuyer(root) {
     if (!results || !model) return;
     results.replaceChildren();
     const matches = model.seats.filter((seat) => {
-      if (accessibleOnly && !seat.accessible) return false;
+      if (accessibleOnlyState && !seat.accessible) return false;
+      if (activeFloorId && seat.floorId !== activeFloorId) return false;
+      if (activeZoneId && seat.zoneId !== activeZoneId) return false;
       const haystack = `${seat.sectionName} ${seat.rowLabel} ${seat.seatNumber} ${seat.categoryName}`.toLowerCase();
       return !categorySearch || haystack.includes(categorySearch);
     });
@@ -408,6 +445,8 @@ function initBuyer(root) {
       );
       viewer.setSelectedSeatIds([...selected]);
       viewer.setAccessibleOnly(accessibleOnly);
+      viewer.setFloor(currentFloorId);
+      viewer.setZone(currentZoneId);
       switchView("3d");
       return viewer;
     } catch (error) {
@@ -443,7 +482,31 @@ function initBuyer(root) {
     root.querySelectorAll("[data-sc-view]").forEach((button) => {
       button.addEventListener("click", () => button.dataset.scView === "3d" ? activate3D() : changeToMap());
     });
-    $(root, "[data-sc-fit]").addEventListener("click", () => mapRenderer?.fit());
+    $(root, "[data-sc-fit]").addEventListener("click", () => {
+      if (currentView === "3d") viewer?.resetView();
+      else mapRenderer?.fit();
+    });
+    $(root, "[data-sc-floor]").addEventListener("change", (event) => {
+      currentFloorId = event.currentTarget.value;
+      if (currentZoneId) {
+        const zone = model.zones.find((item) => String(item.id) === currentZoneId);
+        if (zone && currentFloorId && String(zone.floor_id) !== currentFloorId) {
+          currentZoneId = "";
+          $(root, "[data-sc-zone]").value = "";
+        }
+      }
+      mapRenderer?.setFloor(currentFloorId);
+      viewer?.setFloor(currentFloorId);
+      mapRenderer?.setZone(currentZoneId);
+      viewer?.setZone(currentZoneId);
+      renderAccessibleSeats();
+    });
+    $(root, "[data-sc-zone]").addEventListener("change", (event) => {
+      currentZoneId = event.currentTarget.value;
+      mapRenderer?.setZone(currentZoneId);
+      viewer?.setZone(currentZoneId);
+      renderAccessibleSeats();
+    });
     $(root, "[data-sc-accessibility]").addEventListener("click", (event) => {
       accessibleOnly = !accessibleOnly;
       event.currentTarget.setAttribute("aria-pressed", accessibleOnly ? "true" : "false");
@@ -486,6 +549,7 @@ function initBuyer(root) {
       model.sections.forEach((section) => sectionById.set(section.id, section));
       mapRenderer = createMapRenderer(mapCanvas, model, openSeatDetails, selected, accessibleOnly);
       renderCategories();
+      renderNavigationControls();
       buildAccessibleSeatList();
       bindControls();
       renderSelected();
