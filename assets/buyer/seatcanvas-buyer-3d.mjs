@@ -90,6 +90,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   let animationFrame = 0;
   let disposed = false;
   const seatWorld = new Map();
+  const seatById = new Map(model.seats.map((seat) => [seat.id, seat]));
   const seatMeshGroups = new Map();
   const sectionMeshes = [];
   const badgeElements = [];
@@ -190,6 +191,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     back.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     legs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     const ids = [];
+    const baseMatrices = { cushion: [], back: [], legs: [] };
     const dummy = new THREE.Object3D();
     seats.forEach((seat, index) => {
       const item = seatWorld.get(seat.id);
@@ -199,16 +201,19 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       dummy.rotation.set(0, item.rotation, 0);
       dummy.scale.set(item.seatWidth, 0.19, item.seatDepth);
       dummy.updateMatrix();
+      baseMatrices.cushion[index] = dummy.matrix.clone();
       cushion.setMatrixAt(index, dummy.matrix);
 
       dummy.position.copy(item.position).add(new THREE.Vector3(0, 0.65, 0)).add(backOffset);
       dummy.scale.set(item.seatWidth, 0.63, 0.14);
       dummy.updateMatrix();
+      baseMatrices.back[index] = dummy.matrix.clone();
       back.setMatrixAt(index, dummy.matrix);
 
       dummy.position.copy(item.position).add(new THREE.Vector3(0, 0.13, 0));
       dummy.scale.set(item.seatWidth * 0.78, 0.25, item.seatDepth * 0.72);
       dummy.updateMatrix();
+      baseMatrices.legs[index] = dummy.matrix.clone();
       legs.setMatrixAt(index, dummy.matrix);
     });
     cushion.instanceMatrix.needsUpdate = true;
@@ -218,7 +223,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     back.userData.seatIds = ids;
     legs.userData.seatIds = ids;
     scene.add(cushion, back, legs);
-    seatMeshGroups.set(categoryId, { cushion, back, legs, ids, baseColor: model.categoryColors.get(categoryId) });
+    seatMeshGroups.set(categoryId, { cushion, back, legs, ids, baseMatrices, baseColor: model.categoryColors.get(categoryId) });
   });
 
   const focusRing = new THREE.Mesh(
@@ -320,6 +325,23 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       apply(group.cushion);
       apply(group.back);
       group.legs.instanceColor = null;
+    });
+  }
+
+  function setAccessibleOnly(enabled) {
+    const invisible = new THREE.Matrix4().makeScale(0, 0, 0);
+    seatMeshGroups.forEach((group) => {
+      group.ids.forEach((id, index) => {
+        const seat = seatById.get(id);
+        const visible = !enabled || Boolean(seat?.accessible);
+        const matrix = (key) => visible ? group.baseMatrices[key][index] : invisible;
+        group.cushion.setMatrixAt(index, matrix("cushion"));
+        group.back.setMatrixAt(index, matrix("back"));
+        group.legs.setMatrixAt(index, matrix("legs"));
+      });
+      group.cushion.instanceMatrix.needsUpdate = true;
+      group.back.instanceMatrix.needsUpdate = true;
+      group.legs.instanceMatrix.needsUpdate = true;
     });
   }
 
@@ -493,6 +515,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     zoomIn: () => zoomBy(0.86),
     zoomOut: () => zoomBy(1.16),
     setSelectedSeatIds,
+    setAccessibleOnly,
     destroy() {
       disposed = true;
       cancelAnimationFrame(animationFrame);
