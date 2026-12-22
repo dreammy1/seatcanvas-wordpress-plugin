@@ -376,11 +376,11 @@ function initBuyer(root) {
         model,
         {
           onSeatPick: (id, options) => {
-            if (options?.touch && touchCandidate !== id) {
+            if (options?.needsZoom && touchCandidate !== id) {
               touchCandidate = id;
               const seat = seatById.get(id);
               if (seat?.sectionId) viewer?.focusSection(seat.sectionId);
-              setStatus("Tap the same seat again to inspect it");
+              setStatus("Tap the seat again to inspect it");
               return;
             }
             touchCandidate = null;
@@ -407,6 +407,7 @@ function initBuyer(root) {
         }
       );
       viewer.setSelectedSeatIds([...selected]);
+      viewer.setAccessibleOnly(accessibleOnly);
       switchView("3d");
       return viewer;
     } catch (error) {
