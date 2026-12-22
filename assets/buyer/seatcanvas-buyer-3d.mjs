@@ -118,6 +118,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   let activeZoneId = null;
   let accessibleOnly = false;
   let animationFrame = 0;
+  let cameraAnimationToken = 0;
   let disposed = false;
   const seatWorld = new Map();
   const seatById = new Map(model.seats.map((seat) => [seat.id, seat]));
@@ -364,12 +365,13 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   }
 
   function animateCamera(nextTarget, nextDistance, nextYaw = yaw, nextPitch = pitch) {
+    const token = ++cameraAnimationToken;
     const from = { target: target.clone(), distance, yaw, pitch };
     const duration = reducedMotion ? 1 : 520;
     const start = performance.now();
     const toTarget = nextTarget.clone();
     const frame = (now) => {
-      if (disposed) return;
+      if (disposed || token !== cameraAnimationToken) return;
       const t = clamp((now - start) / duration, 0, 1);
       const ease = 1 - Math.pow(1 - t, 3);
       target.lerpVectors(from.target, toTarget, ease);
@@ -429,8 +431,9 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     const fromLook = target.clone();
     const duration = reducedMotion ? 1 : 300;
     const startedAt = performance.now();
+    const token = ++cameraAnimationToken;
     const transition = (now) => {
-      if (disposed) return;
+      if (disposed || token !== cameraAnimationToken) return;
       const progress = clamp((now - startedAt) / duration, 0, 1);
       const eased = 1 - Math.pow(1 - progress, 3);
       camera.position.lerpVectors(fromEye, eye, eased);
@@ -596,6 +599,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   let pinchStart = null;
   renderer.domElement.addEventListener("pointerdown", (event) => {
     if (disposed) return;
+    cameraAnimationToken += 1;
     lastPointerType = event.pointerType || "mouse";
     renderer.domElement.setPointerCapture?.(event.pointerId);
     pointerPositions.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -680,6 +684,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   });
   renderer.domElement.addEventListener("wheel", (event) => {
     if (viewSeatId) return;
+    cameraAnimationToken += 1;
     event.preventDefault();
     zoomBy(event.deltaY > 0 ? 1.08 : 0.92);
   }, { passive: false });
