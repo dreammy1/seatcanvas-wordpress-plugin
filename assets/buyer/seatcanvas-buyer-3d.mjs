@@ -188,7 +188,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       badge.className = "scb-3d-badge";
       badge.textContent = section.label;
       badgeLayer.appendChild(badge);
-      badgeElements.push({ element: badge, section, mesh });
+      badgeElements.push({ element: badge, type: "section", section, mesh, sectionId: String(section.id), floorId: String(section.floor_id || ""), zoneId: String(section.zone_id || "") });
     }
   });
 
