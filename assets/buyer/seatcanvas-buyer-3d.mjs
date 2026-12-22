@@ -115,6 +115,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   let distance = maxDimension * 1.38 + 16;
   let viewSeatId = null;
   let activeFloorId = null;
+  let activeZoneId = null;
   let accessibleOnly = false;
   let animationFrame = 0;
   let disposed = false;
@@ -173,10 +174,12 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     mesh.position.y = sectionElevation(section) - 0.68;
     mesh.userData.sectionId = section.id;
     mesh.userData.floorId = String(section.floor_id || '');
+    mesh.userData.zoneId = String(section.zone_id || '');
     mesh.userData.isSectionSurface = true;
     scene.add(mesh);
     const outline = new THREE.LineSegments(new THREE.EdgesGeometry(geometry), new THREE.LineBasicMaterial({ color: "#76644e", transparent: true, opacity: 0.72 }));
     outline.position.copy(mesh.position);
+    mesh.userData.outline = outline;
     scene.add(outline);
     sectionMeshes.push(mesh);
 
@@ -378,7 +381,8 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       group.ids.forEach((id, index) => {
         const seat = seatById.get(id);
         const visible = (!accessibleOnly || Boolean(seat?.accessible)) &&
-          (!activeFloorId || String(seat?.floorId || '') === activeFloorId);
+          (!activeFloorId || String(seat?.floorId || '') === activeFloorId) &&
+          (!activeZoneId || String(seat?.zoneId || '') === activeZoneId);
         const matrix = (key) => visible ? group.baseMatrices[key][index] : invisible;
         group.cushion.setMatrixAt(index, matrix("cushion"));
         group.back.setMatrixAt(index, matrix("back"));
@@ -389,7 +393,8 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       group.legs.instanceMatrix.needsUpdate = true;
     });
     sectionMeshes.forEach((mesh) => {
-      mesh.visible = !activeFloorId || mesh.userData.floorId === activeFloorId;
+      mesh.visible = (!activeFloorId || mesh.userData.floorId === activeFloorId) && (!activeZoneId || mesh.userData.zoneId === activeZoneId);
+      if (mesh.userData.outline) mesh.userData.outline.visible = mesh.visible;
       const badge = badgeElements.find((entry) => entry.section.id === mesh.userData.sectionId);
       if (badge) badge.element.hidden = !mesh.visible;
     });
@@ -417,20 +422,37 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     updateSeatVisibility();
   }
 
+  function focusFloor(floorId) {
+    const floorSections = model.sections.filter((section) => String(section.floor_id || "") === floorId);
+    if (!floorSections.length) return;
+    const minX = Math.min(...floorSections.map((section) => section.bounds.minX));
+    const maxX = Math.max(...floorSections.map((section) => section.bounds.maxX));
+    const minY = Math.min(...floorSections.map((section) => section.bounds.minY));
+    const maxY = Math.max(...floorSections.map((section) => section.bounds.maxY));
+    const center = new THREE.Vector3(
+      ((minX + maxX) / 2 - centerX) * scale,
+      Math.max(...floorSections.map(sectionElevation)) + 0.6,
+      -((minY + maxY) / 2 - centerY) * scale
+    );
+    const span = Math.max(maxX - minX, maxY - minY) * scale;
+    viewSeatId = null;
+    focusRing.visible = false;
+    seatSpotlight.visible = false;
+    ceilingGroup.visible = false;
+    animateCamera(center, clamp(span * 1.65 + 10, 9, maxDimension * 2.4), yaw, 0.8);
+  }
+
   function setFloor(floorId) {
     activeFloorId = floorId ? String(floorId) : null;
     updateSeatVisibility();
-    if (activeFloorId) {
-      const floorSeats = model.seats.filter((seat) => seat.floorId === activeFloorId);
-      if (floorSeats.length) {
-        const section = model.sections.find((item) => item.id === floorSeats[0].sectionId);
-        if (section) focusSection(section.id);
-      }
-    } else {
-      resetView();
-    }
+    if (activeFloorId) focusFloor(activeFloorId);
+    else resetView();
   }
 
+  function setZone(zoneId) {
+    activeZoneId = zoneId ? String(zoneId) : null;
+    updateSeatVisibility();
+  }
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   function pick(clientX, clientY) {
@@ -613,6 +635,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     setSelectedSeatIds,
     setAccessibleOnly,
     setFloor,
+    setZone,
     destroy() {
       disposed = true;
       cancelAnimationFrame(animationFrame);
