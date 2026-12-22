@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {buildStructureTree}=require('../../assets/editor/seatcanvas-structure.js');
+const {buildStructureTree,structureNodeKey,indexStructureTree,getVisibleStructureKeys,getStructureNavigationAction}=require('../../assets/editor/seatcanvas-structure.js');
 function find(node,id){if(String(node?.id||'')===String(id))return node;for(const child of node?.children||[]){const match=find(child,id);if(match)return match}return null}
 function ids(node,out=[]){if(node?.kind==='object'&&node.id)out.push(node.id);for(const child of node?.children||[])ids(child,out);return out}
 function sample(){return{
@@ -44,4 +44,48 @@ test('includes unzoned sections beneath their floor without inventing a zone',()
 const doc=sample();doc.sections.push({id:'section-c',name:'Unzoned section',floor_id:'floor-a'});
 const tree=buildStructureTree(doc).root;assert.equal(find(tree,'section-c').label,'Unzoned section');assert.equal(find(tree,'section-c').floorId,'floor-a');
 assert.equal(find(tree,'zone-a').children.some(child=>child.id==='section-c'),false);
+});
+
+function navigationKeys(root){
+const keys=[];
+function walk(node,parent,index){const key=structureNodeKey(node,parent,index);keys.push(key);(node.children||[]).forEach((child,i)=>walk(child,key,i))}
+walk(root,'',0);return keys;
+}
+test('lists only visible tree nodes in canonical pre-order',()=>{
+const root=buildStructureTree(sample()).root;
+const all=navigationKeys(root),expanded=new Set(all.filter(key=>!key.startsWith('section:')&&!key.startsWith('object:')));
+const visible=getVisibleStructureKeys(root,expanded);
+assert.equal(visible[0],structureNodeKey(root,'',0));
+assert.ok(visible.includes('floor:floor-a'));
+assert.ok(visible.includes('zone:zone-a'));
+assert.ok(visible.includes('section:section-a'));
+assert.equal(visible.includes('object:row-a'),false);
+});
+test('supports next, previous, Home and End navigation across visible nodes',()=>{
+const root=buildStructureTree(sample()).root,expanded=navigationKeys(root);
+const visible=getVisibleStructureKeys(root,expanded),first=visible[0],last=visible[visible.length-1];
+assert.deepEqual(getStructureNavigationAction(root,visible[1],'ArrowDown',expanded),{type:'focus',key:visible[2]});
+assert.deepEqual(getStructureNavigationAction(root,visible[2],'ArrowUp',expanded),{type:'focus',key:visible[1]});
+assert.deepEqual(getStructureNavigationAction(root,'object:row-a','Home',expanded),{type:'focus',key:first});
+assert.deepEqual(getStructureNavigationAction(root,'floor:floor-a','End',expanded),{type:'focus',key:last});
+assert.equal(getStructureNavigationAction(root,last,'ArrowDown',expanded),null);
+assert.equal(getStructureNavigationAction(root,first,'ArrowUp',expanded),null);
+});
+test('ArrowRight expands a collapsed node and then moves to its first child',()=>{
+const root=buildStructureTree(sample()).root,expanded=new Set(['chart:chart-root','floor:floor-a','zone:zone-a']);
+assert.deepEqual(getStructureNavigationAction(root,'section:section-a','ArrowRight',expanded),{type:'expand',key:'section:section-a'});
+expanded.add('section:section-a');
+assert.deepEqual(getStructureNavigationAction(root,'section:section-a','ArrowRight',expanded),{type:'focus',key:'object:row-a'});
+});
+test('ArrowLeft collapses expanded nodes and otherwise focuses the nearest parent',()=>{
+const root=buildStructureTree(sample()).root,expanded=new Set(['chart:chart-root','floor:floor-a','zone:zone-a','section:section-a','object:row-a']);
+assert.deepEqual(getStructureNavigationAction(root,'object:row-a','ArrowLeft',expanded),{type:'collapse',key:'object:row-a'});
+expanded.delete('object:row-a');
+assert.deepEqual(getStructureNavigationAction(root,'object:row-a','ArrowLeft',expanded),{type:'focus',key:'section:section-a'});
+assert.deepEqual(getStructureNavigationAction(root,'section:section-a','ArrowLeft',expanded),{type:'collapse',key:'section:section-a'});
+});
+test('Enter and Space activate the focused item without changing canonical identity',()=>{
+const root=buildStructureTree(sample()).root;
+assert.deepEqual(getStructureNavigationAction(root,'object:row-a','Enter',[]),{type:'activate',key:'object:row-a'});
+assert.deepEqual(getStructureNavigationAction(root,'object:row-a',' ',[]),{type:'activate',key:'object:row-a'});
 });
