@@ -169,6 +169,9 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     mesh.userData.sectionId = section.id;
     mesh.userData.isSectionSurface = true;
     scene.add(mesh);
+    const outline = new THREE.LineSegments(new THREE.EdgesGeometry(geometry), new THREE.LineBasicMaterial({ color: "#76644e", transparent: true, opacity: 0.72 }));
+    outline.position.copy(mesh.position);
+    scene.add(outline);
     sectionMeshes.push(mesh);
 
     if (badgeLayer) {
@@ -394,7 +397,17 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     const hit = hits[0];
     if (hit.object.userData.seatIds && Number.isInteger(hit.instanceId)) {
       const id = hit.object.userData.seatIds[hit.instanceId];
-      if (id) callbacks.onSeatPick?.(id, { touch: lastPointerType === "touch" });
+      if (id) {
+        const item = seatWorld.get(id);
+        const rect = renderer.domElement.getBoundingClientRect();
+        const centerPoint = item.position.clone().project(camera);
+        const edgePoint = item.position.clone().add(new THREE.Vector3(item.seatWidth, 0, 0)).project(camera);
+        const projectedWidth = Math.abs(edgePoint.x - centerPoint.x) * rect.width * 0.5;
+        callbacks.onSeatPick?.(id, {
+          touch: lastPointerType === "touch",
+          needsZoom: lastPointerType === "touch" && projectedWidth < 20
+        });
+      }
       return;
     }
     if (hit.object.userData.sectionId) {
@@ -463,7 +476,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       camera.position.copy(eye);
       camera.lookAt(look);
       target.copy(look);
-    } else if (dragOrigin.shift) {
+    } else if (dragOrigin.shift || lastPointerType === "touch") {
       const panScale = distance * 0.0014;
       target.x -= (event.clientX - dragOrigin.lastX) * panScale;
       target.z += (event.clientY - dragOrigin.lastY) * panScale;
