@@ -46,9 +46,11 @@ export function buildBuyerModel(document) {
     (document.pluginExtensions?.sections3D || []).map((entry) => [String(entry.sectionId), entry])
   );
   const seatAttributes = document.pluginExtensions?.seatAttributes || {};
+  const categoryDefinitions = Array.isArray(document.categories) ? document.categories.filter((category) => category && typeof category.id === "string" && typeof category.name === "string") : [];
+  const categoryById = new Map(categoryDefinitions.map((category) => [String(category.id), category]));
   const visibleSeats = objects.filter((item) => item.type === "seat" && item.visible !== false);
-  const categoryOrder = [];
-  const categorySeen = new Set();
+  const categoryOrder = categoryDefinitions.map((category) => String(category.id));
+  const categorySeen = new Set(categoryOrder);
   const seats = visibleSeats.map((seat) => {
     const row = rowById.get(String(seat.row_id)) || null;
     const section = sectionById.get(String(seat.section_id)) || null;
@@ -69,7 +71,7 @@ export function buildBuyerModel(document) {
       floorId: seat.floor_id ? String(seat.floor_id) : String(section?.floor_id || ""),
       zoneId: seat.zone_id ? String(seat.zone_id) : String(section?.zone_id || ""),
       categoryId,
-      categoryName: displayName(categoryId, "General"),
+      categoryName: String(categoryById.get(categoryId)?.name || displayName(categoryId, "General")),
       accessible: Boolean(seat.accessible) || (Array.isArray(attributes.types) && attributes.types.some((type) => type === "wheelchair" || type === "companion" || type === "aisle_transfer")),
       seatTypes: Array.isArray(attributes.types) ? attributes.types.filter((type) => typeof type === "string") : [],
       aisle: Boolean(attributes.aisle),
@@ -82,8 +84,17 @@ export function buildBuyerModel(document) {
     };
   });
 
-  const categoryColors = new Map(categoryOrder.map((id, index) => [id, CATEGORY_PALETTE[index % CATEGORY_PALETTE.length]]));
-  seats.forEach((seat) => { seat.color = categoryColors.get(seat.categoryId); });
+  const categoryColors = new Map(categoryOrder.map((id, index) => {
+    const configured = String(categoryById.get(id)?.color || "");
+    const color = /^#[0-9a-f]{6}$/i.test(configured) ? configured.toUpperCase() : CATEGORY_PALETTE[index % CATEGORY_PALETTE.length];
+    return [id, color];
+  }));
+  seats.forEach((seat) => { seat.color = categoryColors.get(seat.categoryId) || CATEGORY_PALETTE[0]; });
+  const categories = categoryOrder.map((id, index) => ({
+    id,
+    name: String(categoryById.get(id)?.name || displayName(id, "General")),
+    color: categoryColors.get(id) || CATEGORY_PALETTE[index % CATEGORY_PALETTE.length]
+  }));
 
   const sectionList = sections.map((section) => ({
     ...section,
@@ -97,7 +108,7 @@ export function buildBuyerModel(document) {
   return {
     chart: document.chart || { title: "Venue", unit: "px" },
     floors, zones, sections: sectionList, rows, seats, stageObjects,
-    categoryColors, focalPoint,
+    categoryColors, categories, focalPoint,
     sectionById: new Map(sectionList.map((section) => [String(section.id), section])),
     floorById: new Map(floors.map((floor) => [String(floor.id), floor]))
   };
