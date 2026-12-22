@@ -127,6 +127,29 @@ final class Editor_Admin {
 					</aside>
 				</div>
 				<div id="sc-editor-notice" class="sc-editor-notice" role="status" aria-live="polite"></div>
+				<section id="sc-category-dialog" class="sc-dialog-overlay" role="dialog" aria-modal="true" aria-labelledby="sc-category-title" hidden>
+					<div class="sc-dialog-modal">
+						<header class="sc-dialog-head">
+							<div><strong id="sc-category-title"><?php esc_html_e( 'Ticket categories', 'seatcanvas' ); ?></strong><small><?php esc_html_e( 'Labels and colours shown on the buyer chart.', 'seatcanvas' ); ?></small></div>
+							<button type="button" class="button" id="sc-category-close" aria-label="<?php esc_attr_e( 'Close category manager', 'seatcanvas' ); ?>">×</button>
+						</header>
+						<div class="sc-dialog-body">
+							<div id="sc-category-list" class="sc-category-list" aria-live="polite"></div>
+							<form id="sc-category-form" class="sc-category-form">
+								<strong id="sc-category-form-title"><?php esc_html_e( 'Add category', 'seatcanvas' ); ?></strong>
+								<div class="sc-field"><label for="sc-category-name"><?php esc_html_e( 'Name', 'seatcanvas' ); ?></label><input id="sc-category-name" type="text" maxlength="80" placeholder="<?php esc_attr_e( 'e.g. Standard', 'seatcanvas' ); ?>" /></div>
+								<div class="sc-category-form-row">
+									<div class="sc-field"><label for="sc-category-color"><?php esc_html_e( 'Colour', 'seatcanvas' ); ?></label><input id="sc-category-color" type="color" value="#536dfe" /></div>
+									<div class="sc-field"><label for="sc-category-price"><?php esc_html_e( 'Default price', 'seatcanvas' ); ?></label><input id="sc-category-price" type="number" min="0" step="0.01" value="0" /></div>
+								</div>
+								<div class="sc-category-form-actions">
+									<button type="button" class="button" id="sc-category-reset" hidden><?php esc_html_e( 'Cancel edit', 'seatcanvas' ); ?></button>
+									<button type="submit" class="button button-primary" id="sc-category-submit"><?php esc_html_e( 'Add category', 'seatcanvas' ); ?></button>
+								</div>
+							</form>
+						</div>
+					</div>
+				</section>
 				<section id="sc-preview-dialog" class="sc-preview-overlay" role="dialog" aria-modal="true" aria-labelledby="sc-preview-title" hidden>
 					<div class="sc-preview-modal">
 						<header class="sc-preview-head">

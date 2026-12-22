@@ -15,21 +15,26 @@
 | Existing editor behaviour preserved (no `getElementById` hooks broken, unit tests green) | Pass | `npm run test:unit` → 42/42 pass |
 | Reader-friendly, responsive on desktop/tablet/mobile | Pass (CSS) / Not run (visual) | Breakpoints at 1100px and 700px; e2e visual verification not run locally |
 | Buyer 2D/3D view polished to match reference screenshots | Pass (cosmetic) | Cosmetic layer appended to `seatcanvas-buyer.css`; no layout/behaviour change |
-| Installable plugin ZIP produced for manual upload | Pass | `dist/seatcanvas-wordpress-plugin-0.1.3.zip` (version 0.1.3) |
+| Ticket categories can be created/edited (name + colour + default price) from the editor | Pass | `#sc-category-dialog` in `class-seatcanvas-editor-admin.php`; `openCategoryDialog`/`saveCategoryForm`/`deleteCategory` in `seatcanvas-editor.js`; dark styles + Escape/focus-trap added |
+| Installable plugin ZIP produced for manual upload | Pass | `dist/seatcanvas-wordpress-plugin-0.1.4.zip` (version 0.1.4) |
 
 ## Changes
 
 - `includes/class-seatcanvas-editor-admin.php`
   - Premium top bar: brand mark + editable chart title, centred command-launch button (`#sc-top-search`), Undo/Redo, buyer-preview segmented switch, Save, Publish, an overflow menu (`#sc-overflow-toggle` / `#sc-overflow-menu`) and an inspector toggle (`#sc-toggle-inspector`).
   - Added `id="sc-leftbar"` and `id="sc-inspector"` so the drawer buttons' `aria-controls` resolve.
+  - Added the ticket-category manager dialog (`#sc-category-dialog`, `role="dialog"`, `aria-modal="true"`) with a live list and an add/edit form (name, colour, default price).
 - `assets/editor/seatcanvas-editor.js`
   - Added a guarded shell IIFE that wires the rail drawer, inspector drawer, overflow menu (open/close, outside-click and Escape), and the command-launch / overflow search & shortcuts buttons. Exposes `window.SeatCanvasEditorShell`.
+  - Replaced the crude `prompt()`-based `manageCategories()` with a dialog-driven manager: `categoryData`, `openCategoryDialog`, `closeCategoryDialog`, `resetCategoryForm`, `renderCategoryDialog`, `startEditCategory`, `deleteCategory`, `saveCategoryForm`. Categories are stored at `S.doc.metadata.categories` (editor-only metadata); deleting a category in use is blocked with an explanatory notice.
+  - Added a wiring IIFE for `#sc-category-close`, the form `submit`, `#sc-category-reset` and backdrop `mousedown`, plus `Escape`-to-close and a Tab focus-trap in the existing keydown handler.
 - `assets/editor/seatcanvas-editor.css`
   - Appended a SC-14 premium dark shell layer: re-declared the shared design tokens (`--ink/--muted/--line/--blue`) so existing rules inherit the dark palette, then restyled the top bar, icon buttons, brand, command launch, buttons, form controls, tool rail, canvas, bottom legend bar, structure panel, inspector, and the command palette.
   - **Drawer fix:** because a `display:none` panel leaves grid flow, the collapsed `grid-template-columns` values now list only the columns for the panels that stay visible (`is-rail-collapsed`, `is-inspector-collapsed`, both, and their `has-structure` combinations). The previous templates kept a fixed third/fourth column, which pushed the canvas into a `0`-width column and made it disappear when a drawer was closed.
+  - Added dark styles for the category dialog (`.sc-dialog-overlay`, `.sc-dialog-modal`, `.sc-dialog-head/body`, `.sc-category-list/row/swatch/info/delete`, `.sc-category-form*`, `.sc-category-empty`) with a mobile breakpoint at 700px.
 - `assets/buyer/seatcanvas-buyer.css`
   - Appended a cosmetic-only premium layer (header gradient, amber segmented control, category/selected/detail cards, glass 3D controls, badges). No layout or behaviour properties changed, so the existing responsive breakpoints are untouched.
-- `seatcanvas.php` — version bumped 0.1.2 → 0.1.3 (header and `SEATCANVAS_VERSION`).
+- `seatcanvas.php` — version bumped 0.1.2 → 0.1.4 (header and `SEATCANVAS_VERSION`, now consistent).
 - `.gitignore` — ignore local `/dist/` packaging output.
 
 ## Checks run
@@ -49,24 +54,25 @@ Assessed against `docs/product/editor-designer-panel-requirements.md` and `docs/
 
 **Fixed in this change**
 1. Drawer collapse hid the canvas (zero-width grid column) — fixed.
+2. Ticket categories are now created/edited (name + colour + default price) from the editor via a real in-app dialog, replacing the `prompt()` stub. (The default price is editor-only metadata and is not exposed to the buyer model.)
 
 **Open — high impact, next candidates**
-2. Editor settings are minimal (`default_unit`, `enable_debug` only); category create/edit with colour + default price is described in the plan but the bottom bar currently reads categories from chart settings only.
 3. Overflow menu is missing the planned "New from Template", "Paste from AI" and "Import venue file (JSON/SVG/DXF)" entries.
 4. Section "Fill by capacity", bulk "Plan seats (2–60)", repeat/split and row/seat numbering operations are not implemented (roadmap items).
+5. General editor settings remain minimal (`default_unit`, `enable_debug` only).
 
 **Open — lower impact / later phases**
-5. Media hierarchy (seat→row→section→floor with 360 panoramas) and bulk panorama ingest are not implemented.
-6. Reference-plan tracing (`Trace plan`, key K) is stubbed behind a disabled button.
-7. AI Copilot and copy-to-clipboard import are not implemented.
+6. Media hierarchy (seat→row→section→floor with 360 panoramas) and bulk panorama ingest are not implemented.
+7. Reference-plan tracing (`Trace plan`, key K) is stubbed behind a disabled button.
+8. AI Copilot and copy-to-clipboard import are not implemented.
 
 ## Known gaps and risks
 
-- This is a UI/presentation increment plus one drawer-layout bug fix. It does not add pricing, checkout or LatePoint integration; the buyer model intentionally omits prices (enforced by `tests/js/seatcanvas-buyer-core.test.js`).
+- This is a UI/presentation increment plus a drawer-layout fix and a functional category-manager dialog. It does not add pricing, checkout or LatePoint integration; the buyer model intentionally omits prices (enforced by `tests/js/seatcanvas-buyer-core.test.js`).
 - The dark editor theme is a cascade-override layer over the previous light styling; a browser visual pass on the staging site is still required to confirm nothing is clipped at unusual breakpoints.
 - No pull request was opened from this environment if GitHub credentials are unavailable.
 
 ## Next suggested task
 
-- Upload `dist/seatcanvas-wordpress-plugin-0.1.3.zip` to the staging site, activate it, and complete the hosted visual acceptance pass across desktop, tablet and mobile; then run the CI e2e suite on the task branch.
-- Then address gap #2 (bottom-bar category create/edit with colour + default price) as the smallest functional deepening of the editor.
+- Upload `dist/seatcanvas-wordpress-plugin-0.1.4.zip` to the staging site, activate it, and complete the hosted visual acceptance pass across desktop, tablet and mobile; then run the CI e2e suite on the task branch.
+- Then address gap #3 (overflow menu: New from Template / Paste from AI / Import venue file) followed by gap #4 (fill-by-capacity, bulk plan seats, repeat/split, seat numbering).

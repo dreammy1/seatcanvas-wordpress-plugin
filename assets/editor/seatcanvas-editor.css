@@ -359,3 +359,42 @@
 	#seatcanvas-editor .sc-top-actions{width:100%;flex-wrap:wrap;justify-content:flex-start}
 	#seatcanvas-editor .sc-leftbar{background:var(--sc-panel)}
 }
+
+/* -- Category manager dialog --------------------------------------------- */
+#seatcanvas-editor .sc-dialog-overlay{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:clamp(8px,2vw,26px);box-sizing:border-box;background:rgba(6,10,17,.72);backdrop-filter:blur(6px)}
+#seatcanvas-editor .sc-dialog-overlay[hidden]{display:none!important}
+#seatcanvas-editor .sc-dialog-modal{display:flex;flex-direction:column;width:min(560px,100%);max-height:min(88vh,760px);overflow:hidden;border:1px solid #2b3644;border-radius:15px;background:var(--sc-panel,#151c26);box-shadow:0 26px 80px rgba(0,0,0,.5);color:var(--sc-text,#e7ecf3)}
+#seatcanvas-editor .sc-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:0 0 auto;padding:15px 18px;border-bottom:1px solid #232c39}
+#seatcanvas-editor .sc-dialog-head>div{display:grid;gap:4px;min-width:0}
+#seatcanvas-editor .sc-dialog-head strong{font-size:15px;color:var(--sc-text,#e7ecf3)}
+#seatcanvas-editor .sc-dialog-head small{font-size:11px;color:#8794a7}
+#seatcanvas-editor .sc-dialog-body{overflow:auto;padding:16px 18px 18px;display:grid;gap:16px}
+#seatcanvas-editor .sc-category-list{display:grid;gap:8px}
+#seatcanvas-editor .sc-category-empty{margin:0;padding:14px;border:1px dashed #2f3b4c;border-radius:10px;color:#8794a7;font-size:12px;text-align:center}
+#seatcanvas-editor .sc-category-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid #26303d;border-radius:10px;background:#111822}
+#seatcanvas-editor .sc-category-swatch{flex:0 0 auto;width:26px;height:26px;border-radius:7px;border:1px solid rgba(255,255,255,.18);box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+#seatcanvas-editor .sc-category-info{display:grid;gap:3px;flex:1 1 auto;min-width:0}
+#seatcanvas-editor .sc-category-info strong{font-size:13px;color:var(--sc-text,#e7ecf3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#seatcanvas-editor .sc-category-info small{font-size:11px;color:#8794a7}
+#seatcanvas-editor .sc-category-row .button{min-height:32px;background:#1a222e;border-color:#2f3b4c;color:#cbd5e3}
+#seatcanvas-editor .sc-category-row .button:hover{border-color:#3c4a5d;color:#fff}
+#seatcanvas-editor .sc-category-delete{color:#f2a3a3!important;border-color:#3a2626!important}
+#seatcanvas-editor .sc-category-form{display:grid;gap:12px;padding:14px;border:1px solid #26303d;border-radius:12px;background:#0f151d}
+#seatcanvas-editor .sc-category-form>strong{font-size:13px;color:var(--sc-text,#e7ecf3)}
+#seatcanvas-editor .sc-category-form .sc-field{display:grid;gap:6px}
+#seatcanvas-editor .sc-category-form .sc-field label{font-size:11px;font-weight:600;color:#9aa6b8;text-transform:uppercase;letter-spacing:.04em}
+#seatcanvas-editor .sc-category-form .sc-field input{width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid #2b3646;border-radius:8px;background:#0b1017;color:#fff;font-size:13px}
+#seatcanvas-editor .sc-category-form .sc-field input:focus{outline:2px solid #3d4ba0;outline-offset:1px;border-color:#3d4ba0}
+#seatcanvas-editor .sc-category-form .sc-field input[type=color]{height:40px;padding:4px;cursor:pointer}
+#seatcanvas-editor .sc-category-form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#seatcanvas-editor .sc-category-form-actions{display:flex;justify-content:flex-end;gap:8px}
+#seatcanvas-editor .sc-category-form-actions .button{min-height:34px}
+#seatcanvas-editor .sc-category-form-actions .button.button-primary{background:linear-gradient(180deg,#f7c063,#e29a2b);border-color:#c9871f;color:#241809;font-weight:600}
+#seatcanvas-editor .sc-category-form-actions .button.button-primary:hover{background:linear-gradient(180deg,#ffce78,#eb9f2e)}
+@media(max-width:700px){
+	#seatcanvas-editor .sc-dialog-modal{max-height:92vh}
+	#seatcanvas-editor .sc-category-form-row{grid-template-columns:1fr}
+	#seatcanvas-editor .sc-category-row{flex-wrap:wrap}
+	#seatcanvas-editor .sc-category-info{flex-basis:100%}
+}
+@media(prefers-reduced-motion:reduce){#seatcanvas-editor .sc-dialog-overlay,#seatcanvas-editor .sc-dialog-modal{animation:none!important}}
