@@ -3,7 +3,7 @@
 - Date: 2026-12-22
 - Branch: feature/sc-10-canonical-structure-panel
 - Base: feature/sc-09-editor-interaction-engine
-- Pull request: pending
+- Pull request: [#13](https://github.com/dreammy1/seatcanvas-wordpress-plugin/pull/13), draft/open/unmerged (stacked on PR #12)
 - Task: Add a Structure button that opens a canonical canvas hierarchy panel and highlights the selected item.
 - Scope: Standalone WordPress editor only. No production-site changes; no booking platform integration.
 
@@ -23,10 +23,10 @@
 
 ## Validation
 
-- Automated checks: pending GitHub Actions on this branch.
+- Automated checks: pass. Run 51058450436 passed PHP lint, JavaScript syntax, Node tests and Composer validation.
 - WordPress browser/staging acceptance: not run; no runtime success is claimed.
 - Mobile/tablet, screen-reader and keyboard walkthrough: not run.
-- Installable ZIP: pending SC-10 package workflow.
+- Installable ZIP: pass. Run 51058450570 assembled the plugin, linted packaged PHP and passed ZIP integrity. Artifact SHA-256: `2ba8ad75ade241c8c54ee878627f7d01cad936b7c510872e0016a4e5bda7163a`.
 
 ## Acceptance checklist for staging
 
