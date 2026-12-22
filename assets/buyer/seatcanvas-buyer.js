@@ -1,4 +1,4 @@
-import { buildBuyerModel, getSeatLabel, CATEGORY_PALETTE } from "./seatcanvas-buyer-core.mjs";
+import { buildBuyerModel, getSeatLabel, CATEGORY_PALETTE } from "./seatcanvas-buyer-core.js";
 
 const ROOT_SELECTOR = ".seatcanvas-buyer";
 const $ = (root, selector) => root.querySelector(selector);
@@ -425,7 +425,7 @@ function initBuyer(root) {
     threeView.hidden = false;
     mapView.hidden = true;
     try {
-      const module = await import("./seatcanvas-buyer-3d.mjs");
+      const module = await import("./seatcanvas-buyer-3d.js");
       viewer = module.createBuyer3DViewer(
         $(root, "[data-sc-3d-canvas]"),
         $(root, "[data-sc-3d-badges]"),
