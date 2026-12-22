@@ -96,7 +96,7 @@ export function buildBuyerModel(document) {
   return {
     chart: document.chart || { title: "Venue", unit: "px" },
     floors, zones, sections: sectionList, rows, seats, stageObjects,
-    categoryColors, focalPoint
+    categoryColors, focalPoint, sectionById
   };
 }
 
@@ -109,11 +109,11 @@ export function seatWorldPoint(seat, model) {
   const width = Math.max(1, safeNumber(model.chart?.width, 1600));
   const height = Math.max(1, safeNumber(model.chart?.height, 1000));
   const scale = model.chart?.unit === "m" ? 1 : 100 / Math.max(width, height);
-  const section = model.sections.find((item) => item.id === seat.sectionId);
+  const section = model.sectionById?.get(String(seat.sectionId)) || model.sections.find((item) => item.id === seat.sectionId);
   const settings = section?.settings3D || {};
   const tier = Math.max(0, Math.min(3, safeNumber(settings.tier)));
   const slope = Math.max(0, Math.min(45, safeNumber(settings.slopeDegrees))) * Math.PI / 180;
-  const baseY = Math.min(...model.sections.filter((item) => item.id === seat.sectionId).flatMap((item) => [item.bounds.minY]), seat.y);
+  const baseY = section?.bounds?.minY ?? seat.y;
   const elevation = Math.max(0, safeNumber(settings.frontElevationM)) + tier * 1.25 + Math.max(0, seat.y - baseY) * scale * Math.tan(slope);
   return {
     x: (seat.x - width / 2) * scale,
