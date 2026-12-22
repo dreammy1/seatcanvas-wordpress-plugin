@@ -1,6 +1,7 @@
 
 import * as THREE from "./vendor/three.module.js";
 import { seatWorldPoint } from "./seatcanvas-buyer-core.mjs";
+import { capturePinchBaseline, calculatePinchCamera } from "./seatcanvas-buyer-gestures.mjs";
 
 const SELECTED_COLOR = "#ffc247";
 const SEAT_DARK = "#343c4c";
@@ -595,7 +596,6 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   let dragOrigin = null;
   let startYaw = yaw;
   let startPitch = pitch;
-  let startDistance = distance;
   let pinchStart = null;
   renderer.domElement.addEventListener("pointerdown", (event) => {
     if (disposed) return;
@@ -607,30 +607,52 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       dragOrigin = { x: event.clientX, y: event.clientY, lastX: event.clientX, lastY: event.clientY, moved: false, shift: event.shiftKey || event.button === 2 };
       startYaw = yaw;
       startPitch = pitch;
-      startDistance = distance;
     } else if (pointerPositions.size === 2) {
       const points = [...pointerPositions.values()];
-      pinchStart = {
-        distance: Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y),
-        midpointY: (points[0].y + points[1].y) / 2,
-        angle: Math.atan2(points[1].y - points[0].y, points[1].x - points[0].x),
-        yaw
-      };
+      pinchStart = capturePinchBaseline(points, { distance, pitch, yaw });
+      pinchStart.target = target.clone();
+      startPitch = pitch;
     }
   });
+
+  function resetDragForRemainingPointer() {
+    if (pointerPositions.size === 1) {
+      const remaining = [...pointerPositions.values()][0];
+      dragOrigin = {
+        x: remaining.x, y: remaining.y,
+        lastX: remaining.x, lastY: remaining.y,
+        moved: true, shift: false
+      };
+      startYaw = yaw;
+      startPitch = pitch;
+    } else {
+      dragOrigin = null;
+    }
+  }
+
   renderer.domElement.addEventListener("pointermove", (event) => {
     if (!pointerPositions.has(event.pointerId)) return;
     pointerPositions.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (pointerPositions.size >= 2 && pinchStart && !viewSeatId) {
-      const points = [...pointerPositions.values()];
-      const currentDistance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
-      const midpointY = (points[0].y + points[1].y) / 2;
-      distance = clamp(startDistance * (pinchStart.distance / Math.max(20, currentDistance)), 6, maxDimension * 3.3 + 25);
-      pitch = clamp(startPitch + (midpointY - pinchStart.midpointY) * 0.003, 0.16, 1.42);
-      const angle = Math.atan2(points[1].y - points[0].y, points[1].x - points[0].x);
-      const twist = angle - pinchStart.angle;
-      const normalizedTwist = Math.abs(twist) > Math.PI ? twist - Math.sign(twist) * Math.PI * 2 : twist;
-      yaw = pinchStart.yaw + (Math.abs(normalizedTwist) > Math.PI / 18 ? normalizedTwist : 0);
+      const points = [...pointerPositions.values()].slice(0, 2);
+      const next = calculatePinchCamera(pinchStart, points, {
+        minDistance: 6,
+        maxDistance: maxDimension * 3.3 + 25,
+        minPitch: 0.16,
+        maxPitch: 1.42
+      });
+      distance = next.distance;
+      pitch = next.pitch;
+      yaw = next.yaw;
+
+      // Translate the camera target with the gesture midpoint so the map
+      // stays anchored beneath the user's fingers while pinching.
+      const panScale = distance * 0.0014;
+      target.copy(pinchStart.target);
+      target.x -= next.midpointDeltaX * panScale;
+      target.z += next.midpointDeltaY * panScale;
+      target.x = clamp(target.x, -worldWidth * 0.6, worldWidth * 0.6);
+      target.z = clamp(target.z, -worldDepth * 0.6, worldDepth * 0.6);
       applyCamera();
       if (dragOrigin) dragOrigin.moved = true;
       return;
@@ -672,15 +694,17 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     const moved = dragOrigin?.moved;
     const pointerType = event.pointerType;
     pointerPositions.delete(event.pointerId);
-    if (pointerPositions.size < 2) pinchStart = null;
+    if (pointerPositions.size < 2) {
+      pinchStart = null;
+      resetDragForRemainingPointer();
+    }
     if (!moved && pointerPositions.size === 0) pick(event.clientX, event.clientY);
-    if (pointerPositions.size === 0) dragOrigin = null;
     lastPointerType = pointerType || lastPointerType;
   });
   renderer.domElement.addEventListener("pointercancel", (event) => {
     pointerPositions.delete(event.pointerId);
-    dragOrigin = null;
     pinchStart = null;
+    resetDragForRemainingPointer();
   });
   renderer.domElement.addEventListener("wheel", (event) => {
     if (viewSeatId) return;
