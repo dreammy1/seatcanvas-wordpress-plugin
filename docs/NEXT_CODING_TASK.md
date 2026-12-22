@@ -1,22 +1,40 @@
-# Next coding task: SC-11 editor validation and interaction QA
+# Next coding task: SC-12 keyboard navigation for the canonical Structure tree
 
-**Current implementation:** SC-10 canonical Structure panel is in review on its own stacked feature branch.
+**Current automated status:** SC-09 interaction code checks and package validation passed. SC-10 Structure code checks and package validation passed. SC-11 disposable WordPress Playground + Chromium browser acceptance passed (run 51075187514). PRs #12, #13 and #14 remain draft and unmerged pending hosted-staging acceptance.
 
-## SC-10 delivered
+## SC-12 scope
 
-- Toolbar Structure button opens/closes a dedicated hierarchy panel beside the canvas.
-- The tree is derived from the canonical chart document only: floors, zones, sections and object records.
-- Rows and tables own their referenced/related seat children in the tree, without duplicating seat nodes.
-- Unzoned sections, orphaned containers and objects without a matching floor remain visible under an Unassigned floor group.
-- Tree rows are rebuilt after document mutations; canvas selection synchronizes the highlighted tree item.
-- Selecting a floor or zone switches the canvas floor; selecting a section/object selects it on canvas and changes to the Select tool.
-- Panel supports disclosure controls, keyboard focus, Escape-to-close and responsive layout.
+Implement full keyboard navigation for the existing canonical Structure panel without changing its source-of-truth hierarchy or canvas-selection behavior.
 
-## Next validation gate
+- Use roving tabindex: one visible tree item in the tab order; arrow navigation moves focus among visible items.
+- ArrowDown / ArrowUp move to the next / previous visible tree item.
+- Home / End move to the first / last visible tree item.
+- ArrowRight expands a collapsed item that has children; when already expanded, it moves to the first visible child.
+- ArrowLeft collapses an expanded item; when already collapsed, it moves focus to its parent.
+- Enter / Space activates the focused item using the same selection and floor-switch path as pointer activation.
+- Keep selection highlighting and focus state distinct but synchronized where appropriate.
+- Ensure collapse/expand updates aria-expanded and hidden group state, and hidden descendants are skipped during navigation.
+- Opening the Structure panel should focus the selected item or first visible tree item; Escape should still close the panel and restore focus to the Structure toolbar button.
+- Preserve pointer/touch behavior and responsive layout.
 
-- Install the SC-10 package on a disposable WordPress staging site.
-- Verify new/delete/duplicate/rename/floor-zone assignment operations immediately update the tree.
-- Verify canvas click, multi-selection and tree click keep highlights synchronized across floors.
-- Verify row/table seats appear only beneath their owning row/table.
-- Verify the panel works at desktop, tablet and mobile widths and does not cover the canvas controls.
-- Do not merge until browser acceptance is recorded.
+## Automated validation
+
+1. Add JavaScript unit tests for visible-tree traversal, parent/child navigation, collapse rules and roving tabindex decisions where logic can be isolated.
+2. Extend the WordPress Playground + Chromium browser suite to exercise ArrowUp/Down, ArrowLeft/Right, Home/End and Enter/Space; verify focus and selected item state.
+3. Run PHP lint, JavaScript syntax, existing Node tests, Composer validation and the installable ZIP workflow.
+4. Do not mark the feature complete unless the keyboard browser test passes.
+
+## Required manual acceptance
+
+- Install the current plugin on a disposable real WordPress staging site.
+- Verify the SC-09 gesture matrix: draw, move, resize, pointer cancel, undo/redo and desktop palette drop.
+- Verify SC-10 add/rename/duplicate/delete, floor/zone switching, row/table linked seats and tree selection.
+- Test keyboard-only navigation, browser focus visibility, screen reader behavior, tablet/mobile and touch hardware separately.
+- Record exact WordPress/browser versions and viewport/device evidence in the QA report.
+
+## Safeguards
+
+- Finish the standalone editor before adding LatePoint or any other booking integration.
+- No production WordPress edits or live deployment without explicit approval.
+- Keep PR #12, #13 and #14 draft/unmerged until the real staging acceptance matrix is complete.
+- Do not push directly to main or merge PRs without fresh explicit project-manager approval.

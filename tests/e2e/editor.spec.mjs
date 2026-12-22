@@ -1,0 +1,259 @@
+import { test, expect } from '@playwright/test';
+import { runCLI } from '@wp-playground/cli';
+
+let playground;
+
+test.beforeAll(async () => {
+  playground = await runCLI({
+    command: 'server',
+    mount: [
+      {
+        hostPath: process.cwd(),
+        vfsPath: '/wordpress/wp-content/plugins/seatcanvas',
+      },
+    ],
+    blueprint: {
+      preferredVersions: {
+        php: '8.3',
+        wp: 'latest',
+      },
+      login: true,
+      steps: [
+        {
+          step: 'activatePlugin',
+          pluginPath: 'seatcanvas/seatcanvas.php',
+        },
+      ],
+    },
+  });
+
+  if (!playground?.serverUrl) {
+    throw new Error('WordPress Playground did not return a server URL.');
+  }
+}, 180_000);
+
+test.afterAll(async () => {
+  if (playground && typeof playground[Symbol.asyncDispose] === 'function') {
+    await playground[Symbol.asyncDispose]();
+  }
+}, 30_000);
+
+async function getDraftDocument(page, chartId) {
+  return page.evaluate(async (id) => {
+    const config = window.SeatCanvasEditorConfig;
+    const response = await fetch(config.apiRoot + 'charts/' + id, {
+      headers: { 'X-WP-Nonce': config.nonce },
+    });
+    const payload = await response.json();
+
+    if (!response.ok || !payload.draft?.document) {
+      throw new Error(payload.message || 'Could not read the saved chart draft.');
+    }
+
+    return payload.draft.document;
+  }, chartId);
+}
+
+async function readCanvasMapping(page) {
+  return page.locator('#sc-canvas').evaluate((canvas) => {
+    const rect = canvas.getBoundingClientRect();
+    const chartWidth = 1600;
+    const chartHeight = 1000;
+    const scale = Math.min((rect.width - 70) / chartWidth, (rect.height - 70) / chartHeight);
+
+    return {
+      left: rect.left,
+      top: rect.top,
+      scale,
+      offsetX: (rect.width - chartWidth * scale) / 2,
+      offsetY: (rect.height - chartHeight * scale) / 2,
+    };
+  });
+}
+
+async function waitForCanvasLayout(page) {
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+
+function chartPoint(mapping, x, y) {
+  return {
+    x: mapping.left + mapping.offsetX + x * mapping.scale,
+    y: mapping.top + mapping.offsetY + y * mapping.scale,
+  };
+}
+
+test('WordPress editor supports section movement, row creation and Structure selection sync', async ({ page }) => {
+  test.setTimeout(240_000);
+
+  const editorUrl = new URL('/wp-admin/admin.php?page=seatcanvas-editor', playground.serverUrl);
+  await page.goto(editorUrl.href);
+  await expect(page.locator('#seatcanvas-editor')).toBeVisible({ timeout: 90_000 });
+  await expect(page.locator('#sc-canvas')).toBeVisible();
+  await page.waitForFunction(() => Boolean(window.SeatCanvasEditorConfig?.apiRoot && window.SeatCanvasEditorConfig?.nonce));
+
+  const chartId = await page.evaluate(async () => {
+    const config = window.SeatCanvasEditorConfig;
+    const chartDocument = {
+      schema_version: 1,
+      chart: {
+        title: 'SC-11 Browser Acceptance',
+        unit: 'px',
+        width: 1600,
+        height: 1000,
+      },
+      floors: [
+        { id: '11111111-1111-4111-8111-111111111111', name: 'Ground floor' },
+      ],
+      zones: [
+        {
+          id: '22222222-2222-4222-8222-222222222222',
+          name: 'Main bowl',
+          floor_id: '11111111-1111-4111-8111-111111111111',
+        },
+      ],
+      sections: [
+        {
+          id: '33333333-3333-4333-8333-333333333333',
+          name: 'Section A',
+          floor_id: '11111111-1111-4111-8111-111111111111',
+          zone_id: '22222222-2222-4222-8222-222222222222',
+          geometry: { x: 100, y: 100, width: 1100, height: 700, rotation: 0 },
+        },
+      ],
+      objects: [],
+      metadata: {},
+    };
+
+    const response = await fetch(config.apiRoot + 'charts', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-WP-Nonce': config.nonce,
+      },
+      body: JSON.stringify({ title: 'SC-11 Browser Acceptance', document: chartDocument }),
+    });
+    const payload = await response.json();
+
+    if (!response.ok || !payload.id) {
+      throw new Error(payload.message || 'Could not create the browser-test chart.');
+    }
+
+    return payload.id;
+  });
+
+  const chartUrl = new URL('/wp-admin/admin.php?page=seatcanvas-editor&chart_id=' + chartId, playground.serverUrl);
+  await page.goto(chartUrl.href);
+  await expect(page.locator('#sc-save-state')).toContainText('Draft loaded', { timeout: 60_000 });
+  await expect(page.locator('#sc-floor-tabs button')).toHaveCount(1);
+  await waitForCanvasLayout(page);
+  let mapping = await readCanvasMapping(page);
+
+  // Select the seeded section with a real canvas pointer event.
+  const sectionCenter = chartPoint(mapping, 650, 150);
+  await page.mouse.click(sectionCenter.x, sectionCenter.y);
+  await expect(page.locator('#sc-selection-type')).toHaveText('Section');
+
+  // Re-read the canvas transform after the inspector expands for the section.
+  await waitForCanvasLayout(page);
+  mapping = await readCanvasMapping(page);
+
+  // Drag the section to exercise SC-09 move/pointer lifecycle and autosave.
+  const sectionDragStart = chartPoint(mapping, 650, 150);
+  const sectionDestination = chartPoint(mapping, 690, 170);
+  await page.mouse.move(sectionDragStart.x, sectionDragStart.y);
+  await page.mouse.down();
+  await page.mouse.move(sectionDestination.x, sectionDestination.y, { steps: 5 });
+  await page.mouse.up();
+
+  await expect.poll(async () => {
+    const document = await getDraftDocument(page, chartId);
+    return document.sections[0].geometry.x;
+  }, { timeout: 30_000, intervals: [500, 1000, 1500] }).toBeGreaterThan(100);
+
+  // Draw a linked row inside the moved section using canvas drag, not a test-only helper.
+  await page.locator('.sc-tool[data-tool="row"]').click();
+  await waitForCanvasLayout(page);
+  const rowMapping = await readCanvasMapping(page);
+  const rowStart = chartPoint(rowMapping, 300, 220);
+  const rowEnd = chartPoint(rowMapping, 700, 220);
+  await page.mouse.move(rowStart.x, rowStart.y);
+  await page.mouse.down();
+  await page.mouse.move(rowEnd.x, rowEnd.y, { steps: 6 });
+  await page.mouse.up();
+
+  await expect(page.locator('#sc-selection-type')).toHaveText('row');
+
+  await expect.poll(async () => {
+    const document = await getDraftDocument(page, chartId);
+    return document.objects.filter((item) => item.type === 'row').length;
+  }, { timeout: 30_000, intervals: [500, 1000, 1500] }).toBe(1);
+
+  const savedDocument = await getDraftDocument(page, chartId);
+  const row = savedDocument.objects.find((item) => item.type === 'row');
+  expect(row).toBeTruthy();
+  expect(row.seat_ids.length).toBeGreaterThan(2);
+
+  // Switch to individual-seat selection and select a generated child seat.
+  await page.locator('.sc-tool[data-tool="seat_select"]').click();
+  await waitForCanvasLayout(page);
+  const seatMapping = await readCanvasMapping(page);
+  const firstSeat = savedDocument.objects.find((item) => item.id === row.seat_ids[0]);
+  expect(firstSeat).toBeTruthy();
+  const seatGeometry = firstSeat.geometry || {};
+  const firstSeatCenter = chartPoint(
+    seatMapping,
+    Number(seatGeometry.x) + (Number(seatGeometry.width) || 0) / 2,
+    Number(seatGeometry.y) + (Number(seatGeometry.height) || 0) / 2,
+  );
+  await page.mouse.click(firstSeatCenter.x, firstSeatCenter.y);
+  await expect(page.locator('#sc-selection-type')).toHaveText('seat');
+
+  // Open the canonical tree and verify it reflects persisted linked seat IDs exactly once.
+  await page.locator('#sc-structure-toggle').click();
+  const panel = page.locator('#sc-structure-panel');
+  await expect(panel).toBeVisible();
+  await expect(panel.locator('.sc-structure-item').filter({ hasText: 'Ground floor' })).toBeVisible();
+  await expect(panel.locator('.sc-structure-item').filter({ hasText: 'Main bowl' })).toBeVisible();
+  await expect(panel.locator('.sc-structure-item').filter({ hasText: 'Section A' })).toBeVisible();
+
+  const rowNode = panel.locator('[data-structure-id="' + row.id + '"]');
+  await expect(rowNode).toBeVisible();
+  await expect(rowNode).toHaveAttribute('aria-selected', 'false');
+
+  const selectedSeatId = row.seat_ids[0];
+  const selectedSeatNode = panel.locator('[data-structure-id="' + selectedSeatId + '"]');
+  await expect(selectedSeatNode).toBeVisible();
+  await expect(selectedSeatNode).toHaveAttribute('aria-selected', 'true');
+
+  const rowChildIds = await rowNode.evaluate((node) => {
+    const list = node.closest('li')?.querySelector(':scope > ul[role="group"]');
+    return list
+      ? Array.from(list.querySelectorAll(':scope > li [data-structure-id]')).map((child) => child.dataset.structureId)
+      : [];
+  });
+  expect(rowChildIds).toEqual(row.seat_ids);
+
+  const displayedSeatIds = await panel.locator('[data-structure-id]').evaluateAll((nodes) =>
+    nodes.map((node) => node.dataset.structureId).filter((id) => id && id.length > 0)
+  );
+  for (const seatId of row.seat_ids) {
+    expect(displayedSeatIds.filter((id) => id === seatId)).toHaveLength(1);
+  }
+
+  // Selecting a tree row must select the same canonical object in the canvas inspector.
+  await rowNode.click();
+  await expect(rowNode).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#sc-selection-type')).toHaveText('row');
+
+  // Check the panel remains available at tablet and phone breakpoints.
+  await page.setViewportSize({ width: 900, height: 900 });
+  await expect(panel).toBeVisible();
+  await expect(page.locator('#sc-canvas')).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(panel).toBeVisible();
+  await expect(page.locator('#sc-canvas')).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(page.locator('#sc-structure-toggle')).toHaveAttribute('aria-expanded', 'false');
+});
