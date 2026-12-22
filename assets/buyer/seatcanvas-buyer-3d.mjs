@@ -188,7 +188,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     if (!categorySeats.has(seat.categoryId)) categorySeats.set(seat.categoryId, []);
     categorySeats.get(seat.categoryId).push(seat);
     const point = seatWorldPoint(seat, model);
-    const section = model.sections.find((item) => item.id === seat.sectionId);
+    const section = model.sectionById?.get(String(seat.sectionId)) || null;
     const tierY = sectionElevation(section || { settings3D: {} });
     const y = Math.max(tierY, point.y);
     const position = new THREE.Vector3(point.x, y, point.z);
