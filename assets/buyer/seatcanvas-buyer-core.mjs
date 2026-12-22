@@ -1,0 +1,124 @@
+export const CATEGORY_PALETTE = [
+  "#b58a32", "#d94d72", "#31965a", "#596fc0", "#9361b5",
+  "#148a98", "#c36c36", "#718096", "#7d8c43", "#b45da1"
+];
+
+export function safeNumber(value, fallback = 0) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : fallback;
+}
+
+export function displayName(value, fallback = "") {
+  const label = String(value ?? "").trim();
+  return label ? label.replace(/[_-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase()) : fallback;
+}
+
+export function sectionBounds(section) {
+  const geometry = section?.geometry || {};
+  if (Array.isArray(geometry.points) && geometry.points.length >= 3) {
+    const xs = geometry.points.map((point) => safeNumber(point.x));
+    const ys = geometry.points.map((point) => safeNumber(point.y));
+    return {
+      minX: Math.min(...xs), maxX: Math.max(...xs),
+      minY: Math.min(...ys), maxY: Math.max(...ys)
+    };
+  }
+  const x = safeNumber(geometry.x);
+  const y = safeNumber(geometry.y);
+  return {
+    minX: x, maxX: x + Math.max(1, safeNumber(geometry.width, 1)),
+    minY: y, maxY: y + Math.max(1, safeNumber(geometry.height, 1))
+  };
+}
+
+export function buildBuyerModel(document) {
+  if (!document || typeof document !== "object" || !Array.isArray(document.objects)) {
+    throw new TypeError("Published chart document is invalid.");
+  }
+  const sections = Array.isArray(document.sections) ? document.sections : [];
+  const floors = Array.isArray(document.floors) ? document.floors : [];
+  const zones = Array.isArray(document.zones) ? document.zones : [];
+  const objects = document.objects;
+  const sectionById = new Map(sections.map((section) => [String(section.id), section]));
+  const rows = objects.filter((item) => item.type === "row");
+  const rowById = new Map(rows.map((row) => [String(row.id), row]));
+  const sectionSettings = new Map(
+    (document.pluginExtensions?.sections3D || []).map((entry) => [String(entry.sectionId), entry])
+  );
+  const seatAttributes = document.pluginExtensions?.seatAttributes || {};
+  const visibleSeats = objects.filter((item) => item.type === "seat" && item.visible !== false);
+  const categoryOrder = [];
+  const seats = visibleSeats.map((seat) => {
+    const row = rowById.get(String(seat.row_id)) || null;
+    const section = sectionById.get(String(seat.section_id)) || null;
+    const categoryId = String(seat.category_id || row?.category_id || section?.category_id || "general");
+    if (!categoryOrder.includes(categoryId)) categoryOrder.push(categoryId);
+    const geometry = seat.geometry || {};
+    const x = safeNumber(geometry.x) + safeNumber(geometry.width, 20) / 2;
+    const y = safeNumber(geometry.y) + safeNumber(geometry.height, 20) / 2;
+    const attributes = seatAttributes[seat.id] || {};
+    return {
+      id: String(seat.id),
+      label: String(seat.label || seat.seat_number || seat.id),
+      seatNumber: String(seat.seat_number ?? seat.label ?? ""),
+      rowId: seat.row_id ? String(seat.row_id) : "",
+      rowLabel: String(row?.label || row?.name || ""),
+      sectionId: seat.section_id ? String(seat.section_id) : "",
+      sectionName: String(section?.name || ""),
+      floorId: seat.floor_id ? String(seat.floor_id) : String(section?.floor_id || ""),
+      zoneId: seat.zone_id ? String(seat.zone_id) : String(section?.zone_id || ""),
+      categoryId,
+      categoryName: displayName(categoryId, "General"),
+      accessible: Boolean(seat.accessible) || (Array.isArray(attributes.types) && attributes.types.some((type) => type === "wheelchair" || type === "companion" || type === "aisle_transfer")),
+      seatTypes: Array.isArray(attributes.types) ? attributes.types.filter((type) => typeof type === "string") : [],
+      aisle: Boolean(attributes.aisle),
+      x, y,
+      width: Math.max(1, safeNumber(geometry.width, 20)),
+      height: Math.max(1, safeNumber(geometry.height, 20)),
+      rotation: safeNumber(geometry.rotation),
+      price: null,
+      availability: "not-connected"
+    };
+  });
+
+  const categoryColors = new Map(categoryOrder.map((id, index) => [id, CATEGORY_PALETTE[index % CATEGORY_PALETTE.length]]));
+  seats.forEach((seat) => { seat.color = categoryColors.get(seat.categoryId); });
+
+  const sectionList = sections.map((section) => ({
+    ...section,
+    label: String(section.name || section.id),
+    categoryId: String(section.category_id || "general"),
+    bounds: sectionBounds(section),
+    settings3D: sectionSettings.get(String(section.id)) || {}
+  }));
+  const stageObjects = objects.filter((item) => ["stage", "shape", "aisle", "entrance", "wayfinding"].includes(item.type));
+  const focalPoint = document.pluginExtensions?.focalPoint || null;
+  return {
+    chart: document.chart || { title: "Venue", unit: "px" },
+    floors, zones, sections: sectionList, rows, seats, stageObjects,
+    categoryColors, focalPoint
+  };
+}
+
+export function getSeatLabel(seat) {
+  return [seat.sectionName, seat.rowLabel ? `Row ${seat.rowLabel}` : "", seat.seatNumber ? `Seat ${seat.seatNumber}` : seat.label]
+    .filter(Boolean).join(" · ");
+}
+
+export function seatWorldPoint(seat, model) {
+  const width = Math.max(1, safeNumber(model.chart?.width, 1600));
+  const height = Math.max(1, safeNumber(model.chart?.height, 1000));
+  const scale = model.chart?.unit === "m" ? 1 : 100 / Math.max(width, height);
+  const section = model.sections.find((item) => item.id === seat.sectionId);
+  const settings = section?.settings3D || {};
+  const tier = Math.max(0, Math.min(3, safeNumber(settings.tier)));
+  const slope = Math.max(0, Math.min(45, safeNumber(settings.slopeDegrees))) * Math.PI / 180;
+  const baseY = Math.min(...model.sections.filter((item) => item.id === seat.sectionId).flatMap((item) => [item.bounds.minY]), seat.y);
+  const elevation = Math.max(0, safeNumber(settings.frontElevationM)) + tier * 1.25 + Math.max(0, seat.y - baseY) * scale * Math.tan(slope);
+  return {
+    x: (seat.x - width / 2) * scale,
+    y: elevation,
+    z: -(seat.y - height / 2) * scale,
+    scale
+  };
+}
