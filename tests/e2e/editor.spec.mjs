@@ -180,7 +180,14 @@ test('WordPress editor supports section movement, row creation and Structure sel
 
   // Switch to individual-seat selection and select a generated child seat.
   await page.locator('.sc-tool[data-tool="seat_select"]').click();
-  const firstSeatCenter = chartPoint(mapping, 300, 550);
+  const firstSeat = savedDocument.objects.find((item) => item.id === row.seat_ids[0]);
+  expect(firstSeat).toBeTruthy();
+  const seatGeometry = firstSeat.geometry || {};
+  const firstSeatCenter = chartPoint(
+    mapping,
+    Number(seatGeometry.x) + (Number(seatGeometry.width) || 0) / 2,
+    Number(seatGeometry.y) + (Number(seatGeometry.height) || 0) / 2,
+  );
   await page.mouse.click(firstSeatCenter.x, firstSeatCenter.y);
   await expect(page.locator('#sc-selection-type')).toHaveText('seat');
 
