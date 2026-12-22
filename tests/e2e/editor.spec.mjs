@@ -189,6 +189,13 @@ test('WordPress editor supports section movement, row creation and Structure sel
   const largerCorner = { x: northeast.clientX + 36, y: northeast.clientY - 18 };
   await page.mouse.move(northeast.clientX, northeast.clientY);
   await page.mouse.down();
+  const resizeState = await page.evaluate(() => window.__SEATCANVAS_E2E_API__?.getInteractionState() || null);
+  expect(resizeState).toMatchObject({
+    selected: '33333333-3333-4333-8333-333333333333',
+    dragMode: 'resize',
+    dragId: '33333333-3333-4333-8333-333333333333',
+    handle: 'ne',
+  });
   await page.mouse.move(largerCorner.x, largerCorner.y, { steps: 6 });
   await page.mouse.up();
   await expect.poll(async () => {
