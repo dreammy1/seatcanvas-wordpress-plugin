@@ -448,6 +448,7 @@ function initBuyer(root) {
       event.currentTarget.setAttribute("aria-pressed", accessibleOnly ? "true" : "false");
       event.currentTarget.classList.toggle("is-active", accessibleOnly);
       mapRenderer?.setAccessibleOnly(accessibleOnly);
+      viewer?.setAccessibleOnly(accessibleOnly);
       renderAccessibleSeats();
     });
     $(root, "[data-sc-fullscreen]").addEventListener("click", () => {
