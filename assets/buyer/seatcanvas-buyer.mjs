@@ -488,12 +488,19 @@ function initBuyer(root) {
   function navigateSeat(direction) {
     const seat = seatById.get(activeSeatId);
     if (!seat) return;
+    const inSeatView = !viewHere.hidden;
     const sameSection = model.seats.filter((item) => item.sectionId === seat.sectionId);
     const index = sameSection.findIndex((item) => item.id === seat.id);
     const next = sameSection[(index + direction + sameSection.length) % sameSection.length];
     if (next) {
-      openSeatDetails(next.id);
-      viewer?.viewFromSeat(next.id);
+      if (inSeatView) {
+        activeSeatId = next.id;
+        viewHereLabel.textContent = getSeatLabel(next);
+        viewer?.viewFromSeat(next.id);
+      } else {
+        openSeatDetails(next.id);
+        viewer?.viewFromSeat(next.id);
+      }
     }
   }
 
@@ -547,7 +554,10 @@ function initBuyer(root) {
     $(root, "[data-sc-view-from-seat]").addEventListener("click", async () => {
       if (!activeSeatId) return;
       const currentViewer = await activate3D();
-      currentViewer?.viewFromSeat(activeSeatId);
+      if (currentViewer) {
+        currentViewer.viewFromSeat(activeSeatId);
+        detail.hidden = true;
+      }
     });
     $(root, "[data-sc-previous-seat]").addEventListener("click", () => navigateSeat(-1));
     $(root, "[data-sc-next-seat]").addEventListener("click", () => navigateSeat(1));
