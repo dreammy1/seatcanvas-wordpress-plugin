@@ -1,6 +1,6 @@
 <?php
 /**
- * Compact row-run identity prototype.
+ * Compact row-run derived seat-key prototype.
  *
  * This class is an isolated prototype. It does not alter schema-v1 validation,
  * chart persistence, editor rendering, or buyer inventory behavior.
@@ -12,21 +12,21 @@ namespace SeatCanvas;
 defined( 'ABSPATH' ) || exit;
 
 final class Seat_Run {
-	const IDENTITY_VERSION = 1;
+	const KEY_VERSION = 1;
 	const MAX_SEATS_PER_RUN = 100000;
 
 	/**
-	 * Derive a stable UUIDv5 for one virtual seat.
+	 * Derive a deterministic UUIDv5 key for one virtual seat. This is not a canonical persisted seat ID.
 	 *
 	 * Identity depends only on the immutable row UUID and zero-based ordinal.
 	 * Labels, category, geometry, spacing and accessibility are deliberately
-	 * excluded so edits do not change a seat's identity.
+	 * excluded so edits do not change a seat's derived key.
 	 *
 	 * @param string $row_id Canonical row UUID.
 	 * @param int    $ordinal Zero-based seat ordinal.
 	 * @return string
 	 */
-	public static function seat_id( $row_id, $ordinal ) {
+	public static function derived_seat_key( $row_id, $ordinal ) {
 		$row_id = strtolower( (string) $row_id );
 		if ( ! preg_match( Chart_Validator::ID_PATTERN, $row_id ) ) {
 			throw new \InvalidArgumentException( 'A virtual seat requires a valid canonical row UUID.' );
@@ -37,7 +37,7 @@ final class Seat_Run {
 
 		$hex = str_replace( '-', '', $row_id );
 		$namespace = pack( 'H*', $hex );
-		$name = 'seatcanvas:virtual-seat:v' . self::IDENTITY_VERSION . ':' . $ordinal;
+		$name = 'seatcanvas:virtual-seat:v' . self::KEY_VERSION . ':' . $ordinal;
 		$bytes = substr( sha1( $namespace . $name, true ), 0, 16 );
 		$bytes[6] = chr( ( ord( $bytes[6] ) & 0x0f ) | 0x50 );
 		$bytes[8] = chr( ( ord( $bytes[8] ) & 0x3f ) | 0x80 );
@@ -64,7 +64,7 @@ final class Seat_Run {
 		}
 		for ( $ordinal = 0; $ordinal < $row['seat_count']; ++$ordinal ) {
 			yield array(
-				'id' => self::seat_id( $row['id'], $ordinal ),
+				'key' => self::derived_seat_key( $row['id'], $ordinal ),
 				'row_id' => strtolower( $row['id'] ),
 				'ordinal' => $ordinal,
 			);
