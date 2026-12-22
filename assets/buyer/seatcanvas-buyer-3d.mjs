@@ -425,9 +425,20 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     focusRing.position.copy(world.position).add(new THREE.Vector3(0, 0.1, 0));
     const eye = world.position.clone().add(new THREE.Vector3(0, 1.15, 0));
     const look = eye.clone().add(world.forward.clone().multiplyScalar(8));
-    camera.position.copy(eye);
-    camera.lookAt(look);
-    target.copy(look);
+    const fromEye = camera.position.clone();
+    const fromLook = target.clone();
+    const duration = reducedMotion ? 1 : 300;
+    const startedAt = performance.now();
+    const transition = (now) => {
+      if (disposed) return;
+      const progress = clamp((now - startedAt) / duration, 0, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      camera.position.lerpVectors(fromEye, eye, eased);
+      target.lerpVectors(fromLook, look, eased);
+      camera.lookAt(target);
+      if (progress < 1) requestAnimationFrame(transition);
+    };
+    requestAnimationFrame(transition);
     if (callbacks.onViewMode) callbacks.onViewMode("seat", seatId);
   }
 
