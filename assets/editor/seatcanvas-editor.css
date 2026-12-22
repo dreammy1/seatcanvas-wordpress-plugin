@@ -98,6 +98,10 @@
 #seatcanvas-editor .sc-structure-item.is-current-floor{color:#4054b5;font-weight:700}
 #seatcanvas-editor .sc-structure-item.is-selected{background:#e9edff;border-color:#aebcff;color:#2e42aa;font-weight:700;box-shadow:inset 3px 0 0 var(--blue)}
 #seatcanvas-editor .sc-structure-item:focus-visible,#seatcanvas-editor .sc-structure-toggle:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+#seatcanvas-editor .sc-structure-item.sc-structure-nonselectable-item{justify-content:flex-start;color:#667085;font-weight:600}
+#seatcanvas-editor .sc-structure-item.sc-structure-nonselectable-item[data-structure-kind="chart"] .sc-structure-item-label{font-weight:700;color:#344054}
+#seatcanvas-editor .sc-structure-item.sc-structure-nonselectable-item[data-structure-kind="group"] .sc-structure-item-label{font-size:10px;color:#7a8798}
+#seatcanvas-editor .sc-structure-item.sc-structure-nonselectable-item:hover{background:#f3f5fa}
 #seatcanvas-editor .sc-structure-root-label{font-size:11px;font-weight:700;color:#344054}
 #seatcanvas-editor .sc-structure-group-label{font-size:10px;font-weight:700;color:#7a8798;padding:5px 6px}
 #seatcanvas-editor .sc-structure-children{margin-left:7px}
