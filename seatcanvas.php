@@ -9,7 +9,7 @@
  * @package SeatCanvas
  */
 defined( 'ABSPATH' ) || exit;
-define( 'SEATCANVAS_VERSION', '0.1.2' );
+define( 'SEATCANVAS_VERSION', '0.1.3' );
 define( 'SEATCANVAS_SCHEMA_VERSION', '1.1.0' );
 define( 'SEATCANVAS_FILE', __FILE__ );
 define( 'SEATCANVAS_PATH', plugin_dir_path( __FILE__ ) );

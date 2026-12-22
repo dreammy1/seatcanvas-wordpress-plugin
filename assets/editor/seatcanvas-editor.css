@@ -177,3 +177,182 @@
 }
 @keyframes sc-preview-fade{from{opacity:0}to{opacity:1}}
 @keyframes sc-preview-rise{from{transform:translateY(10px) scale(.99);opacity:.75}to{transform:translateY(0) scale(1);opacity:1}}
+
+/* ==========================================================================
+   SC-14 Premium studio shell (dark) — top bar, drawers, canvas, inspector.
+   Cascade-override layer: redefine the shared design tokens so existing rules
+   inherit the dark palette, then restyle the composer chrome.
+   ========================================================================== */
+#seatcanvas-editor{
+	--ink:#e7ecf3;--muted:#8b97a8;--line:#232c39;--blue:#6b8afd;
+	--sc-bg:#0c1016;--sc-chrome:#141a23;--sc-chrome-2:#1a212c;--sc-panel:#151c26;
+	--sc-panel-2:#1b232f;--sc-line:#232c39;--sc-line-2:#313d4d;
+	--sc-text:#e7ecf3;--sc-muted:#8b97a8;--sc-amber:#f2b04a;--sc-amber-2:#e29a2b;
+	--sc-blue:#6b8afd;--sc-ok:#43c07a;
+	color:var(--sc-text);background:var(--sc-chrome);border-color:#0a0e14;border-radius:14px;
+	box-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 24px 60px rgba(3,7,14,.45);
+}
+#seatcanvas-editor .sc-icon-button:hover,#seatcanvas-editor .sc-tool:hover,#seatcanvas-editor .button:hover{transition:background .14s ease,color .14s ease,border-color .14s ease}
+
+/* -- Top bar ------------------------------------------------------------- */
+#seatcanvas-editor .sc-topbar{
+	display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:16px;
+	min-height:62px;padding:9px 16px;background:linear-gradient(180deg,#18202b,#131922);
+	border-bottom:1px solid var(--sc-line);box-shadow:0 1px 0 rgba(255,255,255,.03) inset;
+}
+#seatcanvas-editor .sc-topbar-start{display:flex;align-items:center;gap:10px;min-width:0}
+#seatcanvas-editor .sc-icon-button{
+	width:36px;height:36px;display:inline-grid;place-items:center;padding:0;
+	border:1px solid transparent;border-radius:9px;background:transparent;color:#c3cddc;
+	cursor:pointer;font-size:16px;line-height:1;
+}
+#seatcanvas-editor .sc-icon-button:hover{background:#1f2735;color:#fff;border-color:#2e3a4b}
+#seatcanvas-editor .sc-icon-button:focus-visible{outline:2px solid var(--sc-blue);outline-offset:2px}
+#seatcanvas-editor .sc-icon-button[aria-pressed="true"]{background:#212b3a;border-color:#33405272;color:var(--sc-amber)}
+#seatcanvas-editor .sc-icon-button:disabled{opacity:.4;cursor:not-allowed}
+#seatcanvas-editor .sc-glyph{font-size:16px;line-height:1}
+#seatcanvas-editor .sc-brand{display:flex;align-items:center;gap:9px;min-width:0}
+#seatcanvas-editor .sc-brand-mark{width:30px;height:30px;flex:0 0 auto;border-radius:9px;display:grid;place-items:center;background:linear-gradient(180deg,#f7c063,#e29a2b);color:#1a1206;font-weight:900;font-size:16px;box-shadow:0 2px 8px rgba(242,176,74,.35)}
+#seatcanvas-editor .sc-separator{color:#3c4a60;font-weight:600}
+#seatcanvas-editor .sc-brand input{background:transparent;border:0;box-shadow:none;color:#fff;font-size:14px;font-weight:650;min-height:auto;padding:2px 4px;max-width:250px}
+#seatcanvas-editor .sc-brand input::placeholder{color:#6c7a8e}
+#seatcanvas-editor .sc-command-launch{
+	justify-self:center;display:flex;align-items:center;gap:10px;width:min(520px,100%);
+	padding:8px 12px;border:1px solid #2b3646;border-radius:10px;background:#0f151d;
+	color:#8794a7;cursor:pointer;font-size:13px;text-align:left;
+}
+#seatcanvas-editor .sc-command-launch:hover{border-color:#3a4859;background:#111823;color:#c3cddc}
+#seatcanvas-editor .sc-command-launch:focus-visible{outline:2px solid var(--sc-blue);outline-offset:2px}
+#seatcanvas-editor .sc-command-launch-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#seatcanvas-editor .sc-command-launch kbd,#seatcanvas-editor .sc-overflow-menu kbd{padding:2px 6px;border:1px solid #2f3b4c;border-radius:5px;background:#1a222e;color:#9aa6b8;font:600 11px ui-monospace,SFMono-Regular,Menlo,monospace}
+#seatcanvas-editor .sc-top-actions{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+#seatcanvas-editor .sc-save-state{min-width:0;color:var(--sc-muted);font-size:12px;white-space:nowrap}
+#seatcanvas-editor .sc-save-state.is-saved{color:var(--sc-ok)}
+#seatcanvas-editor .sc-save-state.is-error{color:#f08080}
+#seatcanvas-editor .sc-preview-switch{display:flex;align-items:center;gap:4px;padding:3px;border:1px solid #2b3646;border-radius:10px;background:#0f151d}
+#seatcanvas-editor .sc-overflow{position:relative}
+#seatcanvas-editor .sc-overflow-menu{
+	position:absolute;right:0;top:calc(100% + 8px);z-index:70;min-width:220px;padding:6px;
+	border:1px solid var(--sc-line-2);border-radius:12px;background:#161d27;
+	box-shadow:0 20px 55px rgba(0,0,0,.55);display:grid;gap:2px;
+}
+#seatcanvas-editor .sc-overflow-menu[hidden]{display:none!important}
+#seatcanvas-editor .sc-overflow-menu button,#seatcanvas-editor .sc-overflow-menu a{
+	display:flex;align-items:center;gap:9px;width:100%;padding:9px 11px;border:0;border-radius:8px;
+	background:transparent;color:#cbd5e3;text-align:left;font-size:12px;text-decoration:none;cursor:pointer;
+}
+#seatcanvas-editor .sc-overflow-menu button:hover,#seatcanvas-editor .sc-overflow-menu a:hover{background:#202a38;color:#fff}
+#seatcanvas-editor .sc-overflow-menu button:focus-visible,#seatcanvas-editor .sc-overflow-menu a:focus-visible{outline:2px solid var(--sc-blue);outline-offset:-2px}
+
+/* -- Buttons & form controls (WP admin defaults come in light) ------------ */
+#seatcanvas-editor .button{
+	min-height:34px;border:1px solid #2e3a4b;border-radius:8px;background:#1e2735;color:#dbe3ee;
+	box-shadow:none;text-shadow:none;font-weight:600;line-height:1.2;padding:0 12px;
+}
+#seatcanvas-editor .button:hover{background:#26303f;border-color:#3a4859;color:#fff}
+#seatcanvas-editor .button:focus{outline:2px solid var(--sc-blue);outline-offset:1px;box-shadow:none}
+#seatcanvas-editor .button:disabled,#seatcanvas-editor .button[disabled]{opacity:.42;cursor:not-allowed}
+#seatcanvas-editor .button-primary{background:linear-gradient(180deg,#f7c063,#e29a2b);border-color:#e29a2b;color:#1a1206}
+#seatcanvas-editor .button-primary:hover{background:linear-gradient(180deg,#ffcd74,#eaa838);border-color:#eaa838;color:#1a1206}
+#seatcanvas-editor input[type=text],#seatcanvas-editor input[type=number],#seatcanvas-editor input[type=search],#seatcanvas-editor input[type=color],#seatcanvas-editor select,#seatcanvas-editor textarea{
+	background:#0f151d;border:1px solid #2b3646;border-radius:7px;color:var(--sc-text);box-shadow:none;
+}
+#seatcanvas-editor input[type=text]:focus,#seatcanvas-editor input[type=number]:focus,#seatcanvas-editor input[type=search]:focus,#seatcanvas-editor select:focus,#seatcanvas-editor textarea:focus{
+	border-color:var(--sc-blue);box-shadow:0 0 0 1px var(--sc-blue)
+}
+#seatcanvas-editor input[type=color]{padding:3px;height:34px}
+#seatcanvas-editor select option{background:#151f2d;color:#fff}
+#seatcanvas-editor .sc-field label,#seatcanvas-editor .sc-section-cutout-fields label{color:#9aa6b8}
+#seatcanvas-editor .sc-transform-hint,#seatcanvas-editor .description{color:var(--sc-muted)}
+
+/* -- Left tool rail ------------------------------------------------------ */
+#seatcanvas-editor .sc-leftbar{background:var(--sc-panel);border-right:1px solid var(--sc-line)}
+#seatcanvas-editor .sc-chart-picker label,#seatcanvas-editor .sc-tool-group>span{color:#6f7c90}
+#seatcanvas-editor .sc-tool{
+	background:transparent;border:1px solid transparent;border-left:2px solid transparent;color:#bfc9d9;
+}
+#seatcanvas-editor .sc-tool:hover{background:#1f2836;border-color:#2b3646;border-left-color:#3a4859;color:#fff}
+#seatcanvas-editor .sc-tool.is-active{background:#212b3a;border-color:#2d3948;border-left-color:var(--sc-amber);color:#fff}
+#seatcanvas-editor .sc-tool.is-active small{color:var(--sc-amber)}
+#seatcanvas-editor .sc-tool small{color:#6f7c90}
+#seatcanvas-editor .sc-tool.is-active b,#seatcanvas-editor .sc-tool:hover b{color:#fff}
+
+/* -- Canvas area --------------------------------------------------------- */
+#seatcanvas-editor .sc-canvas-area{background:var(--sc-bg)}
+#seatcanvas-editor .sc-canvas-toolbar{background:var(--sc-chrome-2);border-bottom:1px solid var(--sc-line);color:var(--sc-muted)}
+#seatcanvas-editor .sc-canvas-viewport{background-color:#0e141c;background-image:radial-gradient(#1e2836 1px,transparent 1px);background-size:22px 22px}
+#seatcanvas-editor .sc-canvas-empty{background:#161d27;border-color:#2b3644;color:#9aa6b8;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+
+/* -- Bottom legend bar --------------------------------------------------- */
+#seatcanvas-editor .sc-bottom-bar{background:var(--sc-chrome-2);border-top:1px solid var(--sc-line);padding:11px 14px;gap:10px}
+#seatcanvas-editor .sc-floor-tab{border:1px solid #2b3646;border-radius:999px;background:#1b232f;color:#c3cddc;padding:6px 12px;font-size:11px;font-weight:600}
+#seatcanvas-editor .sc-floor-tab:hover{background:#22304162;color:#fff}
+#seatcanvas-editor .sc-floor-tab.is-active{border-color:var(--sc-amber);background:linear-gradient(180deg,#f7c063,#e29a2b);color:#1a1206;font-weight:800}
+#seatcanvas-editor .sc-category-bar>span{color:var(--sc-muted)}
+#seatcanvas-editor .sc-category-chip{border:1px solid;border-radius:999px;background:#1b232f;color:#dbe3ee;padding:5px 11px;font-size:11px}
+#seatcanvas-editor .sc-category-chip:hover{background:#22303f}
+#seatcanvas-editor .sc-category-chip.is-active{background:#212b3a;box-shadow:0 0 0 2px rgba(242,176,74,.25)}
+
+/* -- Structure panel ----------------------------------------------------- */
+#seatcanvas-editor .sc-structure-panel{background:var(--sc-panel);border-right:1px solid var(--sc-line)}
+#seatcanvas-editor .sc-structure-head{border-bottom:1px solid var(--sc-line)}
+#seatcanvas-editor .sc-structure-head strong{color:#fff}
+#seatcanvas-editor .sc-structure-item{color:#c3cddc}
+#seatcanvas-editor .sc-structure-item:hover{background:#1f2836}
+#seatcanvas-editor .sc-structure-item.is-current-floor{color:var(--sc-amber)}
+#seatcanvas-editor .sc-structure-item.is-selected{background:#22303f;border-color:#3a5a86;color:#dbe8ff;box-shadow:inset 3px 0 0 var(--sc-amber)}
+#seatcanvas-editor .sc-structure-toggle:hover{background:#1f2836;color:#dbe3ee}
+
+/* -- Inspector ----------------------------------------------------------- */
+#seatcanvas-editor .sc-inspector{background:var(--sc-panel);border-left:1px solid var(--sc-line)}
+#seatcanvas-editor .sc-inspector-head{border-bottom:1px solid var(--sc-line)}
+#seatcanvas-editor .sc-inspector-head strong{color:#fff}
+#seatcanvas-editor .sc-section-cutout-item{background:#1b232f;border-color:var(--sc-line)}
+#seatcanvas-editor .sc-section-cutout-fields input{background:#0f151d;border-color:#2b3646;color:var(--sc-text)}
+#seatcanvas-editor .sc-validation-chip.is-valid{border-color:#2f6b47;color:#7ee0a8;background:#122a1d}
+#seatcanvas-editor .sc-validation-chip.is-warning{border-color:#7a6231;color:#f0cf8a;background:#2a2313}
+#seatcanvas-editor .sc-validation-chip.is-invalid{border-color:#7a3b3b;color:#f2a3a3;background:#2a1618}
+#seatcanvas-editor .sc-inspector-actions{background:linear-gradient(180deg,rgba(21,28,38,0),var(--sc-panel) 22%);border-top:1px solid var(--sc-line)}
+#seatcanvas-editor #sc-structure-toggle.is-active{border-color:#3a5a86;background:#22303f;color:#dbe8ff}
+#seatcanvas-editor #sc-preview-open{background:linear-gradient(180deg,#f7c063,#e29a2b);border-color:#e29a2b;color:#1a1206}
+#seatcanvas-editor #sc-preview-open:hover{background:linear-gradient(180deg,#ffcd74,#eaa838)}
+#seatcanvas-editor .sc-editor-notice{background:#2a2313;color:#f0cf8a;border-top:1px solid #5c4a1e}
+#seatcanvas-editor .sc-editor-notice.is-error{background:#2a1618;color:#f2a3a3;border-color:#5c2a2a}
+
+/* -- Drawers: show / hide the side panels -------------------------------- */
+#seatcanvas-editor .sc-workspace.is-inspector-collapsed .sc-inspector{display:none!important}
+@media(min-width:1101px){
+	#seatcanvas-editor .sc-workspace.is-rail-collapsed .sc-leftbar{display:none!important}
+	#seatcanvas-editor .sc-workspace.is-rail-collapsed{grid-template-columns:0 minmax(320px,1fr) 280px}
+	#seatcanvas-editor .sc-workspace.is-inspector-collapsed{grid-template-columns:176px minmax(320px,1fr) 0}
+	#seatcanvas-editor .sc-workspace.is-rail-collapsed.is-inspector-collapsed{grid-template-columns:0 minmax(320px,1fr) 0}
+	#seatcanvas-editor .sc-workspace.has-structure.is-rail-collapsed{grid-template-columns:0 264px minmax(320px,1fr) 280px}
+	#seatcanvas-editor .sc-workspace.has-structure.is-inspector-collapsed{grid-template-columns:176px 264px minmax(320px,1fr) 0}
+	#seatcanvas-editor .sc-workspace.has-structure.is-rail-collapsed.is-inspector-collapsed{grid-template-columns:0 264px minmax(320px,1fr) 0}
+}
+@media(max-width:1100px){#seatcanvas-editor #sc-toggle-rail{display:none}}
+
+/* -- Command palette in the dark shell ----------------------------------- */
+#sc-command-dialog .sc-command-panel{background:#161d27;border-color:#2b3644;color:var(--sc-text,#e7ecf3)}
+#sc-command-dialog .sc-command-header,#sc-command-dialog .sc-command-footer{border-color:#232c39}
+#sc-command-dialog .sc-command-footer{color:#8b97a8}
+#sc-command-dialog .sc-command-search{background:#0f151d;border-color:#2b3646;color:#fff}
+#sc-command-dialog .sc-command-item{background:transparent;color:#cbd5e3}
+#sc-command-dialog .sc-command-item:hover:not(:disabled),#sc-command-dialog .sc-command-item:focus-visible{background:#202a38;border-color:#2f3b4c}
+#sc-command-dialog .sc-command-item:disabled{background:#111822;opacity:.6}
+#sc-command-dialog .sc-command-copy small,#sc-command-dialog .sc-shortcut-copy small{color:#8794a7}
+#sc-command-dialog kbd{background:#1a222e;border-color:#2f3b4c;color:#9aa6b8}
+#sc-command-dialog .sc-shortcut-row{border-color:#202a36}
+#sc-command-dialog .sc-command-empty{color:#8794a7}
+
+/* -- Responsive shell ---------------------------------------------------- */
+@media(max-width:1100px){
+	#seatcanvas-editor .sc-command-launch{width:auto}
+	#seatcanvas-editor .sc-topbar{grid-template-columns:auto minmax(0,1fr) auto}
+}
+@media(max-width:700px){
+	#seatcanvas-editor .sc-topbar{display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:10px}
+	#seatcanvas-editor .sc-command-launch{width:100%;justify-content:flex-start}
+	#seatcanvas-editor .sc-top-actions{width:100%;flex-wrap:wrap;justify-content:flex-start}
+	#seatcanvas-editor .sc-leftbar{background:var(--sc-panel)}
+}

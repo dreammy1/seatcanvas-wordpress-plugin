@@ -46,22 +46,36 @@ final class Editor_Admin {
 		<div class="wrap seatcanvas-editor-wrap">
 			<div id="seatcanvas-editor" class="sc-editor" aria-label="<?php esc_attr_e( 'SeatCanvas 2D editor', 'seatcanvas' ); ?>">
 				<header class="sc-topbar">
-					<div class="sc-brand"><span class="dashicons dashicons-layout"></span><strong>SeatCanvas</strong><span class="sc-separator">/</span><input id="sc-chart-title" type="text" maxlength="190" value="" aria-label="<?php esc_attr_e( 'Chart title', 'seatcanvas' ); ?>" placeholder="<?php esc_attr_e( 'Untitled venue', 'seatcanvas' ); ?>" /></div>
+					<div class="sc-topbar-start">
+						<button type="button" class="sc-icon-button" id="sc-toggle-rail" aria-pressed="false" aria-controls="sc-leftbar" title="<?php esc_attr_e( 'Show or hide the tools panel', 'seatcanvas' ); ?>"><span class="sc-glyph" aria-hidden="true">☰</span><span class="screen-reader-text"><?php esc_html_e( 'Toggle tools panel', 'seatcanvas' ); ?></span></button>
+						<div class="sc-brand"><span class="sc-brand-mark" aria-hidden="true">S</span><span class="sc-separator" aria-hidden="true">/</span><input id="sc-chart-title" type="text" maxlength="190" value="" aria-label="<?php esc_attr_e( 'Chart title', 'seatcanvas' ); ?>" placeholder="<?php esc_attr_e( 'Untitled venue', 'seatcanvas' ); ?>" /></div>
+					</div>
+					<button type="button" class="sc-command-launch" id="sc-top-search" aria-keyshortcuts="Control+K" aria-label="<?php esc_attr_e( 'Find or run an action', 'seatcanvas' ); ?>"><span class="sc-glyph" aria-hidden="true">⌕</span><span class="sc-command-launch-text"><?php esc_html_e( 'Find or do anything…', 'seatcanvas' ); ?></span><kbd>Ctrl K</kbd></button>
 					<div class="sc-top-actions">
 						<span id="sc-save-state" class="sc-save-state" role="status" aria-live="polite"><?php esc_html_e( 'Choose a chart', 'seatcanvas' ); ?></span>
+						<button type="button" class="sc-icon-button" id="sc-undo" disabled title="<?php esc_attr_e( 'Undo (Ctrl+Z)', 'seatcanvas' ); ?>"><span class="sc-glyph" aria-hidden="true">↺</span><span class="screen-reader-text"><?php esc_html_e( 'Undo', 'seatcanvas' ); ?></span></button>
+						<button type="button" class="sc-icon-button" id="sc-redo" disabled title="<?php esc_attr_e( 'Redo (Ctrl+Y)', 'seatcanvas' ); ?>"><span class="sc-glyph" aria-hidden="true">↻</span><span class="screen-reader-text"><?php esc_html_e( 'Redo', 'seatcanvas' ); ?></span></button>
 						<div class="sc-preview-switch" role="group" aria-label="<?php esc_attr_e( 'Buyer preview mode', 'seatcanvas' ); ?>">
 							<button type="button" class="button" id="sc-preview-2d-launch" title="<?php esc_attr_e( 'Open the current draft in a read-only 2D buyer preview', 'seatcanvas' ); ?>">2D</button>
 							<button type="button" class="button" id="sc-preview-3d-launch" title="<?php esc_attr_e( 'Open the current draft in a read-only 3D buyer preview', 'seatcanvas' ); ?>">3D</button>
 							<button type="button" class="button" id="sc-preview-open"><?php esc_html_e( 'Preview', 'seatcanvas' ); ?></button>
 						</div>
-						<button type="button" class="button" id="sc-undo" disabled><?php esc_html_e( 'Undo', 'seatcanvas' ); ?></button>
-						<button type="button" class="button" id="sc-redo" disabled><?php esc_html_e( 'Redo', 'seatcanvas' ); ?></button>
-						<button type="button" class="button" id="sc-save"><?php esc_html_e( 'Save draft', 'seatcanvas' ); ?></button>
+						<button type="button" class="button sc-save-button" id="sc-save"><span class="sc-glyph" aria-hidden="true">⤓</span><?php esc_html_e( 'Save', 'seatcanvas' ); ?></button>
 						<button type="button" class="button button-primary" id="sc-publish" <?php disabled( ! current_user_can( 'publish_seatcanvas_charts' ) ); ?>><?php esc_html_e( 'Publish', 'seatcanvas' ); ?></button>
+						<div class="sc-overflow">
+							<button type="button" class="sc-icon-button" id="sc-overflow-toggle" aria-haspopup="true" aria-expanded="false" aria-controls="sc-overflow-menu" title="<?php esc_attr_e( 'More actions', 'seatcanvas' ); ?>"><span class="sc-glyph" aria-hidden="true">⋯</span><span class="screen-reader-text"><?php esc_html_e( 'More actions', 'seatcanvas' ); ?></span></button>
+							<div class="sc-overflow-menu" id="sc-overflow-menu" role="menu" hidden>
+								<button type="button" role="menuitem" id="sc-overflow-search"><?php esc_html_e( 'Find or do anything', 'seatcanvas' ); ?></button>
+								<button type="button" role="menuitem" id="sc-overflow-shortcuts"><?php esc_html_e( 'Keyboard shortcuts', 'seatcanvas' ); ?></button>
+								<a role="menuitem" href="<?php echo esc_url( admin_url( 'admin.php?page=seatcanvas' ) ); ?>"><?php esc_html_e( 'Chart dashboard', 'seatcanvas' ); ?></a>
+								<a role="menuitem" href="<?php echo esc_url( admin_url( 'admin.php?page=seatcanvas-settings' ) ); ?>"><?php esc_html_e( 'Chart settings', 'seatcanvas' ); ?></a>
+							</div>
+						</div>
+						<button type="button" class="sc-icon-button" id="sc-toggle-inspector" aria-pressed="false" aria-controls="sc-inspector" title="<?php esc_attr_e( 'Show or hide the properties panel', 'seatcanvas' ); ?>"><span class="sc-glyph" aria-hidden="true">▤</span><span class="screen-reader-text"><?php esc_html_e( 'Toggle properties panel', 'seatcanvas' ); ?></span></button>
 					</div>
 				</header>
 				<div class="sc-workspace">
-					<aside class="sc-leftbar" aria-label="<?php esc_attr_e( 'Editor tools', 'seatcanvas' ); ?>">
+					<aside id="sc-leftbar" class="sc-leftbar" aria-label="<?php esc_attr_e( 'Editor tools', 'seatcanvas' ); ?>">
 						<div class="sc-chart-picker"><label for="sc-chart-select"><?php esc_html_e( 'Chart', 'seatcanvas' ); ?></label><select id="sc-chart-select"><option><?php esc_html_e( 'Loading…', 'seatcanvas' ); ?></option></select><button type="button" class="button" id="sc-new-chart"><?php esc_html_e( '+ New chart', 'seatcanvas' ); ?></button></div>
 						<div class="sc-tool-group"><span><?php esc_html_e( 'SELECT', 'seatcanvas' ); ?></span>
 							<button type="button" class="sc-tool is-active" data-tool="select" title="Select (V)" aria-pressed="true">↖ <small>V</small><b><?php esc_html_e( 'Select', 'seatcanvas' ); ?></b></button>

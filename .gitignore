@@ -11,6 +11,9 @@ wp-config.php
 /vendor/
 /.cache/
 
+# Local packaging output
+/dist/
+
 # Logs and test output
 *.log
 /coverage/
