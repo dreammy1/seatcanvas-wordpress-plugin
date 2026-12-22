@@ -1,7 +1,7 @@
 # Development report: SC-14 premium editor studio shell and buyer polish
 
 - Date: 2026-12-23
-- Branch / commit / pull request: `feature/premium-editor-buyer-ui` (based on `origin/feature/sc-13-canvas-pro-polish`) · commit: `e18c5a2` · PR: _pending_
+- Branch / commit / pull request: `feature/premium-editor-buyer-ui` (based on `origin/feature/sc-13-canvas-pro-polish`) · commits: `131e4d8` (premium shell) + `e445db2` (drawer fix) · PR: _pending_
 - Task ID: SC-14 (premium editor shell + buyer visual polish)
 - Environment: Local Windows; PHP 8.3.33 (cli); Node.js v24.19.0 (test runner `node --test`); WordPress / WP Playground and browser **Not run** locally (see gaps).
 
