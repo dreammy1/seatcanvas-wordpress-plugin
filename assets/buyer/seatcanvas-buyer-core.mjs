@@ -48,11 +48,12 @@ export function buildBuyerModel(document) {
   const seatAttributes = document.pluginExtensions?.seatAttributes || {};
   const visibleSeats = objects.filter((item) => item.type === "seat" && item.visible !== false);
   const categoryOrder = [];
+  const categorySeen = new Set();
   const seats = visibleSeats.map((seat) => {
     const row = rowById.get(String(seat.row_id)) || null;
     const section = sectionById.get(String(seat.section_id)) || null;
     const categoryId = String(seat.category_id || row?.category_id || section?.category_id || "general");
-    if (!categoryOrder.includes(categoryId)) categoryOrder.push(categoryId);
+    if (!categorySeen.has(categoryId)) { categorySeen.add(categoryId); categoryOrder.push(categoryId); }
     const geometry = seat.geometry || {};
     const x = safeNumber(geometry.x) + safeNumber(geometry.width, 20) / 2;
     const y = safeNumber(geometry.y) + safeNumber(geometry.height, 20) / 2;
@@ -96,7 +97,9 @@ export function buildBuyerModel(document) {
   return {
     chart: document.chart || { title: "Venue", unit: "px" },
     floors, zones, sections: sectionList, rows, seats, stageObjects,
-    categoryColors, focalPoint, sectionById, floorById: new Map(floors.map((floor) => [String(floor.id), floor]))
+    categoryColors, focalPoint,
+    sectionById: new Map(sectionList.map((section) => [String(section.id), section])),
+    floorById: new Map(floors.map((floor) => [String(floor.id), floor]))
   };
 }
 
