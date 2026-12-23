@@ -136,8 +136,8 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches || false;
 
   function sectionElevation(section) {
-    const settings = section.settings3D || {};
-    const floorElevation = Number(model.floorById?.get(String(section.floor_id))?.elevation || 0);
+    const settings = section?.settings3D || {};
+    const floorElevation = Number(model.floorById?.get(String(section?.floor_id || ""))?.elevation || 0);
     return floorElevation + Math.max(0, Number(settings.frontElevationM || 0)) + clamp(Number(settings.tier || 0), 0, 3) * 1.25;
   }
 
