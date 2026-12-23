@@ -386,7 +386,12 @@ test('WordPress editor supports section movement, row creation and Structure sel
   }, { timeout: 30_000, intervals: [500, 1000, 1500] }).toBe(0);
   await sectionNode.click();
   await expect(page.locator('#sc-selection-type')).toHaveText('Section');
-  await page.locator('#sc-inspector-fields button').filter({ hasText: 'Fill section with rows' }).click();
+  await page.locator('#sc-inspector-fields button').filter({ hasText: 'Fill / plan seats' }).click();
+  const fillDialog = page.locator('#sc-fill-dialog');
+  await expect(fillDialog).toBeVisible();
+  await expect(page.locator('#sc-fill-submit')).toBeEnabled();
+  await page.locator('#sc-fill-submit').click();
+  await expect(fillDialog).toBeHidden();
   await expect.poll(async () => {
     const document = await getDraftDocument(page, chartId);
     return document.objects.filter((item) => item.type === 'row').length;
