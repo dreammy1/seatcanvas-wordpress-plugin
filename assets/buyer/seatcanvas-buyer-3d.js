@@ -251,6 +251,38 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
         screen.position.set(0, screenHeight / 2 + 1.35, -d * 0.34 + 0.18);
         stageGroup.add(screen);
 
+        // Flanking line-array speaker towers add recognizable stage-side
+        // structure while remaining proportionate to small chart stages.
+        const speakerCabinetMaterial = new THREE.MeshStandardMaterial({
+          color: "#171b23", roughness: 0.72, metalness: 0.28
+        });
+        const speakerConeMaterial = new THREE.MeshStandardMaterial({
+          color: "#080b10", roughness: 0.88, metalness: 0.08
+        });
+        const towerWidth = Math.max(0.34, Math.min(0.82, w * 0.055));
+        const towerHeight = Math.max(1.8, Math.min(4.6, screenHeight * 0.9 + 1.2));
+        const towerZ = -d * 0.08;
+        [-1, 1].forEach((side) => {
+          const tower = new THREE.Group();
+          tower.position.set(side * (screenWidth * 0.5 + towerWidth * 0.72), towerHeight / 2, towerZ);
+          const cabinet = new THREE.Mesh(
+            new THREE.BoxGeometry(towerWidth, towerHeight, 0.48),
+            speakerCabinetMaterial
+          );
+          tower.add(cabinet);
+          const driverCount = Math.max(3, Math.min(6, Math.round(towerHeight / 0.72)));
+          for (let driverIndex = 0; driverIndex < driverCount; driverIndex += 1) {
+            const driver = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.105, 0.105, 0.035, 12),
+              speakerConeMaterial
+            );
+            driver.rotation.x = Math.PI / 2;
+            driver.position.set(0, -towerHeight * 0.38 + driverIndex * (towerHeight * 0.76 / Math.max(1, driverCount - 1)), 0.255);
+            tower.add(driver);
+          }
+          stageGroup.add(tower);
+        });
+
         const trussY = screenHeight + 2.15;
         const trussZ = -d * 0.24;
         const truss = new THREE.Mesh(
