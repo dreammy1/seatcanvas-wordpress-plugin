@@ -108,6 +108,7 @@ test('published buyer shortcode exposes a safe 2D map and progressively loads 3D
   await expect(buyer).toBeVisible({ timeout: 60_000 });
   await expect(buyer.locator('.scb-brand strong')).toHaveText('Public Buyer Acceptance Venue');
   await expect(buyer.locator('[data-sc-mode-status]')).toHaveText('2D map');
+  await expect(buyer.locator('.scb-map-controls')).toBeVisible();
   await expect(buyer.locator('[data-sc-map-canvas]')).toBeVisible();
   await expect(buyer.locator('[data-sc-floor] option')).toContainText(['All floors', 'Ground floor']);
   await expect(buyer.locator('[data-sc-zone] option')).toContainText(['All zones', 'Main bowl']);
