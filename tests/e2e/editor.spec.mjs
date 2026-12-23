@@ -409,7 +409,7 @@ test('WordPress editor supports section movement, row creation and Structure sel
   const preview = page.locator('#sc-preview-dialog');
   await expect(preview).toBeVisible();
   await expect(page.locator('#sc-preview-canvas')).toBeVisible();
-  await expect(page.locator('#sc-preview-status')).toContainText('2D map');
+  await expect(page.locator('#sc-preview-status')).toContainText('2D buyer map');
   await page.locator('#sc-preview-mode-3d').click();
   await expect.poll(async () => page.locator('#sc-preview-status').textContent(), { timeout: 30_000 }).toMatch(/3D venue|3D preview is unavailable/);
   await page.locator('#sc-preview-mode-2d').click();
