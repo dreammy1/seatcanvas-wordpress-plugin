@@ -120,6 +120,8 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   let pitch = 0.78;
   let distance = maxDimension * 1.38 + 16;
   let viewSeatId = null;
+  const seatEyeHeight = 1.28;
+  let seatViewLookDistance = 20;
   let activeFloorId = null;
   let activeZoneId = null;
   let accessibleOnly = false;
@@ -716,6 +718,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   function resetView() {
     orbitVelocity = { yaw: 0, pitch: 0 };
     viewSeatId = null;
+    seatViewLookDistance = 20;
     focusRing.visible = false;
     seatSpotlight.visible = false;
     ceilingGroup.visible = false;
@@ -755,7 +758,8 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     focusRing.visible = true;
     focusRing.position.copy(world.position).add(new THREE.Vector3(0, 0.1, 0));
 
-    const eye = world.position.clone().add(new THREE.Vector3(0, 1.28, 0));
+    const eye = world.position.clone().add(new THREE.Vector3(0, seatEyeHeight, 0));
+    seatViewLookDistance = 20;
     const seatDirection = world.forward.clone();
     seatDirection.y = 0;
     if (seatDirection.lengthSq() < 0.0001) seatDirection.set(0, 0, -1);
@@ -792,7 +796,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
 
     yaw = Math.atan2(-viewDirection.x, -viewDirection.z);
     pitch = 0;
-    const look = eye.clone().add(viewDirection.multiplyScalar(20));
+    const look = eye.clone().add(viewDirection.multiplyScalar(seatViewLookDistance));
     look.y = Math.max(eye.y + 0.65, look.y);
     const fromEye = camera.position.clone();
     const fromLook = target.clone();
@@ -989,24 +993,45 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
         distance: Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y),
         midpointY: (points[0].y + points[1].y) / 2,
         angle: Math.atan2(points[1].y - points[0].y, points[1].x - points[0].x),
-        yaw
+        yaw,
+        seatLookDistance: seatViewLookDistance,
+        pitch
       };
     }
   });
   renderer.domElement.addEventListener("pointermove", (event) => {
     if (!pointerPositions.has(event.pointerId)) return;
     pointerPositions.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    if (pointerPositions.size >= 2 && pinchStart && !viewSeatId) {
+    if (pointerPositions.size >= 2 && pinchStart) {
       const points = [...pointerPositions.values()];
       const currentDistance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
       const midpointY = (points[0].y + points[1].y) / 2;
-      distance = clamp(startDistance * (pinchStart.distance / Math.max(20, currentDistance)), 6, maxDimension * 3.3 + 25);
-      pitch = clamp(startPitch + (midpointY - pinchStart.midpointY) * 0.003, 0.16, 1.42);
       const angle = Math.atan2(points[1].y - points[0].y, points[1].x - points[0].x);
       const twist = angle - pinchStart.angle;
       const normalizedTwist = Math.abs(twist) > Math.PI ? twist - Math.sign(twist) * Math.PI * 2 : twist;
       yaw = pinchStart.yaw + (Math.abs(normalizedTwist) > Math.PI / 18 ? normalizedTwist : 0);
-      applyCamera();
+
+      if (viewSeatId) {
+        seatViewLookDistance = clamp(
+          pinchStart.seatLookDistance * (pinchStart.distance / Math.max(20, currentDistance)),
+          5,
+          42
+        );
+        pitch = clamp(pinchStart.pitch - (midpointY - pinchStart.midpointY) * 0.003, -1.05, 1.05);
+        const seat = seatWorld.get(viewSeatId);
+        if (seat) {
+          const eye = seat.position.clone().add(new THREE.Vector3(0, seatEyeHeight, 0));
+          const direction = new THREE.Vector3(-Math.sin(yaw), Math.sin(pitch), -Math.cos(yaw)).normalize();
+          const look = eye.clone().add(direction.multiplyScalar(seatViewLookDistance));
+          camera.position.copy(eye);
+          camera.lookAt(look);
+          target.copy(look);
+        }
+      } else {
+        distance = clamp(startDistance * (pinchStart.distance / Math.max(20, currentDistance)), 6, maxDimension * 3.3 + 25);
+        pitch = clamp(startPitch + (midpointY - pinchStart.midpointY) * 0.003, 0.16, 1.42);
+        applyCamera();
+      }
       if (dragOrigin) dragOrigin.moved = true;
       return;
     }
@@ -1017,12 +1042,12 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     if (viewSeatId) {
       const seat = seatWorld.get(viewSeatId);
       if (!seat) return;
-      const lookDistance = 8;
+      const lookDistance = seatViewLookDistance;
       const nextYaw = startYaw - (event.clientX - dragOrigin.x) * 0.004;
       const nextPitch = clamp(startPitch - (event.clientY - dragOrigin.y) * 0.003, -Math.PI / 3, Math.PI / 3);
       yaw = nextYaw;
       pitch = nextPitch;
-      const eye = seat.position.clone().add(new THREE.Vector3(0, 1.15, 0));
+      const eye = seat.position.clone().add(new THREE.Vector3(0, seatEyeHeight, 0));
       const direction = new THREE.Vector3(-Math.sin(yaw), Math.sin(pitch), -Math.cos(yaw)).normalize();
       const look = eye.clone().add(direction.multiplyScalar(lookDistance));
       camera.position.copy(eye);
