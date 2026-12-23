@@ -195,6 +195,8 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   const stageMaterial = new THREE.MeshStandardMaterial({ color: "#4a4039", roughness: 0.72 });
   const aisleMaterial = new THREE.MeshStandardMaterial({ color: "#262d39", roughness: 0.92 });
   const entranceMaterial = new THREE.MeshStandardMaterial({ color: "#9a8058", roughness: 0.76, metalness: 0.12 });
+  const tunnelInteriorMaterial = new THREE.MeshStandardMaterial({ color: "#111722", roughness: 0.98 });
+  const tunnelFloorMaterial = new THREE.MeshStandardMaterial({ color: "#353b45", roughness: 0.94 });
   const wayfindingMaterial = new THREE.MeshStandardMaterial({ color: "#e5b451", roughness: 0.6, metalness: 0.12 });
   const auxiliaryGroups = [];
   model.stageObjects.forEach((item) => {
@@ -247,17 +249,68 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
         group.add(tread);
       }
     } else if (item.type === "entrance") {
+      // A chart-authored entrance becomes a short, open-front concourse tunnel.
+      // Build in local space so the whole portal follows the editor rotation.
       const postHeight = 2.8;
-      const postWidth = Math.max(0.16, Math.min(0.42, w * 0.08));
-      const post = new THREE.BoxGeometry(postWidth, postHeight, 0.38);
+      const openingWidth = Math.max(1.2, w * 0.72);
+      const wallThickness = Math.max(0.18, Math.min(0.42, w * 0.055));
+      const tunnelLength = Math.max(1.2, d * 0.78);
+      const localGroup = new THREE.Group();
+      localGroup.position.set(cx, baseY, cz);
+      localGroup.rotation.y = -Number(g.rotation || 0) * Math.PI / 180;
+
+      const tunnelFloor = new THREE.Mesh(
+        new THREE.BoxGeometry(openingWidth, 0.12, tunnelLength),
+        tunnelFloorMaterial
+      );
+      tunnelFloor.position.set(0, 0.06, -tunnelLength * 0.42);
+      localGroup.add(tunnelFloor);
+
       [-1, 1].forEach((side) => {
-        const pillar = new THREE.Mesh(post, entranceMaterial);
-        pillar.position.set(cx + side * Math.max(0.5, w * 0.38), baseY + postHeight / 2, cz);
-        group.add(pillar);
+        const wall = new THREE.Mesh(
+          new THREE.BoxGeometry(wallThickness, postHeight, tunnelLength),
+          entranceMaterial
+        );
+        wall.position.set(side * (openingWidth / 2 + wallThickness / 2), postHeight / 2, -tunnelLength * 0.42);
+        localGroup.add(wall);
+
+        const pillar = new THREE.Mesh(
+          new THREE.BoxGeometry(wallThickness * 1.35, postHeight + 0.18, 0.48),
+          entranceMaterial
+        );
+        pillar.position.set(side * openingWidth / 2, (postHeight + 0.18) / 2, 0);
+        localGroup.add(pillar);
       });
-      const header = new THREE.Mesh(new THREE.BoxGeometry(Math.max(1, w * 0.9), 0.28, 0.5), entranceMaterial);
-      header.position.set(cx, baseY + postHeight, cz);
-      group.add(header);
+
+      const roof = new THREE.Mesh(
+        new THREE.BoxGeometry(openingWidth + wallThickness * 2, 0.34, tunnelLength),
+        entranceMaterial
+      );
+      roof.position.set(0, postHeight + 0.12, -tunnelLength * 0.42);
+      localGroup.add(roof);
+
+      const darkInterior = new THREE.Mesh(
+        new THREE.BoxGeometry(openingWidth * 0.94, postHeight * 0.88, 0.08),
+        tunnelInteriorMaterial
+      );
+      darkInterior.position.set(0, postHeight * 0.47, -tunnelLength * 0.84);
+      localGroup.add(darkInterior);
+
+      const threshold = new THREE.Mesh(
+        new THREE.BoxGeometry(openingWidth * 0.94, 0.07, 0.34),
+        wayfindingMaterial
+      );
+      threshold.position.set(0, 0.14, -0.18);
+      localGroup.add(threshold);
+
+      const header = new THREE.Mesh(
+        new THREE.BoxGeometry(openingWidth + wallThickness * 2, 0.3, 0.56),
+        entranceMaterial
+      );
+      header.position.set(0, postHeight + 0.28, 0);
+      localGroup.add(header);
+      scene.add(localGroup);
+      group.userData.hasTunnel = true;
     } else if (item.type === "wayfinding") {
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.7, 8), entranceMaterial);
       pole.position.set(cx, baseY + 0.85, cz);
