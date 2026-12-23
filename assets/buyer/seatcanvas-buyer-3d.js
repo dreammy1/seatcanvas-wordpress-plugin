@@ -148,6 +148,50 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   plinth.position.y = -1.55;
   scene.add(plinth);
 
+  // Built-in "Arena Bowl" buyer template, inspired by the supplied SeatCanvas
+  // reference composition. Chart seat IDs and section geometry remain canonical.
+  const buyerTemplate = String(model.chart?.buyer3DTemplate || "arena-bowl");
+  if (buyerTemplate === "arena-bowl") {
+    const shellMaterial = new THREE.MeshStandardMaterial({
+      color: "#514536", roughness: 0.78, metalness: 0.18,
+      side: THREE.DoubleSide
+    });
+    const railMaterial = new THREE.MeshStandardMaterial({
+      color: "#b49a72", roughness: 0.48, metalness: 0.55
+    });
+    const radiusX = worldWidth * 0.62 + 3.5;
+    const radiusZ = worldDepth * 0.62 + 3.5;
+    const railAt = (y, tubeRadius) => {
+      const points = Array.from({ length: 65 }, (_, index) => {
+        const angle = (index / 64) * Math.PI * 2;
+        return new THREE.Vector3(Math.cos(angle) * radiusX, y, Math.sin(angle) * radiusZ);
+      });
+      const curve = new THREE.CatmullRomCurve3(points, true, "catmullrom", 0.15);
+      const rail = new THREE.Mesh(new THREE.TubeGeometry(curve, 160, tubeRadius, 8, true), railMaterial);
+      scene.add(rail);
+    };
+    railAt(0.82, 0.16);
+    railAt(3.65, 0.2);
+    for (let index = 0; index < 48; index += 1) {
+      const angle = (index / 48) * Math.PI * 2;
+      const rib = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.13, 0.2, 3.05, 8),
+        shellMaterial
+      );
+      rib.position.set(Math.cos(angle) * radiusX, 2.15, Math.sin(angle) * radiusZ);
+      rib.rotation.z = Math.cos(angle) * -0.045;
+      rib.rotation.x = Math.sin(angle) * 0.045;
+      scene.add(rib);
+    }
+    const fascia = new THREE.Mesh(
+      new THREE.TorusGeometry(1, 0.12, 8, 160),
+      shellMaterial
+    );
+    fascia.scale.set(radiusX, 1, radiusZ);
+    fascia.position.y = 0.28;
+    scene.add(fascia);
+  }
+
   const stageMaterial = new THREE.MeshStandardMaterial({ color: "#4a4039", roughness: 0.72 });
   const aisleMaterial = new THREE.MeshStandardMaterial({ color: "#262d39", roughness: 0.92 });
   const entranceMaterial = new THREE.MeshStandardMaterial({ color: "#9a8058", roughness: 0.76, metalness: 0.12 });
