@@ -160,6 +160,7 @@ test('published buyer shortcode exposes a safe 2D map and progressively loads 3D
 
   const threeDReady = await buyer.locator('[data-sc-mode-status]').textContent() === '3D live venue';
   if (threeDReady) {
+    await expect(buyer.locator(".scb-map-controls")).toBeHidden();
     await expect(buyer.locator('[data-sc-3d-view]')).toBeVisible();
     await expect(buyer.locator('.scb-3d-caption')).toContainText('Arena Bowl template');
     await expect(buyer.locator('[data-sc-zoom-in]')).toBeVisible();
@@ -201,6 +202,7 @@ test('published buyer shortcode exposes a safe 2D map and progressively loads 3D
     await expect(buyer.locator('[data-sc-map-view]')).toBeVisible();
   }
   await expect(buyer.locator('[data-sc-mode-status]')).toHaveText('2D map');
+  await expect(buyer.locator('.scb-map-controls')).toBeVisible();
   await expect(buyer.locator('[data-sc-map-view]')).toBeVisible();
 
   expect(pageErrors).toEqual([]);
