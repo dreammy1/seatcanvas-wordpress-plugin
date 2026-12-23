@@ -158,6 +158,12 @@ final class Editor_Admin {
 					<div class="sc-library-modal">
 						<header class="sc-library-header"><div><span class="sc-library-eyebrow"><?php esc_html_e( 'SeatCanvas catalog', 'seatcanvas' ); ?></span><h2 id="sc-library-title"><?php esc_html_e( '3D templates library', 'seatcanvas' ); ?></h2><p><?php esc_html_e( 'Insert reusable components into the current chart and edit them on the canvas.', 'seatcanvas' ); ?></p></div><button type="button" class="button" id="sc-library-close" aria-label="<?php esc_attr_e( 'Close templates library', 'seatcanvas' ); ?>">×</button></header>
 						<div class="sc-library-actions"><label for="sc-library-search"><?php esc_html_e( 'Search templates', 'seatcanvas' ); ?></label><input type="search" id="sc-library-search" placeholder="<?php esc_attr_e( 'Search by name or category', 'seatcanvas' ); ?>" /><button type="button" class="button" id="sc-library-save-selection"><?php esc_html_e( 'Save selection to library', 'seatcanvas' ); ?></button><button type="button" class="button" id="sc-library-import"><?php esc_html_e( 'Import library', 'seatcanvas' ); ?></button><input type="file" id="sc-library-file" accept=".json,application/json" hidden /><button type="button" class="button" id="sc-library-export"><?php esc_html_e( 'Export library', 'seatcanvas' ); ?></button></div>
+						<form id="sc-library-save-form" class="sc-library-save-form" hidden>
+							<label for="sc-library-save-name"><?php esc_html_e( 'Template name', 'seatcanvas' ); ?></label>
+							<input id="sc-library-save-name" type="text" maxlength="100" required />
+							<button type="submit" class="button"><?php esc_html_e( 'Save template', 'seatcanvas' ); ?></button>
+							<button type="button" class="button" id="sc-library-save-cancel"><?php esc_html_e( 'Cancel', 'seatcanvas' ); ?></button>
+						</form>
 						<p id="sc-library-status" class="sc-library-status" role="status" aria-live="polite"></p>
 						<div id="sc-library-catalog" class="sc-library-catalog"></div>
 					</div>

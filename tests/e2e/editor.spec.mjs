@@ -523,14 +523,14 @@ test('template library inserts editable components and exchanges a shared librar
   const url=new URL('/wp-admin/admin.php?page=seatcanvas-editor',playground.serverUrl);
   await page.goto(url.href);
   await page.waitForFunction(()=>Boolean(window.SeatCanvasLibrary&&window.SeatCanvasEditorConfig?.nonce));
-  const chartId=await page.evaluate(async()=>{
-    const {apiRoot,nonce}=window.SeatCanvasEditorConfig;
-    const document=window.SeatCanvasTemplates.buildTemplate('blank',{title:'Library acceptance'});
-    const response=await fetch(apiRoot+'charts',{method:'POST',headers:{'Content-Type':'application/json','X-WP-Nonce':nonce},body:JSON.stringify({title:'Library acceptance',document})});
-    const data=await response.json();if(!response.ok)throw Error(data.message);return data.id;
-  });
-  url.searchParams.set('chart_id',String(chartId));await page.goto(url.href);
+  await page.locator('#sc-new-chart').click();
+  await expect(page.locator('#sc-import-dialog')).toBeVisible();
+  await page.locator('#sc-import-title-input').fill('Library acceptance');
+  await page.locator('#sc-import-template').selectOption('blank');
+  await page.locator('#sc-import-submit').click();
+  await expect(page.locator('#sc-import-dialog')).toBeHidden();
   await expect(page.locator('#sc-save-state')).toContainText('Draft loaded',{timeout:60_000});
+  const chartId=Number(await page.locator('#sc-chart-select').inputValue());
   await page.locator('#sc-library-open').click();
   await expect(page.locator('#sc-library-dialog')).toBeVisible();
   await page.screenshot({path:'test-results/template-library.png'});
@@ -544,8 +544,9 @@ test('template library inserts editable components and exchanges a shared librar
   expect(doc.objects.filter(o=>o.type==='seat')).toHaveLength(96);
   await page.locator('#sc-library-open').click();
   await page.locator('#sc-library-search').fill('');
-  page.once('dialog',dialog=>dialog.accept('Saved seating section'));
   await page.locator('#sc-library-save-selection').click();
+  await page.locator('#sc-library-save-name').fill('Saved seating section');
+  await page.locator('#sc-library-save-form button[type=submit]').click();
   await expect(page.locator('#sc-library-status')).toContainText('Saved Saved seating section',{timeout:60_000});
   const downloadPromise=page.waitForEvent('download');await page.locator('#sc-library-export').click();
   const download=await downloadPromise;expect(download.suggestedFilename()).toBe('seatcanvas-template-library.json');

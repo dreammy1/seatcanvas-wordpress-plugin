@@ -504,3 +504,6 @@
 #seatcanvas-editor .sc-library-card small{color:#a9b7ca;font-size:11px;line-height:1.35;flex:1}
 #seatcanvas-editor .sc-library-card .button{align-self:flex-start;min-height:26px;line-height:24px;padding:0 10px}
 @media(max-width:600px){#seatcanvas-editor .sc-library-overlay{padding:8px}#seatcanvas-editor .sc-library-header,#seatcanvas-editor .sc-library-actions{padding-left:12px;padding-right:12px}#seatcanvas-editor .sc-library-catalog{padding-left:12px;padding-right:12px}#seatcanvas-editor .sc-library-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#seatcanvas-editor .sc-library-save-form[hidden]{display:none!important}
+#seatcanvas-editor .sc-library-save-form{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 26px;color:#dce6f5}
+#seatcanvas-editor .sc-library-save-form input{background:#101722;color:#fff;border:1px solid #43516a;border-radius:6px}

@@ -981,7 +981,7 @@ canvas.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','A
 async function save(){if(!S.dirty||S.saving||!S.id||S.conflict)return;S.saving=true;status('Saving…');try{const r=await api('charts/'+S.id+'/draft',{method:'POST',body:JSON.stringify({title:$('sc-chart-title').value,document:S.doc,expected_draft_revision_id:S.rev})});S.rev=r.revision_id;S.dirty=false;status('All changes saved','saved')}catch(e){if(e.status===409){S.conflict=true;status('Save conflict','error');notice(cfg.strings?.conflict||'Reload the latest draft.',true)}else{status('Save failed','error');notice(e.message,true)}}finally{S.saving=false}}
 async function load(id){if(!id)return;try{status('Loading…');const d=await api('charts/'+id);S.id=+id;S.rev=+(d.draft?.revision_id||0);S.doc=copy(d.draft?.document||d.published?.document||{schema_version:1,chart:{title:d.chart.title,unit:'px',width:1600,height:1000},floors:[],zones:[],sections:[],objects:[],metadata:{}});S.floor=S.doc.floors[0]?.id||null;S.selected=null;S.selectedIds=[];S.structureFocusId=S.floor;S.structureDirty=true;S.structureSelectionSignature='';S.structureFloorSnapshot=null;S.undo=[];S.redo=[];S.dirty=false;S.conflict=false;$('sc-chart-title').value=d.chart.title;status('Draft loaded','saved');fit();historyButtons()}catch(e){status('Load failed','error');notice(e.message,true)}}
 async function loadList(){try{const a=await api('charts'),sel=$('sc-chart-select');sel.innerHTML='';a.forEach(c=>{const o=document.createElement('option');o.value=c.id;o.textContent=c.title+' ('+c.status+')';sel.append(o)});const q=new URLSearchParams(location.search).get('chart_id'),id=q&&a.some(x=>String(x.id)===q)?q:(a[0]?.id||'');if(id){sel.value=id;await load(id)}else{const o=document.createElement('option');o.value='';o.textContent='No charts yet';sel.append(o);status('Create a chart to begin')}}catch(e){notice(e.message,true)}}
-async function createChart(){const title=prompt('Chart title','New venue');if(!title)return;try{const doc={schema_version:1,chart:{title,unit:'px',width:1600,height:1000},floors:[],zones:[],sections:[],objects:[],metadata:{}};const r=await api('charts',{method:'POST',body:JSON.stringify({title,document:doc})});await loadList();$('sc-chart-select').value=r.id;await load(r.id)}catch(e){notice(e.message,true)}}
+
 async function publish(){if(S.dirty)await save();if(S.dirty||S.conflict)return;const validation=validateChart(),issues=validation.errors;if(issues.length){notice(issues.slice(0,6).join(' ')+(issues.length>6?' And '+(issues.length-6)+' more issue(s).':''),true);return}if(validation.warnings.length&&!confirm(validation.warnings.length+' warning(s) remain. Publish anyway?'))return;if(!confirm('Publish this chart as an immutable revision?'))return;try{await api('charts/'+S.id+'/publish',{method:'POST',body:'{}'});status('Published','saved');notice('Published revision created.')}catch(e){notice(e.message,true)}}
 function undo(){if(!S.undo.length)return;S.redo.push(copy(S.doc));S.doc=S.undo.pop();S.selected=null;S.selectedIds=[];historyButtons();dirty()}function redo(){if(!S.redo.length)return;S.undo.push(copy(S.doc));S.doc=S.redo.pop();S.selected=null;S.selectedIds=[];historyButtons();dirty()}
 
@@ -1227,7 +1227,7 @@ function renderCatalog(){
  items.forEach(t=>{const card=document.createElement('article');card.className='sc-library-card';const title=document.createElement('strong'),desc=document.createElement('small'),apply=document.createElement('button');title.textContent=t.name;desc.textContent=t.description||'Saved component';apply.type='button';apply.className='button';apply.textContent='Apply';apply.setAttribute('aria-label','Apply '+t.name);apply.onclick=()=>applyTemplate(t);card.append(thumbnail(documentFor(t)),title,desc,apply);grid.append(card)});catalog.append(section)});
  if(!entries.length)catalog.textContent='No templates match your search.';
 }
-function close(){dialog.hidden=true;if(lastFocus?.isConnected)lastFocus.focus();lastFocus=null}
+function close(){dialog.hidden=true;const form=$('sc-library-save-form');if(form)form.hidden=true;if(lastFocus?.isConnected)lastFocus.focus();lastFocus=null}
 async function open(){lastFocus=document.activeElement;dialog.hidden=false;search.value='';renderCatalog();search.focus();
  if(loaded||busy)return;busy=true;statusText('Loading shared library…');
  try{const result=await api('template-library');stored=result.templates||[];loaded=true;renderCatalog();statusText('')}catch(e){statusText('Shared library could not load. '+e.message)}finally{busy=false}}
@@ -1254,13 +1254,18 @@ dialog.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.
  if(e.shiftKey&&document.activeElement===focus[0]){e.preventDefault();focus.at(-1)?.focus()}
  else if(!e.shiftKey&&document.activeElement===focus.at(-1)){e.preventDefault();focus[0]?.focus()}
 }});
-$('sc-library-save-selection').onclick=async()=>{
+const saveForm=$('sc-library-save-form'),saveName=$('sc-library-save-name');
+$('sc-library-save-selection').onclick=()=>{
  if(!S.doc||!(S.selectedIds.length||S.selected)){statusText('Select a component on the canvas first, then open the library.');return}
- const name=window.prompt('Name for this reusable component:','My component')?.trim().slice(0,100);if(!name)return;
+ saveForm.hidden=false;saveName.value='My component';saveName.focus();statusText('');
+};
+$('sc-library-save-cancel').onclick=()=>{saveForm.hidden=true;launch.focus();$('sc-library-save-selection').focus()};
+saveForm.onsubmit=async e=>{
+ e.preventDefault();const name=saveName.value.trim().slice(0,100);if(!name){saveName.focus();return}
  try{const doc=library.extract(S.doc,S.selectedIds.length?S.selectedIds:[S.selected],name,uuid);
  const item={id:'custom-'+uuid(),name,category:'My templates',description:'Saved from the editor',document:doc};
- statusText('Saving component…');await saveTemplates([item]);statusText('Saved '+name+'.');
- }catch(e){statusText(e.message)}
+ statusText('Saving component…');await saveTemplates([item]);saveForm.hidden=true;statusText('Saved '+name+'.');
+ }catch(error){statusText(error.message)}
 };
 $('sc-library-import').onclick=()=>$('sc-library-file').click();
 $('sc-library-file').onchange=async e=>{
