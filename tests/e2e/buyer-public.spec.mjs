@@ -83,6 +83,9 @@ test('published buyer shortcode exposes a safe 2D map and progressively loads 3D
     if (publicPayload.chart.chart.title !== 'Public Buyer Acceptance Venue') {
       throw new Error('Public chart title did not match the published revision.');
     }
+    if (publicPayload.chart.metadata?.buyer3DTemplate !== 'arena-bowl') {
+      throw new Error('The public chart projection did not retain the allow-listed buyer 3D template.');
+    }
 
     const pageResponse = await fetch('/wp-json/wp/v2/pages', {
       method: 'POST', headers,
