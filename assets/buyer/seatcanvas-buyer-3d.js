@@ -224,6 +224,28 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       edge.position.set(cx - w * 0.46, baseY + 0.12, cz);
       edge.rotation.y = -Number(g.rotation || 0) * Math.PI / 180;
       group.add(edge);
+
+      // Model the aisle as a shallow run of visible treads rather than a
+      // featureless ramp. Treads follow the aisle's own rotation and preserve
+      // the chart-authored aisle footprint.
+      const stepCount = Math.max(3, Math.min(18, Math.round(d / 0.72)));
+      const treadDepth = d / stepCount;
+      const treadHeight = Math.min(0.16, Math.max(0.07, d * 0.018));
+      const rotation = -Number(g.rotation || 0) * Math.PI / 180;
+      for (let step = 0; step < stepCount; step += 1) {
+        const localZ = -d / 2 + treadDepth * (step + 0.5);
+        const tread = new THREE.Mesh(
+          new THREE.BoxGeometry(Math.max(0.3, w * 0.88), treadHeight, Math.max(0.12, treadDepth * 0.72)),
+          entranceMaterial
+        );
+        tread.position.set(
+          cx + Math.sin(rotation) * localZ,
+          baseY + 0.13 + step * treadHeight * 0.34,
+          cz + Math.cos(rotation) * localZ
+        );
+        tread.rotation.y = rotation;
+        group.add(tread);
+      }
     } else if (item.type === "entrance") {
       const postHeight = 2.8;
       const postWidth = Math.max(0.16, Math.min(0.42, w * 0.08));
