@@ -1,6 +1,6 @@
 
 import * as THREE from "./vendor/three.module.js";
-import { seatWorldPoint } from "./seatcanvas-buyer-core.mjs";
+import { seatWorldPoint } from "./seatcanvas-buyer-core.js";
 
 const SELECTED_COLOR = "#ffc247";
 const SEAT_DARK = "#343c4c";

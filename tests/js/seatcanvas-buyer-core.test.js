@@ -29,7 +29,7 @@ const fixture = {
 };
 
 test("buyer model preserves canonical seat IDs and ignores hidden seats", async () => {
-  const core = await import("../../assets/buyer/seatcanvas-buyer-core.mjs");
+  const core = await import("../../assets/buyer/seatcanvas-buyer-core.js");
   const model = core.buildBuyerModel(fixture);
   assert.deepEqual(model.seats.map((seat) => seat.id), ["seat-uuid-1", "seat-uuid-2"]);
   assert.equal(model.seats[0].rowLabel, "A");
@@ -41,7 +41,7 @@ test("buyer model preserves canonical seat IDs and ignores hidden seats", async 
 });
 
 test("buyer labels and category colors are deterministic for one chart", async () => {
-  const core = await import("../../assets/buyer/seatcanvas-buyer-core.mjs");
+  const core = await import("../../assets/buyer/seatcanvas-buyer-core.js");
   const model = core.buildBuyerModel(fixture);
   assert.equal(core.getSeatLabel(model.seats[0]), "North Stand · Row A · Seat 01");
   assert.equal(model.seats[0].color, model.seats[1].color);
@@ -49,7 +49,7 @@ test("buyer labels and category colors are deterministic for one chart", async (
 });
 
 test("section bounds support rectangle and polygon geometry", async () => {
-  const core = await import("../../assets/buyer/seatcanvas-buyer-core.mjs");
+  const core = await import("../../assets/buyer/seatcanvas-buyer-core.js");
   assert.deepEqual(core.sectionBounds({ geometry: { x: 2, y: 4, width: 8, height: 10 } }), {
     minX: 2, maxX: 10, minY: 4, maxY: 14
   });
@@ -59,7 +59,7 @@ test("section bounds support rectangle and polygon geometry", async () => {
 });
 
 test("3D position applies tier, front elevation and section slope without changing seat ID", async () => {
-  const core = await import("../../assets/buyer/seatcanvas-buyer-core.mjs");
+  const core = await import("../../assets/buyer/seatcanvas-buyer-core.js");
   const model = core.buildBuyerModel(fixture);
   const point = core.seatWorldPoint(model.seats[0], model);
   assert.equal(point.x, -26);
@@ -69,7 +69,7 @@ test("3D position applies tier, front elevation and section slope without changi
 });
 
 test("buyer model indexes enriched sections and floor elevations", async () => {
-  const core = await import("../../assets/buyer/seatcanvas-buyer-core.mjs");
+  const core = await import("../../assets/buyer/seatcanvas-buyer-core.js");
   const document = structuredClone(fixture);
   document.floors[0].elevation = 2.5;
   const model = core.buildBuyerModel(document);
@@ -80,7 +80,7 @@ test("buyer model indexes enriched sections and floor elevations", async () => {
 });
 
 test("buyer category legend uses safe names and colors without exposing base prices", async () => {
-  const core = await import("../../assets/buyer/seatcanvas-buyer-core.mjs");
+  const core = await import("../../assets/buyer/seatcanvas-buyer-core.js");
   const model = core.buildBuyerModel(fixture);
   assert.equal(model.categories[0].name, "Upper Tier");
   assert.equal(model.categories[0].color, "#248A5D");

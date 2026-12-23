@@ -372,6 +372,10 @@ test('WordPress editor supports section movement, row creation and Structure sel
     return document.objects.filter((item) => item.type === 'row').length;
   }, { timeout: 30_000, intervals: [500, 1000, 1500] }).toBe(1);
 
+  // Deleting a selected duplicate should keep the remaining sibling row visible in its section.
+  await expect(rowNode).toBeVisible();
+  await expect(rowNode).toHaveAttribute('aria-selected', 'true');
+
   // Deleting the original row leaves the section empty so its automatic fill action can be exercised.
   await rowNode.click();
   page.once('dialog', (dialog) => dialog.accept());
@@ -382,7 +386,12 @@ test('WordPress editor supports section movement, row creation and Structure sel
   }, { timeout: 30_000, intervals: [500, 1000, 1500] }).toBe(0);
   await sectionNode.click();
   await expect(page.locator('#sc-selection-type')).toHaveText('Section');
-  await page.locator('#sc-inspector-fields button').filter({ hasText: 'Fill section with rows' }).click();
+  await page.locator('#sc-inspector-fields button').filter({ hasText: 'Fill / plan seats' }).click();
+  const fillDialog = page.locator('#sc-fill-dialog');
+  await expect(fillDialog).toBeVisible();
+  await expect(page.locator('#sc-fill-submit')).toBeEnabled();
+  await page.locator('#sc-fill-submit').click();
+  await expect(fillDialog).toBeHidden();
   await expect.poll(async () => {
     const document = await getDraftDocument(page, chartId);
     return document.objects.filter((item) => item.type === 'row').length;
@@ -400,7 +409,7 @@ test('WordPress editor supports section movement, row creation and Structure sel
   const preview = page.locator('#sc-preview-dialog');
   await expect(preview).toBeVisible();
   await expect(page.locator('#sc-preview-canvas')).toBeVisible();
-  await expect(page.locator('#sc-preview-status')).toContainText('2D map');
+  await expect(page.locator('#sc-preview-status')).toContainText('2D buyer map');
   await page.locator('#sc-preview-mode-3d').click();
   await expect.poll(async () => page.locator('#sc-preview-status').textContent(), { timeout: 30_000 }).toMatch(/3D venue|3D preview is unavailable/);
   await page.locator('#sc-preview-mode-2d').click();

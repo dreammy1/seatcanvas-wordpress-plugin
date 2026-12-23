@@ -33,7 +33,7 @@ final class Buyer_Public {
 		}
 
 		wp_enqueue_style( 'seatcanvas-buyer', SEATCANVAS_URL . 'assets/buyer/seatcanvas-buyer.css', array(), SEATCANVAS_VERSION );
-		wp_enqueue_script( 'seatcanvas-buyer', SEATCANVAS_URL . 'assets/buyer/seatcanvas-buyer.mjs', array(), SEATCANVAS_VERSION, true );
+		wp_enqueue_script( 'seatcanvas-buyer', SEATCANVAS_URL . 'assets/buyer/seatcanvas-buyer.js', array(), SEATCANVAS_VERSION, true );
 		$venue_title = isset( $chart->title ) ? $chart->title : __( 'Venue', 'seatcanvas' );
 		$instance_id = function_exists( 'wp_unique_id' ) ? wp_unique_id( 'seatcanvas-buyer-' ) : 'seatcanvas-buyer-' . $chart_id . '-' . wp_rand( 1000, 9999 );
 		$api_url = rest_url( 'seatcanvas/v1/public/charts/' . $chart_id );

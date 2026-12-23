@@ -1,0 +1,81 @@
+name: Build SC-16 installable SeatCanvas ZIP
+
+on:
+  push:
+    branches:
+      - feature/sc-16-browser-acceptance-stabilization
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Assemble and verify SC-16 WordPress plugin ZIP
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out SC-16 source
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+
+      - name: Assemble installable plugin directory
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist/seatcanvas/assets
+          cp seatcanvas.php dist/seatcanvas/
+          cp -R includes dist/seatcanvas/
+          cp -R assets/editor assets/buyer dist/seatcanvas/assets/
+          printf 'SeatCanvas version: 0.1.7\\nSource commit: %s\\n' "$GITHUB_SHA" > dist/seatcanvas/BUILD.txt
+          test -f dist/seatcanvas/seatcanvas.php
+          test -f dist/seatcanvas/includes/class-seatcanvas.php
+          test -f dist/seatcanvas/includes/class-seatcanvas-editor-admin.php
+          test -f dist/seatcanvas/assets/editor/seatcanvas-editor.js
+          test -f dist/seatcanvas/assets/editor/seatcanvas-interaction.js
+          test -f dist/seatcanvas/assets/editor/seatcanvas-structure.js
+          test -f dist/seatcanvas/assets/editor/seatcanvas-seating.js
+          test -f dist/seatcanvas/assets/editor/seatcanvas-templates.js
+          test -f dist/seatcanvas/assets/buyer/seatcanvas-buyer.js
+          test -f dist/seatcanvas/assets/buyer/seatcanvas-buyer-core.js
+          test -f dist/seatcanvas/assets/buyer/seatcanvas-buyer-3d.js
+          test -f dist/seatcanvas/assets/buyer/vendor/three.module.js
+          if find dist/seatcanvas/assets/buyer -name '*.mjs' -print -quit | grep -q .; then
+            echo "Unexpected legacy .mjs buyer module remains in the package."
+            exit 1
+          fi
+          find dist/seatcanvas -type f -print | sort
+
+      - name: Validate packaged PHP and JavaScript syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          find dist/seatcanvas -name '*.php' -print0 | xargs -0 -n1 php -l
+          node --check dist/seatcanvas/assets/editor/seatcanvas-editor.js
+          node --check dist/seatcanvas/assets/editor/seatcanvas-interaction.js
+          node --check dist/seatcanvas/assets/editor/seatcanvas-structure.js
+          node --check dist/seatcanvas/assets/editor/seatcanvas-seating.js
+          node --check dist/seatcanvas/assets/editor/seatcanvas-templates.js
+          node --check dist/seatcanvas/assets/buyer/seatcanvas-buyer.js
+          node --check dist/seatcanvas/assets/buyer/seatcanvas-buyer-core.js
+          node --check dist/seatcanvas/assets/buyer/seatcanvas-buyer-3d.js
+
+      - name: Create and verify installable ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          zip -qr seatcanvas-wordpress-plugin-sc16.zip seatcanvas
+          unzip -t seatcanvas-wordpress-plugin-sc16.zip
+          unzip -l seatcanvas-wordpress-plugin-sc16.zip
+
+      - name: Upload installable plugin ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: seatcanvas-wordpress-plugin-sc16
+          path: dist/seatcanvas-wordpress-plugin-sc16.zip
+          if-no-files-found: error
+          retention-days: 7
