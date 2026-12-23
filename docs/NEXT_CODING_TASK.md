@@ -2,7 +2,7 @@
 
 **Current branch:** `feature/sc-16-browser-acceptance-stabilization`, based on `feature/premium-editor-buyer-ui`.
 
-**Current state:** SC-14 editor/buyer visual shell, bulk seat-planning helpers, and SC-15 buyer module MIME-type fix are implemented on the premium branch. SC-16 addresses the confirmed Structure-tree context regression after deleting a selected object and adds an E2E regression assertion. Wait for SC-16 GitHub Actions to finish before treating this branch as validated.
+**Current state:** SC-14 editor/buyer visual shell, bulk seat-planning helpers, and SC-15 buyer module MIME-type fix are implemented on the premium branch. SC-16 addresses the Structure-tree context regression after deletion, adds an E2E regression assertion, corrects the stale `.mjs` syntax-check paths left by SC-15, and adds a package workflow for plugin version 0.1.7. Wait for the latest SC-16 GitHub Actions runs to finish before treating this branch as validated.
 
 ## SC-17 priorities
 
