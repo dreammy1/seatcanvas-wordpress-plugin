@@ -50,7 +50,12 @@ test('published buyer shortcode exposes a safe 2D map and progressively loads 3D
         zone_id: '22222222-2222-4222-8222-222222222222',
         geometry: { x: 120, y: 120, width: 1000, height: 650, rotation: 0 },
       }],
-      objects: [],
+      objects: [
+        { id: '44444444-4444-4444-8444-444444444444', type: 'row', label: 'A', section_id: id, floor_id: '11111111-1111-4111-8111-111111111111', zone_id: '22222222-2222-4222-8222-222222222222', geometry: { x: 300, y: 360, width: 620, height: 40 } },
+        { id: '55555555-5555-4555-8555-555555555551', type: 'seat', label: '1', seat_number: '1', row_id: '44444444-4444-4444-8444-444444444444', section_id: id, category_id: 'standard', geometry: { x: 320, y: 365, width: 24, height: 24 } },
+        { id: '55555555-5555-4555-8555-555555555552', type: 'seat', label: '2', seat_number: '2', row_id: '44444444-4444-4444-8444-444444444444', section_id: id, category_id: 'standard', geometry: { x: 390, y: 365, width: 24, height: 24 } },
+        { id: '55555555-5555-4555-8555-555555555553', type: 'seat', label: '3', seat_number: '3', row_id: '44444444-4444-4444-8444-444444444444', section_id: id, category_id: 'standard', geometry: { x: 460, y: 365, width: 24, height: 24 } },
+      ],
       metadata: { categories: [{ id: 'standard', name: 'Standard', color: '#536DFE', sort_order: 1 }] },
     };
     const headers = { 'Content-Type': 'application/json', 'X-WP-Nonce': config.nonce };
@@ -103,7 +108,19 @@ test('published buyer shortcode exposes a safe 2D map and progressively loads 3D
   await expect(buyer.locator('[data-sc-floor] option')).toContainText(['All floors', 'Ground floor']);
   await expect(buyer.locator('[data-sc-zone] option')).toContainText(['All zones', 'Main bowl']);
   await expect(buyer.locator('[data-sc-categories]')).toContainText('Standard');
+  await expect(buyer.locator('[data-sc-seat-list]')).toContainText('Section A');
+  await expect(buyer.locator('[data-sc-map-zoom-in]')).toBeVisible();
+  await expect(buyer.locator('[data-sc-map-zoom-out]')).toBeVisible();
+  await expect(buyer.locator('[data-sc-fullscreen]')).toBeVisible();
   await expect(buyer.locator('.scb-muted')).toContainText('Live prices and availability are not connected');
+
+  // A real published seat can be inspected and added to the selected-seat tray.
+  await buyer.locator('.scb-seat-list-item').first().click();
+  await expect(buyer.locator('[data-sc-detail]')).toBeVisible();
+  await expect(buyer.locator('[data-sc-detail-seat]')).toHaveText('1');
+  await buyer.locator('[data-sc-add-seat]').click();
+  await expect(buyer.locator('[data-sc-selected-count]')).toHaveText('1 selected');
+  await expect(buyer.locator('[data-sc-selected-list]')).toContainText('Seat 1');
 
   const mapBox = await buyer.locator('[data-sc-map-canvas]').boundingBox();
   expect(mapBox?.width).toBeGreaterThan(100);
