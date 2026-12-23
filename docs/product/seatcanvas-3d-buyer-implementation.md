@@ -127,3 +127,8 @@ The view-from-seat camera now uses a slightly higher seated-eye position and a l
 
 
 The Arena Bowl stage also includes paired side-mounted line-array speaker towers. Each tower scales within bounded dimensions based on the chart-authored stage footprint and uses simple front-facing driver details. These are procedural visual elements, not acoustics simulation or venue-specific speaker placement.
+
+
+### Eye-level camera touch gestures
+
+Seat-view camera controls now share one eye-height and look-distance state across mouse/touch interactions. A one-finger drag (or mouse drag) pans the buyer's gaze around the selected seat. Two-finger pinch adjusts the look distance, vertical midpoint movement adjusts pitch, and finger twist adjusts yaw. Pinch zoom is clamped to a bounded range to avoid an unusable near/far view. The orbit overview retains its existing two-finger zoom, pitch and twist behavior. Returning to the venue overview resets the seat-view look distance. These controls are client-side camera behavior only and do not affect seat selection or chart geometry.
