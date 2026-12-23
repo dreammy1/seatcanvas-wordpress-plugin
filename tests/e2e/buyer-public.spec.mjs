@@ -181,7 +181,7 @@ test('published buyer shortcode exposes a safe 2D map and progressively loads 3D
     await threeDCanvas.focus();
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowUp');
-    await page.keyboard.press('+');
+    await page.keyboard.press('Shift+=');
     await page.keyboard.press('-');
     await page.keyboard.press('Escape');
     await expect(buyer.locator('[data-sc-view-here]')).toBeHidden();
