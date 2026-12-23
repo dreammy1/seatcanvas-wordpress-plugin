@@ -719,16 +719,52 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     viewSeatId = seatId;
     ceilingGroup.visible = true;
     seatSpotlight.visible = true;
-    seatSpotlight.position.copy(world.position).add(new THREE.Vector3(0, 3.8, 0));
-    yaw = Math.atan2(-world.forward.x, -world.forward.z);
-    pitch = 0;
+    seatSpotlight.position.copy(world.position).add(new THREE.Vector3(0, 4.2, 0));
     focusRing.visible = true;
     focusRing.position.copy(world.position).add(new THREE.Vector3(0, 0.1, 0));
-    const eye = world.position.clone().add(new THREE.Vector3(0, 1.15, 0));
-    const look = eye.clone().add(world.forward.clone().multiplyScalar(8));
+
+    const eye = world.position.clone().add(new THREE.Vector3(0, 1.28, 0));
+    const seatDirection = world.forward.clone();
+    seatDirection.y = 0;
+    if (seatDirection.lengthSq() < 0.0001) seatDirection.set(0, 0, -1);
+    seatDirection.normalize();
+
+    // When a stage exists, bias the buyer's eye-level composition toward it.
+    // Keep a portion of the seat's authored forward vector so unusual layouts
+    // and side-facing seats retain their intended orientation.
+    let viewDirection = seatDirection.clone();
+    const stageTargets = (model.stageObjects || [])
+      .filter((item) => item.type === "stage")
+      .map((item) => {
+        const geometry = item.geometry || {};
+        const width = Math.max(1, Number(geometry.width || 40));
+        const depth = Math.max(1, Number(geometry.height || 20));
+        return new THREE.Vector3(
+          (Number(geometry.x || 0) + width / 2 - centerX) * scale,
+          sectionElevation(model.sectionById?.get(String(item.section_id))) + 2.2,
+          -(Number(geometry.y || 0) + depth / 2 - centerY) * scale
+        );
+      });
+    if (stageTargets.length) {
+      const stageTarget = stageTargets.reduce((nearest, candidate) =>
+        candidate.distanceToSquared(eye) < nearest.distanceToSquared(eye) ? candidate : nearest
+      );
+      const stageDirection = stageTarget.clone().sub(eye);
+      stageDirection.y = 0.12;
+      if (stageDirection.lengthSq() > 0.0001) {
+        stageDirection.normalize();
+        viewDirection = seatDirection.multiplyScalar(0.42)
+          .add(stageDirection.multiplyScalar(0.58)).normalize();
+      }
+    }
+
+    yaw = Math.atan2(-viewDirection.x, -viewDirection.z);
+    pitch = 0;
+    const look = eye.clone().add(viewDirection.multiplyScalar(20));
+    look.y = Math.max(eye.y + 0.65, look.y);
     const fromEye = camera.position.clone();
     const fromLook = target.clone();
-    const duration = reducedMotion ? 1 : 300;
+    const duration = reducedMotion ? 1 : 620;
     const startedAt = performance.now();
     const token = ++cameraAnimationToken;
     const transition = (now) => {
