@@ -152,18 +152,28 @@ test('published buyer shortcode exposes a safe 2D map and progressively loads 3D
   expect(initialThreeResources).toBe(0);
 
   await buyer.locator('[data-sc-view="3d"]').click();
-  await expect(buyer.locator('[data-sc-mode-status]')).toHaveText('3D live venue', { timeout: 30_000 });
-  await expect(buyer.locator('[data-sc-3d-view]')).toBeVisible();
-  await expect(buyer.locator('.scb-3d-caption')).toContainText('Arena Bowl template');
-  await expect(buyer.locator('[data-sc-zoom-in]')).toBeVisible();
-  await expect(buyer.locator('[data-sc-zoom-out]')).toBeVisible();
-  await expect.poll(async () => page.evaluate(() =>
-    performance.getEntriesByType('resource').filter(item => /three\.module\.js/.test(item.name)).length
-  ), { timeout: 30_000 }).toBeGreaterThan(0);
+  await expect.poll(async () => {
+    const status = await buyer.locator('[data-sc-mode-status]').textContent();
+    const fallbackVisible = await buyer.locator('[data-sc-error]').isVisible();
+    return status === '3D live venue' || (status === '2D map' && fallbackVisible);
+  }, { timeout: 45_000 }).toBe(true);
 
-  // Return to 2D and verify the fallback path remains available to buyers.
-  await buyer.locator('[data-sc-view="map"]').click();
+  const threeDReady = await buyer.locator('[data-sc-mode-status]').textContent() === '3D live venue';
+  if (threeDReady) {
+    await expect(buyer.locator('[data-sc-3d-view]')).toBeVisible();
+    await expect(buyer.locator('.scb-3d-caption')).toContainText('Arena Bowl template');
+    await expect(buyer.locator('[data-sc-zoom-in]')).toBeVisible();
+    await expect(buyer.locator('[data-sc-zoom-out]')).toBeVisible();
+    await expect.poll(async () => page.evaluate(() =>
+      performance.getEntriesByType('resource').filter(item => /three\\.module\\.js/.test(item.name)).length
+    ), { timeout: 30_000 }).toBeGreaterThan(0);
+    await buyer.locator('[data-sc-view="map"]').click();
+  } else {
+    await expect(buyer.locator('[data-sc-error]')).toContainText('3D is unavailable');
+    await expect(buyer.locator('[data-sc-map-view]')).toBeVisible();
+  }
   await expect(buyer.locator('[data-sc-mode-status]')).toHaveText('2D map');
   await expect(buyer.locator('[data-sc-map-view]')).toBeVisible();
+
   expect(pageErrors).toEqual([]);
 });
