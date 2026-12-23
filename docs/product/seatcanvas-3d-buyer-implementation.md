@@ -41,7 +41,7 @@ The intended visual target is the same *type* of buyer experience shown in the s
 | Initial load | 2D Canvas renderer first; Three.js r188 module imported only after the buyer clicks 3D. Three.js modules and MIT license are stored locally in the plugin. |
 | 2D map | Section outlines, category colors, screen-sized seat targets, pan/zoom, visible +/−/fit controls, floor/zone filters and selection highlights. |
 | 3D scene | Built-in **Arena Bowl** template: dark floating plinth, elliptical outer fascia/rail rings and structural ribs, chart-shaped raised section surfaces, category-tinted 3D chair meshes using `InstancedMesh`, stage/shape primitives, section and row badges, lighting and warm overhead fixtures for seat-view mode. The chart may override the preset with `chart.buyer3DTemplate`; the default is `arena-bowl`. |
-| Camera | Mouse orbit, shift/right-button pan, touch one-finger orbit, two-finger pinch zoom/twist/pitch, wheel zoom, reset, section/floor focus and eye-level view-from-seat. |
+| Camera | Mouse orbit with damped release inertia, shift/right-button pan, touch one-finger orbit, two-finger pinch zoom/twist/pitch, wheel zoom, reset, section/floor focus and eye-level view-from-seat. |
 | Buyer HUD | Map/3D switch, floor/zone controls, editor-defined category name/color legend (without base prices), accessible-seat filter, seat detail card, View from here, cancel/add/remove seat, selected-seat sidebar and previous/next seat controls. |
 | Accessibility | Native controls, an expandable searchable seat-button list, aria labels/status and visible focus styles. |
 | Fallback | A failed WebGL initialization or lost WebGL context returns the buyer to 2D and reports the fallback. |
