@@ -3,6 +3,7 @@
 - Date: 2026-12-24
 - Branch: `fix/editor-validation-metadata`
 - Source commit: `478b2e532f0bba42ca0dd55c0a037f2fcc2c70e0`
+- Pull request: https://github.com/dreammy1/seatcanvas-wordpress-plugin/pull/24
 - Plugin version: 0.1.10
 - Environment: PHP 8.3, WordPress Playground with latest WordPress and Chromium. Hosted WordPress staging was updated and checked in the browser. No physical device or screen reader was tested.
 
@@ -28,11 +29,16 @@
 | Command or test | Result | Notes |
 |---|---|---|
 | PHP lint on includes, tests and bootstrap | Pass | PHP 8.3 |
-| `node --check` on changed JavaScript | Pass | Editor and buyer renderer |
-| `npm.cmd run test:unit` | Pass | 77 tests |
-| `npm.cmd run test:e2e` | Pass | 3 Chromium tests before the final preview controls were added |
-| `npm.cmd run test:e2e -- --grep "published buyer shortcode"` | Pass | Repeated after slope changes |
-| `npm.cmd run test:e2e -- --grep "Validation details survive"` | Pass | Repeated after final preview controls, including WebGL canvas and reset/zoom |
+| 
+ode --check` on changed JavaScript | Pass | Editor and buyer renderer |
+| 
+pm.cmd run test:unit` | Pass | 77 tests |
+| 
+pm.cmd run test:e2e` | Pass | 3 Chromium tests before the final preview controls were added |
+| 
+pm.cmd run test:e2e -- --grep "published buyer shortcode"` | Pass | Repeated after slope changes |
+| 
+pm.cmd run test:e2e -- --grep "Validation details survive"` | Pass | Repeated after final preview controls, including WebGL canvas and reset/zoom |
 | PHP standalone JSON round trip | Pass | Empty object and list shapes |
 | WordPress PHPUnit integration suite | Not run | WP_TESTS_DIR is not configured |
 | ZIP integrity and bootstrap version | Pass | One seatcanvas root, 0.1.10 |
@@ -45,3 +51,4 @@ The hosted draft has sparse geometry. The preview was visibly less detailed than
 ## Next suggested task
 
 Create a representative populated arena fixture and compare overview, selected-seat and eye-level screens against the reference images. Track each remaining editor and buyer requirement with its own acceptance evidence.
+
