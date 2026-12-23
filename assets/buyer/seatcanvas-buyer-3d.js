@@ -382,32 +382,77 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     scene.add(outline);
     sectionMeshes.push(mesh);
 
-    // Low perimeter guardrails make the tier edges legible in the overview.
-    // Keep them in the Arena Bowl preset so generic charts retain a clean,
-    // geometry-only 3D representation.
+    // Low perimeter guardrails make tier edges legible, but leave real
+    // openings wherever a chart-authored aisle crosses the section boundary.
     if (buyerTemplate === "arena-bowl" && settings.railing3D !== false) {
       const boundary = sectionPolygon(section, scale, centerX, centerY).extractPoints(8).shape;
-      const railPoints = boundary.map((point) => new THREE.Vector3(
-        point.x,
-        sectionElevation(section) + 0.92,
-        -point.y
-      ));
-      if (railPoints.length >= 3) {
-        const railCurve = new THREE.CatmullRomCurve3(railPoints, true, "centripetal");
-        const rail = new THREE.Mesh(
-          new THREE.TubeGeometry(railCurve, Math.max(32, railPoints.length * 8), 0.055, 6, true),
-          sectionRailMaterial
-        );
-        rail.userData.sectionId = section.id;
-        scene.add(rail);
+      const railY = sectionElevation(section) + 0.92;
+      const aisleObjects = model.stageObjects.filter((item) => {
+        if (item.type !== "aisle") return false;
+        if (item.section_id && String(item.section_id) !== String(section.id)) return false;
+        if (item.floor_id && section.floor_id && String(item.floor_id) !== String(section.floor_id)) return false;
+        if (item.zone_id && section.zone_id && String(item.zone_id) !== String(section.zone_id)) return false;
+        return true;
+      });
+      const isAisleOpening = (point) => {
+        const chartX = point.x / scale + centerX;
+        const chartY = -point.z / scale + centerY;
+        return aisleObjects.some((item) => {
+          const g = item.geometry || {};
+          const aisleWidth = Math.max(1, Number(g.width || 1));
+          const aisleDepth = Math.max(1, Number(g.height || 1));
+          const aisleX = Number(g.x || 0) + aisleWidth / 2;
+          const aisleY = Number(g.y || 0) + aisleDepth / 2;
+          const angle = Number(g.rotation || 0) * Math.PI / 180;
+          const dx = chartX - aisleX;
+          const dy = chartY - aisleY;
+          const localX = dx * Math.cos(angle) + dy * Math.sin(angle);
+          const localY = -dx * Math.sin(angle) + dy * Math.cos(angle);
+          const margin = 0.48 / scale;
+          return Math.abs(localX) <= aisleWidth / 2 + margin &&
+            Math.abs(localY) <= aisleDepth / 2 + margin;
+        });
+      };
+
+      if (boundary.length >= 3) {
         const postGeometry = new THREE.CylinderGeometry(0.045, 0.055, 0.92, 6);
-        const postMaterial = sectionRailMaterial;
-        railPoints.forEach((point, index) => {
-          if (index % Math.max(1, Math.ceil(railPoints.length / 12)) !== 0) return;
-          const post = new THREE.Mesh(postGeometry, postMaterial);
-          post.position.set(point.x, sectionElevation(section) + 0.46, point.z);
-          post.userData.sectionId = section.id;
-          scene.add(post);
+        const addRailRun = (run) => {
+          if (run.length < 2) return;
+          const curve = new THREE.CatmullRomCurve3(run, false, "centripetal");
+          const rail = new THREE.Mesh(
+            new THREE.TubeGeometry(curve, Math.max(8, run.length * 3), 0.055, 6, false),
+            sectionRailMaterial
+          );
+          rail.userData.sectionId = section.id;
+          scene.add(rail);
+          run.forEach((point, index) => {
+            if (index % 3 !== 0 && index !== run.length - 1) return;
+            const post = new THREE.Mesh(postGeometry, sectionRailMaterial);
+            post.position.set(point.x, railY - 0.46, point.z);
+            post.userData.sectionId = section.id;
+            scene.add(post);
+          });
+        };
+
+        boundary.forEach((from, edgeIndex) => {
+          const to = boundary[(edgeIndex + 1) % boundary.length];
+          const subdivisions = Math.max(8, Math.ceil(from.distanceTo(to) / 0.65));
+          let run = [];
+          for (let step = 0; step <= subdivisions; step += 1) {
+            const t = step / subdivisions;
+            const point = new THREE.Vector3(
+              from.x + (to.x - from.x) * t,
+              railY,
+              -(from.y + (to.y - from.y) * t)
+            );
+            if (isAisleOpening(point)) {
+              addRailRun(run);
+              run = [];
+            } else {
+              run.push(point);
+            }
+          }
+          addRailRun(run);
         });
       }
     }
