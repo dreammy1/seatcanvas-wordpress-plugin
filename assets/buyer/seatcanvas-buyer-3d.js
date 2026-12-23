@@ -569,7 +569,14 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     seatMeshGroups.forEach((group) => meshes.push(group.cushion));
     const hits = raycaster.intersectObjects([...meshes, ...sectionMeshes], false);
     if (!hits.length) return;
-    const hit = hits[0];
+    // Seat cushions are the actionable targets. A section slab can be closer to
+    // the camera than a chair, so always resolve the nearest seat hit first.
+    const seatHit = hits.find((entry) =>
+      entry.object.userData.seatIds && Number.isInteger(entry.instanceId)
+    );
+    const sectionHit = hits.find((entry) => entry.object.userData.sectionId);
+    const hit = seatHit || sectionHit;
+    if (!hit) return;
     if (hit.object.userData.seatIds && Number.isInteger(hit.instanceId)) {
       const id = hit.object.userData.seatIds[hit.instanceId];
       if (id) {
@@ -653,7 +660,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       camera.position.copy(eye);
       camera.lookAt(look);
       target.copy(look);
-    } else if (dragOrigin.shift || lastPointerType === "touch") {
+    } else if (dragOrigin.shift) {
       const panScale = distance * 0.0014;
       target.x -= (event.clientX - dragOrigin.lastX) * panScale;
       target.z += (event.clientY - dragOrigin.lastY) * panScale;
