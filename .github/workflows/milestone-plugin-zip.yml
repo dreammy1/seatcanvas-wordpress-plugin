@@ -1,9 +1,10 @@
 name: Build milestone installable plugin ZIPs
 
 on:
-  push:
+  pull_request:
     branches:
-      - feature/**
+      - feature/sc-16-browser-acceptance-stabilization
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
 
 permissions:
@@ -11,25 +12,43 @@ permissions:
 
 jobs:
   package:
-    # Do not retrigger when this workflow commits the generated ZIP files.
-    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[skip plugin zip]')
     runs-on: ubuntu-latest
     steps:
-      - name: Check out current milestone branch
+      - name: Check out the PR source branch
         uses: actions/checkout@v4
         with:
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
-          token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Set up PHP and ZIP tools
+      - name: Avoid a generated-ZIP commit loop
+        id: guard
+        shell: bash
+        run: |
+          message="$(git log -1 --pretty=%B)"
+          if [[ "$message" == *"[skip plugin zip]"* ]]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up PHP
+        if: steps.guard.outputs.skip != 'true'
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
 
+      - name: Set up Node.js
+        if: steps.guard.outputs.skip != 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
       - name: Assemble current and SC-16 backup plugin packages
+        if: steps.guard.outputs.skip != 'true'
         shell: bash
         env:
-          SOURCE_SHA: ${{ github.sha }}
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
           mkdir -p /tmp/seatcanvas-current /tmp/seatcanvas-backup
@@ -57,18 +76,18 @@ jobs:
           git worktree add --detach /tmp/seatcanvas-sc16 e80f69b81056b441fa771fc52c181f265b5364d2
           copy_plugin /tmp/seatcanvas-sc16 /tmp/seatcanvas-backup
           mkdir -p latest-current-plugin-zip backup-test-plugin-zip
-          printf 'Milestone: SC-17 cross-browser acceptance automation\nSource commit: %s\nPlugin version: 0.1.7\nBuilt UTC: %s\nValidation: GitHub Actions run %s\n' "$SOURCE_SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${{ github.run_id }}" > latest-current-plugin-zip/BUILD-INFO.txt
+          printf 'Milestone: SC-17 cross-browser acceptance automation\nSource commit: %s\nPlugin version: 0.1.7\nBuilt UTC: %s\nWorkflow run: %s\n' "$SOURCE_SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${{ github.run_id }}" > latest-current-plugin-zip/BUILD-INFO.txt
           printf 'Milestone: SC-16 stabilization baseline backup\nSource commit: e80f69b81056b441fa771fc52c181f265b5364d2\nPlugin version: 0.1.7\nBackup purpose: rollback/test comparison\n' > backup-test-plugin-zip/SC16-BACKUP-INFO.txt
           (cd /tmp/seatcanvas-current && zip -qr "$GITHUB_WORKSPACE/latest-current-plugin-zip/seatcanvas-latest-installable.zip" seatcanvas)
           (cd /tmp/seatcanvas-backup && zip -qr "$GITHUB_WORKSPACE/backup-test-plugin-zip/seatcanvas-sc16-e80f69b-backup.zip" seatcanvas)
           unzip -t latest-current-plugin-zip/seatcanvas-latest-installable.zip
           unzip -t backup-test-plugin-zip/seatcanvas-sc16-e80f69b-backup.zip
-          unzip -l latest-current-plugin-zip/seatcanvas-latest-installable.zip
           php -l /tmp/seatcanvas-current/seatcanvas/seatcanvas.php
           node --check /tmp/seatcanvas-current/seatcanvas/assets/editor/seatcanvas-editor.js
           node --check /tmp/seatcanvas-current/seatcanvas/assets/buyer/seatcanvas-buyer.js
 
       - name: Upload current installable ZIP artifact
+        if: steps.guard.outputs.skip != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: seatcanvas-latest-installable
@@ -76,8 +95,11 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Commit installable ZIPs to repository folders
+      - name: Commit ZIPs to the PR source branch
+        if: steps.guard.outputs.skip != 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         shell: bash
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
@@ -88,4 +110,4 @@ jobs:
             exit 0
           fi
           git commit -m "chore: publish milestone plugin ZIPs [skip plugin zip]"
-          git push origin "HEAD:${GITHUB_REF_NAME}"
+          git push origin "HEAD:$HEAD_REF"
