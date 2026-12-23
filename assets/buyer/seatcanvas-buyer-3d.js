@@ -1103,8 +1103,23 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   });
   renderer.domElement.addEventListener("pointercancel", (event) => {
     pointerPositions.delete(event.pointerId);
-    dragOrigin = null;
     pinchStart = null;
+    if (pointerPositions.size === 1) {
+      const remaining = [...pointerPositions.values()][0];
+      dragOrigin = {
+        x: remaining.x,
+        y: remaining.y,
+        lastX: remaining.x,
+        lastY: remaining.y,
+        moved: true,
+        shift: false
+      };
+      startYaw = yaw;
+      startPitch = pitch;
+      startDistance = distance;
+    } else {
+      dragOrigin = null;
+    }
   });
   renderer.domElement.addEventListener("wheel", (event) => {
     cameraAnimationToken += 1;
