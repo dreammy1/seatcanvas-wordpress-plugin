@@ -1050,7 +1050,6 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     if (viewSeatId) {
       const seat = seatWorld.get(viewSeatId);
       if (!seat) return;
-      const lookDistance = seatViewLookDistance;
       const nextYaw = startYaw - (event.clientX - dragOrigin.x) * 0.004;
       const nextPitch = clamp(startPitch - (event.clientY - dragOrigin.y) * 0.003, -Math.PI / 3, Math.PI / 3);
       yaw = nextYaw;
