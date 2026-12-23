@@ -32,6 +32,7 @@
 .scb-3d-badges{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .scb-3d-badge{position:absolute;left:0;top:0;transform:translate(-50%,-50%);border:1px solid #536079;background:rgba(12,18,31,.84);border-radius:999px;color:#f9fafb;padding:4px 10px;font-size:11px;font-weight:800;letter-spacing:.04em;white-space:nowrap;box-shadow:0 3px 12px #0005}
 .scb-3d-row-badge{position:absolute;left:0;top:0;transform:translate(-50%,-50%);min-width:19px;padding:2px 5px;border:1px solid #8a795f;border-radius:6px;background:rgba(24,30,42,.9);color:#fff0c9;font-size:9px;font-weight:900;text-align:center;box-shadow:0 2px 7px #0007}.scb-3d-caption{position:absolute;left:14px;bottom:12px;padding:6px 10px;border:1px solid #3b465b;background:#0b1220c9;color:#aeb9cb;border-radius:999px;font-size:10px;pointer-events:none}
+.scb-3d-gesture-hint{position:absolute;left:14px;bottom:43px;max-width:calc(100% - 92px);padding:5px 9px;border:1px solid #354157;background:#0b1220b8;color:#d1d9e8;border-radius:999px;font-size:10px;line-height:1.35;pointer-events:none}
 .scb-3d-controls{position:absolute;right:14px;bottom:18px;display:grid;gap:8px}
 .scb-3d-controls button{width:42px;height:42px;border:1px solid #48546a;border-radius:50%;background:#202b3f;color:#f4f6fb;font-size:19px;box-shadow:0 3px 12px #0005}
 .scb-view-here{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #45526a;background:#111827eF;border-radius:999px;white-space:nowrap;max-width:calc(100% - 120px)}
@@ -137,3 +138,32 @@
 .scb-seat-list-wrap{background:#0a111c}.scb-seat-search{background:#121c2c;border-color:#2b3852}.scb-seat-list-item{background:#121c2c;border-color:#243349}.scb-seat-list-item:hover{border-color:#3a4c6e}
 .seatcanvas-buyer button{transition:background .14s ease,border-color .14s ease,color .14s ease}
 
+
+/* SC-19 buyer interaction polish */
+.scb-map-controls{position:absolute;z-index:6;right:14px;bottom:18px;display:grid;gap:8px}
+.scb-map-controls button{width:42px;height:42px;border:1px solid #33415e;border-radius:50%;background:rgba(21,31,49,.94);color:#f4f6fb;font-size:21px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.45);backdrop-filter:blur(6px)}
+.scb-map-controls button:hover{background:#263650;border-color:#536987}
+.scb-map-controls button:focus-visible,.scb-3d-controls button:focus-visible{outline:3px solid var(--scb-gold);outline-offset:3px}
+.scb-map-canvas{cursor:grab}
+.scb-map-canvas:active{cursor:grabbing}
+.scb-3d-canvas,.scb-webgl-canvas{cursor:grab}
+.scb-webgl-canvas:active{cursor:grabbing}
+.scb-fullscreen{display:grid!important;place-items:center}
+.seatcanvas-buyer:fullscreen{width:100vw;height:100vh;max-width:none;border:0;border-radius:0;display:flex;flex-direction:column;background:#101522}
+.seatcanvas-buyer:fullscreen .scb-workspace{flex:1;min-height:0}
+.seatcanvas-buyer:fullscreen .scb-stage{min-height:0}
+.seatcanvas-buyer:fullscreen .scb-map-canvas{min-height:0}
+@media(max-width:700px){
+ .scb-map-controls{right:8px;bottom:12px;gap:7px}
+ .scb-map-controls button{width:38px;height:38px}
+ .scb-fullscreen{display:grid!important;width:34px;height:34px}
+ .scb-header{grid-template-columns:minmax(0,1fr) auto auto}
+}
+
+/* Keep the eye-level navigation bar clear of the independent 3D zoom controls. */
+.scb-view-here{left:14px;right:auto;bottom:18px;transform:none;width:fit-content;max-width:calc(100% - 84px);overflow:hidden}
+.scb-view-here span{min-width:0;max-width:min(230px,24vw)}
+@media(max-width:700px){
+ .scb-view-here{left:8px;right:auto;bottom:12px;max-width:calc(100% - 62px);width:fit-content;gap:4px}
+ .scb-view-here span{max-width:min(118px,22vw)}
+}

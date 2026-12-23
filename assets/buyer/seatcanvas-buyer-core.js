@@ -46,7 +46,8 @@ export function buildBuyerModel(document) {
     (document.pluginExtensions?.sections3D || []).map((entry) => [String(entry.sectionId), entry])
   );
   const seatAttributes = document.pluginExtensions?.seatAttributes || {};
-  const categoryDefinitions = Array.isArray(document.categories) ? document.categories.filter((category) => category && typeof category.id === "string" && typeof category.name === "string" && category.buyer_visible !== false && category.buyerVisible !== false) : [];
+  const categorySource = Array.isArray(document.categories) ? document.categories : document.metadata?.categories;
+  const categoryDefinitions = Array.isArray(categorySource) ? categorySource.filter((category) => category && typeof category.id === "string" && typeof category.name === "string" && category.buyer_visible !== false && category.buyerVisible !== false) : [];
   const categoryById = new Map(categoryDefinitions.map((category) => [String(category.id), category]));
   const visibleSeats = objects.filter((item) => item.type === "seat" && item.visible !== false);
   const categoryOrder = [];
@@ -113,6 +114,7 @@ export function buildBuyerModel(document) {
     chart: document.chart || { title: "Venue", unit: "px" },
     floors, zones, sections: sectionList, rows, seats, stageObjects,
     categoryColors, categories, focalPoint,
+    buyerTemplate: String(document.metadata?.buyer3DTemplate || "arena-bowl"),
     sectionById: new Map(sectionList.map((section) => [String(section.id), section])),
     floorById: new Map(floors.map((floor) => [String(floor.id), floor]))
   };
