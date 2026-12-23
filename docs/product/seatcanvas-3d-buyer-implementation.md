@@ -104,3 +104,8 @@ The screenshot-level direction is in place, but this is not yet a finished exact
 - Changed one-finger 3D drag to orbit in the overview; two-finger gestures continue to provide zoom/twist/pitch.
 - Expanded the browser acceptance fixture to include real row/seat objects and verify that a buyer can inspect a seat and add it to the selected-seat tray.
 - Added the built-in Arena Bowl 3D template preset, with an elliptical outer fascia and structural ribs, while preserving canonical chart seat IDs.
+
+
+### Aisle stair geometry
+
+Arena Bowl aisle objects now render a sequence of shallow, individually rotated tread blocks across the chart-authored aisle footprint. The tread count scales with aisle depth and is clamped to keep both short and long aisles readable. The original aisle surface and its edge remain in place as the base path; canonical editor geometry and seat coordinates are not modified.
