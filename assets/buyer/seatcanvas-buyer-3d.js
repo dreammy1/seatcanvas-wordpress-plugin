@@ -255,14 +255,14 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
         const trussZ = -d * 0.24;
         const truss = new THREE.Mesh(
           new THREE.BoxGeometry(w * 0.78, 0.16, 0.16),
-          sectionRailMaterial
+          entranceMaterial
         );
         truss.position.set(0, trussY, trussZ);
         stageGroup.add(truss);
 
         const supportGeometry = new THREE.CylinderGeometry(0.055, 0.075, trussY, 7);
         [-1, 1].forEach((side) => {
-          const support = new THREE.Mesh(supportGeometry, sectionRailMaterial);
+          const support = new THREE.Mesh(supportGeometry, entranceMaterial);
           support.position.set(side * w * 0.37, trussY / 2, trussZ);
           stageGroup.add(support);
         });
