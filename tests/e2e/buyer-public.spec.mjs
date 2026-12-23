@@ -48,6 +48,7 @@ test('published buyer shortcode exposes a safe 2D map and progressively loads 3D
         id, name: 'Section A',
         floor_id: '11111111-1111-4111-8111-111111111111',
         zone_id: '22222222-2222-4222-8222-222222222222',
+        category_id: 'standard',
         geometry: { x: 120, y: 120, width: 1000, height: 650, rotation: 0 },
       }],
       objects: [
@@ -56,7 +57,7 @@ test('published buyer shortcode exposes a safe 2D map and progressively loads 3D
         { id: '55555555-5555-4555-8555-555555555552', type: 'seat', label: '2', seat_number: '2', row_id: '44444444-4444-4444-8444-444444444444', section_id: id, category_id: 'standard', geometry: { x: 390, y: 365, width: 24, height: 24 } },
         { id: '55555555-5555-4555-8555-555555555553', type: 'seat', label: '3', seat_number: '3', row_id: '44444444-4444-4444-8444-444444444444', section_id: id, category_id: 'standard', geometry: { x: 460, y: 365, width: 24, height: 24 } },
       ],
-      metadata: { categories: [{ id: 'standard', name: 'Standard', color: '#536DFE', sort_order: 1 }] },
+      categories: [{ id: 'standard', name: 'Standard', color: '#536DFE', buyer_visible: true }],
     };
     const headers = { 'Content-Type': 'application/json', 'X-WP-Nonce': config.nonce };
     const createdResponse = await fetch(config.apiRoot + 'charts', {
@@ -115,6 +116,7 @@ test('published buyer shortcode exposes a safe 2D map and progressively loads 3D
   await expect(buyer.locator('.scb-muted')).toContainText('Live prices and availability are not connected');
 
   // A real published seat can be inspected and added to the selected-seat tray.
+  await buyer.locator('.scb-seat-list-wrap details summary').click();
   await buyer.locator('.scb-seat-list-item').first().click();
   await expect(buyer.locator('[data-sc-detail]')).toBeVisible();
   await expect(buyer.locator('[data-sc-detail-seat]')).toHaveText('1');
