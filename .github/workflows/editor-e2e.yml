@@ -15,9 +15,13 @@ permissions:
 
 jobs:
   editor-browser-tests:
-    name: WordPress Playground + Chromium
+    name: WordPress Playground + ${{ matrix.browser }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
     steps:
       - name: Check out plugin
         uses: actions/checkout@v4
@@ -30,20 +34,22 @@ jobs:
       - name: Install pinned test dependencies
         run: npm install --no-audit --no-fund
 
-      - name: Install Chromium and operating-system dependencies
-        run: npx playwright install --with-deps chromium
+      - name: Install ${{ matrix.browser }} and operating-system dependencies
+        run: npx playwright install --with-deps ${{ matrix.browser }}
 
       - name: Run existing JavaScript regression suite
         run: npm run test:unit
 
       - name: Run disposable WordPress browser acceptance
         run: npm run test:e2e
+        env:
+          PLAYWRIGHT_BROWSER: ${{ matrix.browser }}
 
       - name: Upload Playwright diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: seatcanvas-editor-browser-test-results
+          name: seatcanvas-editor-${{ matrix.browser }}-browser-test-results
           path: |
             test-results/
             playwright-report/

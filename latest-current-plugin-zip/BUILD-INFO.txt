@@ -1,0 +1,5 @@
+Milestone: SC-17 cross-browser acceptance automation
+Source commit: cb71474e8a5f07126a67ef5e5d5072269742616b
+Plugin version: 0.1.7
+Built UTC: 2026-12-23T12:48:07Z
+Workflow run: 51335939594
