@@ -238,6 +238,7 @@ function initBuyer(root) {
   const seatList = $(root, "[data-sc-seat-list]");
   const viewHere = $(root, "[data-sc-view-here]");
   const viewHereLabel = $(root, "[data-sc-view-here-label]");
+  const mapControls = $(root, ".scb-map-controls");
   let model = null;
   let mapRenderer = null;
   let viewer = null;
@@ -270,7 +271,6 @@ function initBuyer(root) {
     currentView = mode;
     mapView.hidden = mode !== "map";
     threeView.hidden = mode !== "3d";
-    const mapControls = $(root, ".scb-map-controls");
     if (mapControls) mapControls.hidden = mode !== "map";
     root.querySelectorAll("[data-sc-view]").forEach((button) => {
       const active = button.dataset.scView === mode;

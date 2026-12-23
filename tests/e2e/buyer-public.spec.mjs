@@ -108,6 +108,7 @@ test('published buyer shortcode exposes a safe 2D map and progressively loads 3D
   await expect(buyer).toBeVisible({ timeout: 60_000 });
   await expect(buyer.locator('.scb-brand strong')).toHaveText('Public Buyer Acceptance Venue');
   await expect(buyer.locator('[data-sc-mode-status]')).toHaveText('2D map');
+  await expect(buyer.locator('.scb-map-controls')).toBeVisible();
   await expect(buyer.locator('[data-sc-map-canvas]')).toBeVisible();
   await expect(buyer.locator('[data-sc-floor] option')).toContainText(['All floors', 'Ground floor']);
   await expect(buyer.locator('[data-sc-zone] option')).toContainText(['All zones', 'Main bowl']);
@@ -160,7 +161,7 @@ test('published buyer shortcode exposes a safe 2D map and progressively loads 3D
 
   const threeDReady = await buyer.locator('[data-sc-mode-status]').textContent() === '3D live venue';
   if (threeDReady) {
-    await expect(buyer.locator('.scb-map-controls')).toBeHidden();
+    await expect(buyer.locator(".scb-map-controls")).toBeHidden();
     await expect(buyer.locator('[data-sc-3d-view]')).toBeVisible();
     await expect(buyer.locator('.scb-3d-caption')).toContainText('Arena Bowl template');
     await expect(buyer.locator('[data-sc-zoom-in]')).toBeVisible();
@@ -180,6 +181,23 @@ test('published buyer shortcode exposes a safe 2D map and progressively loads 3D
     expect(seatToolbarBox.x + seatToolbarBox.width).toBeLessThanOrEqual(zoomOutBox.x + 1);
     await buyer.locator('[data-sc-zoom-in]').click();
     await buyer.locator('[data-sc-zoom-out]').click();
+
+    const threeDCanvas = buyer.locator('[data-sc-3d-canvas] canvas');
+    await expect(threeDCanvas).toHaveAttribute('tabindex', '0');
+    await expect(threeDCanvas).toHaveAttribute('aria-label', /arrow keys.*plus and minus.*Home.*Escape/i);
+    await threeDCanvas.focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('Shift+=');
+    await page.keyboard.press('-');
+    await page.keyboard.press('Escape');
+    await expect(buyer.locator('[data-sc-view-here]')).toBeHidden();
+    // Escape returns to the overview and closes the seat detail card; reselect a seat before re-entering.
+    await buyer.locator('.scb-seat-list-item').first().click();
+    await expect(buyer.locator('[data-sc-view-from-seat]')).toBeVisible();
+
+    await buyer.locator('[data-sc-view-from-seat]').click();
+    await expect(buyer.locator('[data-sc-view-here]')).toBeVisible();
     await buyer.locator('[data-sc-back-view]').click();
     await expect(buyer.locator('[data-sc-view-here]')).toBeHidden();
 

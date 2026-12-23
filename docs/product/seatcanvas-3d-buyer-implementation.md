@@ -135,3 +135,8 @@ Seat-view camera controls now share one eye-height and look-distance state acros
 
 
 Eye-level seat view also supports the visible 3D zoom buttons and mouse-wheel zoom. These controls adjust the same bounded look-distance used by touch pinch, so buyers can zoom with a mouse, trackpad, touch screen, or the on-screen controls. Pointer cancellation rebases a remaining active touch to avoid a camera jump. Browser acceptance now exercises the seat-view entry, visible gesture guidance, zoom buttons, and return-to-overview path when WebGL is available.
+
+
+### Keyboard-accessible 3D camera controls
+
+The 3D buyer canvas is keyboard-focusable and announces its camera controls. While it has focus, Left/Right arrows rotate the view horizontally, Up/Down arrows adjust the camera pitch, plus/minus zoom, Home returns to the venue overview, and Escape exits an eye-level seat view. The controls use the same bounded camera state as pointer, wheel, and on-screen zoom interactions. The 2D map and accessible seat list remain available as alternative ways to explore and select seats.
