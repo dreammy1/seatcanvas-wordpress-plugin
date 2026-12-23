@@ -174,6 +174,20 @@ test('published buyer shortcode exposes a safe 2D map and progressively loads 3D
     await expect(buyer.locator('.scb-3d-gesture-hint')).toContainText('Pinch to zoom');
     await buyer.locator('[data-sc-zoom-in]').click();
     await buyer.locator('[data-sc-zoom-out]').click();
+
+    const threeDCanvas = buyer.locator('[data-sc-3d-canvas] canvas');
+    await expect(threeDCanvas).toHaveAttribute('tabindex', '0');
+    await expect(threeDCanvas).toHaveAttribute('aria-label', /arrow keys.*plus and minus.*Home.*Escape/i);
+    await threeDCanvas.focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('+');
+    await page.keyboard.press('-');
+    await page.keyboard.press('Escape');
+    await expect(buyer.locator('[data-sc-view-here]')).toBeHidden();
+
+    await buyer.locator('[data-sc-view-from-seat]').click();
+    await expect(buyer.locator('[data-sc-view-here]')).toBeVisible();
     await buyer.locator('[data-sc-back-view]').click();
     await expect(buyer.locator('[data-sc-view-here]')).toBeHidden();
 
