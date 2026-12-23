@@ -304,6 +304,36 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     scene.add(outline);
     sectionMeshes.push(mesh);
 
+    // Low perimeter guardrails make the tier edges legible in the overview.
+    // Keep them in the Arena Bowl preset so generic charts retain a clean,
+    // geometry-only 3D representation.
+    if (buyerTemplate === "arena-bowl" && settings.railing3D !== false) {
+      const boundary = sectionPolygon(section, scale, centerX, centerY).extractPoints(8).shape;
+      const railPoints = boundary.map((point) => new THREE.Vector3(
+        point.x,
+        sectionElevation(section) + 0.92,
+        -point.y
+      ));
+      if (railPoints.length >= 3) {
+        const railCurve = new THREE.CatmullRomCurve3(railPoints, true, "centripetal");
+        const rail = new THREE.Mesh(
+          new THREE.TubeGeometry(railCurve, Math.max(32, railPoints.length * 8), 0.055, 6, true),
+          railMaterial
+        );
+        rail.userData.sectionId = section.id;
+        scene.add(rail);
+        const postGeometry = new THREE.CylinderGeometry(0.045, 0.055, 0.92, 6);
+        const postMaterial = railMaterial;
+        railPoints.forEach((point, index) => {
+          if (index % Math.max(1, Math.ceil(railPoints.length / 12)) !== 0) return;
+          const post = new THREE.Mesh(postGeometry, postMaterial);
+          post.position.set(point.x, sectionElevation(section) + 0.46, point.z);
+          post.userData.sectionId = section.id;
+          scene.add(post);
+        });
+      }
+    }
+
     if (badgeLayer) {
       const badge = document.createElement("span");
       badge.className = "scb-3d-badge";
