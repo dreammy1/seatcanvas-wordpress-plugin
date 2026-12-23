@@ -1,5 +1,5 @@
-Milestone: Editable 3D templates library and arena studio
-Source commit: 5b3cb66a62dda080a3bccbb040c170460c021642
-Plugin version: 0.1.14
-Built UTC: 2026-12-23T22:48:41.577255+00:00
-SHA256: aa30cef4251de2e90f3dbc30af28dc1fe54f10e95afed5bc10b62cfd2addcd2f
+Milestone: Curved arena terraces and row detail
+Source commit: 4da280af9f32a2e9a1013ef482bc25ed61277b04
+Plugin version: 0.1.15
+Built UTC: 2026-12-23T23:23:40.304530+00:00
+SHA256: 08d6e17b8272d55dbe84153a6dc77900a12f6fedd8193ed7d70f7ca85ceec2ab
