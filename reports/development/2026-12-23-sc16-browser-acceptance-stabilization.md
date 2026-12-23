@@ -2,45 +2,52 @@
 
 - Date: 2026-12-23
 - Branch: `feature/sc-16-browser-acceptance-stabilization`
-- Base: `feature/premium-editor-buyer-ui` (which is 8 commits ahead of the SC-13 branch)
-- Pull request: pending CI validation
-- Scope: restore Structure-panel context after deleting a selected object and add an E2E regression check.
+- Base: `feature/premium-editor-buyer-ui`, stacked on the SC-13 work
+- Pull request: https://github.com/dreammy1/seatcanvas-wordpress-plugin/pull/17 (draft)
+- Validated source commit: `912a7162ff619bb770a9244de48bf678ea20fbbc`
 
-## Confirmed failure
+## Confirmed regression and root cause
 
-GitHub Actions run [51089097704](https://github.com/dreammy1/seatcanvas-wordpress-plugin/actions/runs/51089097704) completed the WordPress Playground + Chromium setup and JavaScript regression suite, but the editor browser test timed out at `tests/e2e/editor.spec.mjs:376`.
+The SC-13 browser run [51089097704](https://github.com/dreammy1/seatcanvas-wordpress-plugin/actions/runs/51089097704) timed out after deleting a duplicated row because the original row's Structure tree item was hidden.
 
-The Playwright trace and screenshot show that:
-- The test successfully duplicated the selected linked row and deleted the duplicate.
-- The next click timed out because the original row's tree item was not visible.
-- `deleteSelection()` unconditionally cleared `S.structureFocusId`, `S.selected` and `S.selectedIds`.
-- The Structure tree rebuilt without a selected row or parent context; section children returned to their collapsed state.
+The Playwright trace showed that `deleteSelection()` unconditionally cleared `S.structureFocusId`, `S.selected` and `S.selectedIds`. The Structure tree then rebuilt without a selected row or parent context, so the section's children were collapsed.
 
 ## Changes in SC-16
 
-- Deleting a row/table or other child object now retains the nearest useful context:
+- Deleting a row/table or other child object retains the nearest useful context:
   - Prefer the remaining sibling object in the same section.
   - Otherwise retain the parent section.
   - For standalone objects/seats, retain the owning row/table/section/floor context when available.
-- The retained item becomes the selection/focus target after the deleted item is removed.
-- The E2E test now asserts that the remaining original row is visible and selected after deleting its duplicate, before continuing to delete it and exercise section fill.
-- No chart schema, buyer API, published chart state, booking, inventory or payment behavior is changed.
+- The remaining item becomes the selection/focus target after deletion.
+- E2E coverage asserts that the remaining original row stays visible and selected after deleting its duplicate.
+- The browser test now exercises the current premium **Fill / plan seats** dialog, including preview readiness, submit, modal close and generated rows.
+- The preview test now matches the current status label, **2D buyer map**, rather than the older SC-13 label.
+- The CI syntax workflow now checks the buyer `.js` paths introduced by SC-15 instead of obsolete `.mjs` paths.
+- Added a branch-specific SC-16 ZIP workflow that checks the version 0.1.7 plugin files, JavaScript/PHP syntax, the `seatcanvas/` plugin root and archive integrity.
 
-## Validation status
+No chart schema, buyer API, published chart state, booking, inventory or payment behavior was changed.
 
-- Previous SC-13 code checks and ZIP packaging passed on `7c2edfd926f8487e39e9184d28d0b0ab9c193c51`.
-- Previous SC-13 browser acceptance failed as described above.
-- SC-16 must pass the new GitHub Actions unit, WordPress Playground + Chromium and package workflows before this branch is considered validated.
-- Hosted WordPress staging, touch hardware, Safari/Firefox and screen-reader acceptance remain outstanding.
+## Validation on commit `912a7162ff619bb770a9244de48bf678ea20fbbc`
+
+| Check | Result | Evidence |
+|---|---|---|
+| PHP lint and JavaScript syntax / code checks | Passed | [Run 51323828117](https://github.com/dreammy1/seatcanvas-wordpress-plugin/actions/runs/51323828117) |
+| JavaScript regression suite | Passed (77/77) | Browser workflow test step |
+| WordPress Playground + Chromium editor acceptance | Passed | [Run 51323828149](https://github.com/dreammy1/seatcanvas-wordpress-plugin/actions/runs/51323828149) |
+| Installable SC-16 ZIP packaging | Passed | [Run 51323828110](https://github.com/dreammy1/seatcanvas-wordpress-plugin/actions/runs/51323828110) |
+
+The install candidate is plugin version 0.1.7, includes the current buyer `.js` modules, has no legacy buyer `.mjs` modules, and has a verified `seatcanvas/` root. SHA-256:
+`ef44c4b0e4e1e0bce9c1ed56969615f5016726be11ba9faa07180cad10092105`
+
+## Remaining acceptance gates
+
+- Hosted WordPress staging has not been tested.
+- Physical touch devices, Safari/Firefox and screen-reader acceptance remain outstanding.
+- Passing Playground + Chromium does not replace those checks.
 
 ## Safeguards
 
-- Based on the user's newest `feature/premium-editor-buyer-ui` branch, preserving SC-14 and SC-15 work.
+- Based on the premium editor/buyer branch and preserves SC-14 and SC-15 work.
 - No direct commits to `main`.
 - No PR merge or live WordPress deployment.
 - SeatCanvas remains standalone; LatePoint, booking, inventory, checkout and payment integration stay deferred.
-
-
-## CI workflow correction discovered during SC-16
-
-The first SC-16 run exposed a second, independent repository issue: PHP lint passed, but `.github/workflows/php-lint.yml` still referenced the old buyer `.mjs` paths after SC-15 renamed those modules to `.js`. The syntax step therefore failed before reaching the unit tests. SC-16 updates those paths and adds a branch-specific installable ZIP workflow that checks the versioned 0.1.7 module paths and rejects legacy buyer `.mjs` files. These checks must pass on the resulting branch commit.
