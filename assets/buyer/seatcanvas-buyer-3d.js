@@ -9,7 +9,7 @@ function clamp(value, minimum, maximum) {
   return Math.max(minimum, Math.min(maximum, value));
 }
 
-function sectionPolygon(section, scale, centerX, centerY) {
+function sectionPolygon(section, scale, centerX, centerY, footprintScale = 1) {
   const geometry = section.geometry || {};
   let points = Array.isArray(geometry.points) && geometry.points.length >= 3
     ? geometry.points.map((point) => ({ x: Number(point.x), y: Number(point.y) }))
@@ -37,10 +37,16 @@ function sectionPolygon(section, scale, centerX, centerY) {
       });
     }
   }
+  // Scale around this section's own centroid, not the venue origin. This
+  // lets the Arena Bowl build nested structural risers without shifting seats.
+  const centroid = points.reduce((sum, point) => ({
+    x: sum.x + point.x / points.length,
+    y: sum.y + point.y / points.length
+  }), { x: 0, y: 0 });
   const shape = new THREE.Shape();
   points.forEach((point, index) => {
-    const x = (point.x - centerX) * scale;
-    const y = (point.y - centerY) * scale;
+    const x = (centroid.x + (point.x - centroid.x) * footprintScale - centerX) * scale;
+    const y = (centroid.y + (point.y - centroid.y) * footprintScale - centerY) * scale;
     if (index === 0) shape.moveTo(x, y);
     else shape.lineTo(x, y);
   });
@@ -248,6 +254,37 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       color: materialColor, roughness: 0.86, metalness: 0.04,
       transparent: true, opacity: 0.86, side: THREE.DoubleSide
     });
+    // Three nested concrete tiers give each section a readable stepped
+    // bowl profile. Their footprints expand around the section centroid while
+    // canonical seat coordinates and the top seating elevation remain fixed.
+    if (buyerTemplate === "arena-bowl") {
+      const riserMaterial = new THREE.MeshStandardMaterial({
+        color: "#62594d", roughness: 0.94, metalness: 0.02,
+        side: THREE.DoubleSide
+      });
+      const riserEdgeMaterial = new THREE.LineBasicMaterial({
+        color: "#98836a", transparent: true, opacity: 0.48
+      });
+      [
+        { footprint: 1.105, y: -1.32, depth: 0.22 },
+        { footprint: 1.072, y: -1.10, depth: 0.22 },
+        { footprint: 1.038, y: -0.88, depth: 0.22 }
+      ].forEach((tier) => {
+        const tierGeometry = new THREE.ExtrudeGeometry(
+          sectionPolygon(section, scale, centerX, centerY, tier.footprint),
+          { depth: tier.depth, bevelEnabled: false, steps: 1 }
+        );
+        tierGeometry.rotateX(-Math.PI / 2);
+        const tierMesh = new THREE.Mesh(tierGeometry, riserMaterial);
+        tierMesh.position.y = sectionElevation(section) + tier.y;
+        tierMesh.userData.sectionId = section.id;
+        scene.add(tierMesh);
+        const tierEdges = new THREE.LineSegments(new THREE.EdgesGeometry(tierGeometry), riserEdgeMaterial);
+        tierEdges.position.copy(tierMesh.position);
+        scene.add(tierEdges);
+      });
+    }
+
     const geometry = new THREE.ExtrudeGeometry(sectionPolygon(section, scale, centerX, centerY), {
       depth: 0.62, bevelEnabled: true, bevelSegments: 1,
       steps: 1, bevelSize: 0.08, bevelThickness: 0.05
