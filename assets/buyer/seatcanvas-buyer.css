@@ -159,3 +159,11 @@
  .scb-fullscreen{display:grid!important;width:34px;height:34px}
  .scb-header{grid-template-columns:minmax(0,1fr) auto auto}
 }
+
+/* Keep the eye-level navigation bar clear of the independent 3D zoom controls. */
+.scb-view-here{left:14px;right:70px;bottom:18px;transform:none;max-width:none;width:max-content;overflow:hidden}
+.scb-view-here span{min-width:0;max-width:min(230px,24vw)}
+@media(max-width:700px){
+ .scb-view-here{left:8px;right:54px;bottom:12px;max-width:none;width:max-content;gap:4px}
+ .scb-view-here span{max-width:min(118px,22vw)}
+}
