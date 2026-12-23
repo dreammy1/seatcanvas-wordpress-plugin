@@ -309,7 +309,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       );
       header.position.set(0, postHeight + 0.28, 0);
       localGroup.add(header);
-      scene.add(localGroup);
+      group.add(localGroup);
       group.userData.hasTunnel = true;
     } else if (item.type === "wayfinding") {
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.7, 8), entranceMaterial);
