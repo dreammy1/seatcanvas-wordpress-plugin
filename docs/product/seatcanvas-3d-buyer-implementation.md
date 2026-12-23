@@ -140,3 +140,8 @@ Eye-level seat view also supports the visible 3D zoom buttons and mouse-wheel zo
 ### Keyboard-accessible 3D camera controls
 
 The 3D buyer canvas is keyboard-focusable and announces its camera controls. While it has focus, Left/Right arrows rotate the view horizontally, Up/Down arrows adjust the camera pitch, plus/minus zoom, Home returns to the venue overview, and Escape exits an eye-level seat view. The controls use the same bounded camera state as pointer, wheel, and on-screen zoom interactions. The 2D map and accessible seat list remain available as alternative ways to explore and select seats.
+
+
+### Smooth adjacent-seat camera navigation
+
+When a buyer is already in the eye-level seat view and moves to the previous or next seat, the camera now transitions from the current eye position to the new seat over a shorter eased movement. The buyer's current yaw, pitch and look distance are preserved, rather than recalculating a default stage-facing direction at every seat. Entering seat view from the overview still uses the seat's authored forward direction with the existing stage-framing bias. This is camera presentation only; it does not change seat selection, canonical IDs or availability. Browser acceptance checks that adjacent-seat navigation keeps the eye-level view active.

@@ -513,7 +513,7 @@ function initBuyer(root) {
       if (inSeatView) {
         activeSeatId = next.id;
         viewHereLabel.textContent = getSeatLabel(next);
-        viewer?.viewFromSeat(next.id);
+        viewer?.viewFromSeat(next.id, { preserveLook: true });
       } else {
         openSeatDetails(next.id);
         viewer?.viewFromSeat(next.id);

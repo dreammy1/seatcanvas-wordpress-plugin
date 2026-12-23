@@ -198,6 +198,10 @@ test('published buyer shortcode exposes a safe 2D map and progressively loads 3D
 
     await buyer.locator('[data-sc-view-from-seat]').click();
     await expect(buyer.locator('[data-sc-view-here]')).toBeVisible();
+    // Adjacent-seat navigation keeps the buyer in the eye-level view.
+    await buyer.locator('[data-sc-next-seat]').click();
+    await expect(buyer.locator('[data-sc-view-here]')).toBeVisible();
+    await expect(buyer.locator('[data-sc-view-here]')).toContainText('Seat');
     await buyer.locator('[data-sc-back-view]').click();
     await expect(buyer.locator('[data-sc-view-here]')).toBeHidden();
 
@@ -207,6 +211,7 @@ test('published buyer shortcode exposes a safe 2D map and progressively loads 3D
     await expect(buyer.locator('[data-sc-map-view]')).toBeVisible();
   }
   await expect(buyer.locator('[data-sc-mode-status]')).toHaveText('2D map');
+  await expect(buyer.locator('.scb-map-controls')).toBeVisible();
   await expect(buyer.locator('[data-sc-map-view]')).toBeVisible();
 
   expect(pageErrors).toEqual([]);

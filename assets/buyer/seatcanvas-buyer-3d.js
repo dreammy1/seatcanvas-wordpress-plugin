@@ -746,11 +746,12 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     if (callbacks.onViewMode) callbacks.onViewMode("section", sectionId);
   }
 
-  function viewFromSeat(seatId) {
+  function viewFromSeat(seatId, options = {}) {
     orbitVelocity = { yaw: 0, pitch: 0 };
     const seat = model.seats.find((item) => item.id === seatId);
     const world = seatWorld.get(seatId);
     if (!seat || !world) return;
+    const preserveLook = options.preserveLook === true && Boolean(viewSeatId);
     viewSeatId = seatId;
     ceilingGroup.visible = true;
     seatSpotlight.visible = true;
@@ -759,7 +760,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     focusRing.position.copy(world.position).add(new THREE.Vector3(0, 0.1, 0));
 
     const eye = world.position.clone().add(new THREE.Vector3(0, seatEyeHeight, 0));
-    seatViewLookDistance = 20;
+    if (!preserveLook) seatViewLookDistance = 20;
     const seatDirection = world.forward.clone();
     seatDirection.y = 0;
     if (seatDirection.lengthSq() < 0.0001) seatDirection.set(0, 0, -1);
@@ -781,7 +782,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
           -(Number(geometry.y || 0) + depth / 2 - centerY) * scale
         );
       });
-    if (stageTargets.length) {
+    if (!preserveLook && stageTargets.length) {
       const stageTarget = stageTargets.reduce((nearest, candidate) =>
         candidate.distanceToSquared(eye) < nearest.distanceToSquared(eye) ? candidate : nearest
       );
@@ -794,13 +795,16 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       }
     }
 
-    yaw = Math.atan2(-viewDirection.x, -viewDirection.z);
-    pitch = 0;
-    const look = eye.clone().add(viewDirection.multiplyScalar(seatViewLookDistance));
+    if (!preserveLook) {
+      yaw = Math.atan2(-viewDirection.x, -viewDirection.z);
+      pitch = 0;
+    }
+    const lookDirection = new THREE.Vector3(-Math.sin(yaw), Math.sin(pitch), -Math.cos(yaw)).normalize();
+    const look = eye.clone().add(lookDirection.multiplyScalar(seatViewLookDistance));
     look.y = Math.max(eye.y + 0.65, look.y);
     const fromEye = camera.position.clone();
     const fromLook = target.clone();
-    const duration = reducedMotion ? 1 : 620;
+    const duration = reducedMotion ? 1 : (preserveLook ? 420 : 620);
     const startedAt = performance.now();
     const token = ++cameraAnimationToken;
     const transition = (now) => {
@@ -811,6 +815,11 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       target.lerpVectors(fromLook, look, eased);
       camera.lookAt(target);
       if (progress < 1) requestAnimationFrame(transition);
+      else {
+        camera.position.copy(eye);
+        target.copy(look);
+        camera.lookAt(target);
+      }
     };
     requestAnimationFrame(transition);
     if (callbacks.onViewMode) callbacks.onViewMode("seat", seatId);
