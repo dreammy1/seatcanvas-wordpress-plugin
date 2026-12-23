@@ -33,6 +33,29 @@ class SeatCanvas_Foundation_Test extends WP_UnitTestCase {
 		$this->assertSame( $before->document, $after->document );
 		$this->assertSame( $before->checksum, $after->checksum );
 	}
+	/** Empty maps must survive both new storage and legacy associative decoding. */
+	public function test_empty_chart_maps_are_encoded_as_objects() {
+		$user_id = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$document = array(
+			'schema_version' => 1, 'chart' => array( 'unit' => 'px' ),
+			'floors' => array(), 'zones' => array(), 'sections' => array(), 'objects' => array(),
+			'metadata' => array(), 'pluginExtensions' => array( 'seatAttributes' => array(), 'sections3D' => array() ),
+		);
+		$chart_id = SeatCanvas\Chart_Repository::create_draft( 'Empty maps', $document, $user_id );
+		$this->assertIsInt( $chart_id );
+		$chart = SeatCanvas\Chart_Repository::get_chart( $chart_id );
+		$revision = SeatCanvas\Chart_Repository::get_revision( $chart->current_draft_revision_id );
+		$stored = json_decode( $revision->document );
+		$this->assertIsObject( $stored->metadata );
+		$this->assertIsObject( $stored->pluginExtensions->seatAttributes );
+		$this->assertSame( array(), $stored->floors );
+		$this->assertSame( array(), $stored->pluginExtensions->sections3D );
+		$legacy = json_decode( '{"metadata":[],"pluginExtensions":{"seatAttributes":[],"sections3D":[]},"objects":[]}', true );
+		$restored = json_decode( wp_json_encode( SeatCanvas\Chart_Repository::document_for_json( $legacy ) ) );
+		$this->assertIsObject( $restored->metadata );
+		$this->assertIsObject( $restored->pluginExtensions->seatAttributes );
+		$this->assertSame( array(), $restored->objects );
+	}
 	public function test_migration_rerun_preserves_existing_chart_data() {
 		$user_id = self::factory()->user->create( array( 'role' => 'administrator' ) );
 		$document = array( 'schema_version' => 1, 'chart' => array( 'unit' => 'px' ), 'floors' => array(), 'zones' => array(), 'sections' => array(), 'objects' => array(), 'metadata' => array() );

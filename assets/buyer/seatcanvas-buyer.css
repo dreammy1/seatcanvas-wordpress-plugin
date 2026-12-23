@@ -26,7 +26,7 @@
 .scb-map-view{background:radial-gradient(ellipse at 50% 45%,#202a3c 0%,#101522 68%)}
 .scb-map-canvas{display:block;width:100%;height:100%;min-height:560px;touch-action:none;cursor:grab}
 .scb-map-canvas:active{cursor:grabbing}
-.scb-3d-view{background:#111827;overflow:hidden}
+.scb-3d-view{background:radial-gradient(ellipse at 50% 42%,#354151 0%,#202b3c 38%,#101725 78%,#0d1320 100%);overflow:hidden}
 .scb-3d-canvas{position:absolute;inset:0}
 .scb-webgl-canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}.scb-webgl-canvas:focus-visible{outline:3px solid #93c5fd;outline-offset:-3px}
 .scb-3d-badges{position:absolute;inset:0;overflow:hidden;pointer-events:none}

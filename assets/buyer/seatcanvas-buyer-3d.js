@@ -56,9 +56,9 @@ function sectionPolygon(section, scale, centerX, centerY, footprintScale = 1) {
 
 export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}) {
   if (!container || !model) throw new TypeError("A canvas container and buyer chart model are required.");
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-  renderer.setClearColor(0x101522, 1);
+  renderer.setClearColor(0x101522, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
@@ -68,7 +68,8 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   container.replaceChildren(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#111827");
+  // The canvas is transparent so the responsive studio backdrop remains visible.
+  scene.background = null;
   scene.fog = new THREE.Fog("#111827", 90, 260);
   const camera = new THREE.PerspectiveCamera(43, 1, 0.1, 500);
   const ambient = new THREE.HemisphereLight(0xcbd5e1, 0x24202a, 2.0);
@@ -141,6 +142,24 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     const settings = section?.settings3D || {};
     const floorElevation = Number(model.floorById?.get(String(section?.floor_id || ""))?.elevation || 0);
     return floorElevation + Math.max(0, Number(settings.frontElevationM || 0)) + clamp(Number(settings.tier || 0), 0, 3) * 1.25;
+  }
+
+  function sectionSurfaceRise(section, worldZ) {
+    const slope = clamp(Number(section?.settings3D?.slopeDegrees) || 0, 0, 45) * Math.PI / 180;
+    const frontY = Number(section?.bounds?.minY ?? centerY);
+    return Math.max(0, -worldZ - (frontY - centerY) * scale) * Math.tan(slope);
+  }
+
+  function slopeSectionGeometry(geometry, section) {
+    if (!Number(section?.settings3D?.slopeDegrees)) return;
+    const positions = geometry.getAttribute("position");
+    for (let index = 0; index < positions.count; index += 1) {
+      positions.setY(index, positions.getY(index) + sectionSurfaceRise(section, positions.getZ(index)));
+    }
+    positions.needsUpdate = true;
+    geometry.computeVertexNormals();
+    geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
   }
 
   const floorMaterial = new THREE.MeshStandardMaterial({ color: "#292a31", roughness: 0.95, metalness: 0.02 });
@@ -456,6 +475,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
           { depth: tier.depth, bevelEnabled: false, steps: 1 }
         );
         tierGeometry.rotateX(-Math.PI / 2);
+        slopeSectionGeometry(tierGeometry, section);
         const tierMesh = new THREE.Mesh(tierGeometry, riserMaterial);
         tierMesh.position.y = sectionElevation(section) + tier.y;
         tierMesh.userData.sectionId = section.id;
@@ -471,6 +491,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       steps: 1, bevelSize: 0.08, bevelThickness: 0.05
     });
     geometry.rotateX(-Math.PI / 2);
+    slopeSectionGeometry(geometry, section);
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.y = sectionElevation(section) - 0.68;
     mesh.userData.sectionId = section.id;
@@ -530,7 +551,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
           run.forEach((point, index) => {
             if (index % 3 !== 0 && index !== run.length - 1) return;
             const post = new THREE.Mesh(postGeometry, sectionRailMaterial);
-            post.position.set(point.x, railY - 0.46, point.z);
+            post.position.set(point.x, point.y - 0.46, point.z);
             post.userData.sectionId = section.id;
             scene.add(post);
           });
@@ -547,6 +568,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
               railY,
               -(from.y + (to.y - from.y) * t)
             );
+            point.y += sectionSurfaceRise(section, point.z);
             if (isAisleOpening(point)) {
               addRailRun(run);
               run = [];
@@ -612,19 +634,39 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     });
   });
 
+  // Rounded chair faces are shared by all instances. Keeping the geometry in
+  // unit coordinates lets each chart retain its own seat dimensions.
+  const chairOutline = new THREE.Shape();
+  chairOutline.moveTo(-0.38, -0.5);
+  chairOutline.lineTo(0.38, -0.5);
+  chairOutline.quadraticCurveTo(0.5, -0.5, 0.5, -0.36);
+  chairOutline.lineTo(0.46, 0.30);
+  chairOutline.quadraticCurveTo(0.44, 0.5, 0.28, 0.5);
+  chairOutline.lineTo(-0.28, 0.5);
+  chairOutline.quadraticCurveTo(-0.44, 0.5, -0.46, 0.30);
+  chairOutline.lineTo(-0.5, -0.36);
+  chairOutline.quadraticCurveTo(-0.5, -0.5, -0.38, -0.5);
+  const chairBack = new THREE.ExtrudeGeometry(chairOutline, {
+    depth: 1, bevelEnabled: false, curveSegments: 4, steps: 1
+  });
+  chairBack.translate(0, 0, -0.5);
+  const chairCushion = chairBack.clone();
+  chairCushion.rotateX(-Math.PI / 2);
   const box = new THREE.BoxGeometry(1, 1, 1);
   const legMaterial = new THREE.MeshStandardMaterial({ color: SEAT_DARK, roughness: 0.92 });
   categorySeats.forEach((seats, categoryId) => {
     const baseMaterial = new THREE.MeshStandardMaterial({ color: model.categoryColors.get(categoryId), roughness: 0.72 });
     const backMaterial = new THREE.MeshStandardMaterial({ color: model.categoryColors.get(categoryId), roughness: 0.76 });
-    const cushion = new THREE.InstancedMesh(box, baseMaterial, seats.length);
-    const back = new THREE.InstancedMesh(box, backMaterial, seats.length);
+    const cushion = new THREE.InstancedMesh(chairCushion, baseMaterial, seats.length);
+    const back = new THREE.InstancedMesh(chairBack, backMaterial, seats.length);
     const legs = new THREE.InstancedMesh(box, legMaterial, seats.length * 4);
+    const arms = new THREE.InstancedMesh(box, legMaterial, seats.length * 2);
     cushion.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     back.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     legs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    arms.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     const ids = [];
-    const baseMatrices = { cushion: [], back: [], legs: [] };
+    const baseMatrices = { cushion: [], back: [], legs: [], arms: [] };
     const dummy = new THREE.Object3D();
     seats.forEach((seat, index) => {
       const item = seatWorld.get(seat.id);
@@ -642,6 +684,18 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       dummy.updateMatrix();
       baseMatrices.back[index] = dummy.matrix.clone();
       back.setMatrixAt(index, dummy.matrix);
+
+      [-1, 1].forEach((side, armIndex) => {
+        const offset = new THREE.Vector3(side * item.seatWidth * 0.48, 0, 0)
+          .applyAxisAngle(new THREE.Vector3(0, 1, 0), item.rotation);
+        dummy.position.copy(item.position).add(offset).add(new THREE.Vector3(0, 0.51, 0));
+        dummy.rotation.set(0, item.rotation, 0);
+        dummy.scale.set(0.045, 0.075, item.seatDepth * 0.8);
+        dummy.updateMatrix();
+        const instanceIndex = index * 2 + armIndex;
+        baseMatrices.arms[instanceIndex] = dummy.matrix.clone();
+        arms.setMatrixAt(instanceIndex, dummy.matrix);
+      });
 
       const legOffsets = [
         [-0.34, -0.28], [0.34, -0.28],
@@ -665,11 +719,12 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     cushion.instanceMatrix.needsUpdate = true;
     back.instanceMatrix.needsUpdate = true;
     legs.instanceMatrix.needsUpdate = true;
+    arms.instanceMatrix.needsUpdate = true;
     cushion.userData.seatIds = ids;
     back.userData.seatIds = ids;
     legs.userData.seatIds = ids;
-    scene.add(cushion, back, legs);
-    seatMeshGroups.set(categoryId, { cushion, back, legs, ids, baseMatrices, baseColor: model.categoryColors.get(categoryId) });
+    scene.add(cushion, back, legs, arms);
+    seatMeshGroups.set(categoryId, { cushion, back, legs, arms, ids, baseMatrices, baseColor: model.categoryColors.get(categoryId) });
   });
 
   const seatSpotlight = new THREE.PointLight(0xffd28d, 2.8, 9);
@@ -878,6 +933,10 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
         const matrix = (key) => visible ? group.baseMatrices[key][index] : invisible;
         group.cushion.setMatrixAt(index, matrix("cushion"));
         group.back.setMatrixAt(index, matrix("back"));
+        for (let armIndex = 0; armIndex < 2; armIndex += 1) {
+          const instanceIndex = index * 2 + armIndex;
+          group.arms.setMatrixAt(instanceIndex, visible ? group.baseMatrices.arms[instanceIndex] : invisible);
+        }
         for (let legIndex = 0; legIndex < 4; legIndex += 1) {
           const instanceIndex = index * 4 + legIndex;
           group.legs.setMatrixAt(instanceIndex, visible ? group.baseMatrices.legs[instanceIndex] : invisible);
@@ -886,6 +945,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       group.cushion.instanceMatrix.needsUpdate = true;
       group.back.instanceMatrix.needsUpdate = true;
       group.legs.instanceMatrix.needsUpdate = true;
+      group.arms.instanceMatrix.needsUpdate = true;
     });
     auxiliaryGroups.forEach((group) => {
       group.visible = (!activeFloorId || !group.userData.floorId || group.userData.floorId === activeFloorId) &&
@@ -1190,7 +1250,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
         const elevation = floorElevation + Math.max(0, Number(sectionSettings.frontElevationM || 0)) + clamp(Number(sectionSettings.tier || 0), 0, 3) * 1.25;
         position = new THREE.Vector3(
           (entry.x - centerX) * scale,
-          elevation + 0.92,
+          elevation + sectionSurfaceRise(section, -(entry.y - centerY) * scale) + 0.92,
           -(entry.y - centerY) * scale
         );
       } else {
@@ -1198,7 +1258,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
         const bounds = section.bounds;
         position = new THREE.Vector3(
           ((bounds.minX + bounds.maxX) / 2 - centerX) * scale,
-          sectionElevation(section) + 1.0,
+          sectionElevation(section) + sectionSurfaceRise(section, -((bounds.minY + bounds.maxY) / 2 - centerY) * scale) + 1.0,
           -((bounds.minY + bounds.maxY) / 2 - centerY) * scale
         );
       }

@@ -91,8 +91,8 @@ final class REST_Controller {
 		$published = $chart->current_published_revision_id ? Chart_Repository::get_revision( $chart->current_published_revision_id ) : null;
 		return rest_ensure_response( array(
 			'chart' => $chart,
-			'draft' => $draft ? array( 'revision_id' => (int) $draft->id, 'revision_number' => (int) $draft->revision_number, 'document' => json_decode( $draft->document, true ) ) : null,
-			'published' => $published ? array( 'revision_id' => (int) $published->id, 'revision_number' => (int) $published->revision_number, 'document' => json_decode( $published->document, true ) ) : null,
+			'draft' => $draft ? array( 'revision_id' => (int) $draft->id, 'revision_number' => (int) $draft->revision_number, 'document' => Chart_Repository::document_for_json( json_decode( $draft->document, true ) ) ) : null,
+			'published' => $published ? array( 'revision_id' => (int) $published->id, 'revision_number' => (int) $published->revision_number, 'document' => Chart_Repository::document_for_json( json_decode( $published->document, true ) ) ) : null,
 		) );
 	}
 	public function save_draft( WP_REST_Request $request ) {
