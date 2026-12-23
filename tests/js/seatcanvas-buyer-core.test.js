@@ -108,3 +108,24 @@ test("arena section elevation rises radially and agrees with seat elevation", as
   assert.equal(rise, core.sectionRiseAt(section, 480, 500, model));
   assert.equal(core.seatWorldPoint(model.seats[0], model).y, rise);
 });
+
+
+test("curved rows share stepped elevations and follow their local tangent", async () => {
+  const core = await import("../../assets/buyer/seatcanvas-buyer-core.js");
+  const doc = {
+    chart: {width:1000,height:1000,unit:"px"},
+    metadata:{buyer3DTemplate:"arena-bowl"}, floors:[{id:"f"}], zones:[],
+    sections:[{id:"s",geometry:{points:[{x:700,y:500},{x:800,y:500},{x:500,y:800},{x:500,y:700}]}}],
+    objects:[
+      {id:"r1",type:"row",section_id:"s",seat_ids:["a","b"]},
+      {id:"r2",type:"row",section_id:"s",seat_ids:[]},
+      {id:"a",type:"seat",section_id:"s",row_id:"r1",geometry:{x:755,y:495,width:10,height:10}},
+      {id:"b",type:"seat",section_id:"s",row_id:"r1",geometry:{x:748,y:555,width:10,height:10}}
+    ],
+    pluginExtensions:{focalPoint:{x:500,y:500},sections3D:[{sectionId:"s",slopeDegrees:20}]}
+  };
+  const model=core.buildBuyerModel(doc), section=model.sections[0];
+  assert.equal(core.terraceRadius(section,760,500,model),core.terraceRadius(section,753,560,model));
+  assert.equal(core.seatWorldPoint(model.seats[0],model).y,core.seatWorldPoint(model.seats[1],model).y);
+  assert.ok(Math.abs(core.rowSeatRotation(model.seats[0],model)) > 1);
+});

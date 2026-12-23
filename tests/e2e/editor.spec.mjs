@@ -513,6 +513,10 @@ test('Arena template persists and opens in the inline 3D studio', async ({ page 
   await expect(page.locator('#sc-studio-seats')).not.toHaveText('0');
   await expect(page.locator('#sc-studio-sections')).toHaveText('36');
   await page.screenshot({ path: 'test-results/arena-studio-reference.png' });
+  await page.locator('#sc-studio-detail').click();
+  await page.waitForTimeout(700);
+  await expect(page.locator('#sc-studio-canvas canvas')).toBeVisible();
+  await page.screenshot({ path: 'test-results/arena-row-detail.png' });
   await page.locator('#sc-studio-return').click();
   await expect(page.locator('#sc-studio-view')).toBeHidden();
 });

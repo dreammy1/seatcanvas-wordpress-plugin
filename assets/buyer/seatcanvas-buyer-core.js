@@ -111,6 +111,9 @@ export function buildBuyerModel(document) {
     categoryId: String(section.category_id || "general"),
     bounds: sectionBounds(section),
     settings3D: sectionSettings.get(String(section.id)) || {},
+    radialRows: rows.filter(row => String(row.section_id) === String(section.id)).length,
+    radialBack: buyerTemplate === "arena-bowl" && focalPoint && Array.isArray(section.geometry?.points)
+      ? Math.max(...section.geometry.points.map(point => Math.hypot((safeNumber(point.x) - focalPoint.x) / chartWidth, (safeNumber(point.y) - focalPoint.y) / chartHeight))) : null,
     radialFront: buyerTemplate === "arena-bowl" && focalPoint && Array.isArray(section.geometry?.points)
       ? Math.min(...section.geometry.points.map(point => Math.hypot(
         (safeNumber(point.x) - focalPoint.x) / chartWidth,
@@ -123,6 +126,7 @@ export function buildBuyerModel(document) {
     floors, zones, sections: sectionList, rows, seats, stageObjects,
     categoryColors, categories, focalPoint,
     buyerTemplate,
+    rowById, seatById: new Map(seats.map(seat => [seat.id, seat])),
     sectionById: new Map(sectionList.map((section) => [String(section.id), section])),
     floorById: new Map(floors.map((floor) => [String(floor.id), floor]))
   };
@@ -147,6 +151,43 @@ export function sectionRiseAt(section, x, y, model) {
   return Math.max(0, y - (section?.bounds?.minY ?? y)) * scale * Math.tan(slope);
 }
 
+// The same row bands drive the seat positions and the visible terrace treads.
+export function terraceRadius(section, x, y, model) {
+  if (section?.radialFront == null || section?.radialBack == null || !section.radialRows || !model.focalPoint) return null;
+  const span = section.radialBack - section.radialFront;
+  if (span <= 0) return null;
+  const width = Math.max(1, safeNumber(model.chart?.width, 1600));
+  const height = Math.max(1, safeNumber(model.chart?.height, 1000));
+  const radius = Math.hypot((x - model.focalPoint.x) / width, (y - model.focalPoint.y) / height);
+  const index = Math.max(0, Math.min(section.radialRows - 1, Math.floor((radius - section.radialFront) / span * section.radialRows)));
+  return section.radialFront + (index + 0.5) * span / section.radialRows;
+}
+
+export function terraceRiseAt(section, x, y, model) {
+  const radius = terraceRadius(section, x, y, model);
+  if (radius === null) return sectionRiseAt(section, x, y, model);
+  const width = Math.max(1, safeNumber(model.chart?.width, 1600));
+  const height = Math.max(1, safeNumber(model.chart?.height, 1000));
+  return sectionRiseAt(section, model.focalPoint.x + radius * width, model.focalPoint.y, model);
+}
+
+// Follow the local tangent of an authored row, including curved rows.
+// A focal point takes precedence in the viewer when one is supplied.
+export function rowSeatRotation(seat, model) {
+  const row = model.rowById?.get(String(seat.rowId));
+  if (!row || !Array.isArray(row.seat_ids) || row.seat_ids.length < 2) return -seat.rotation * Math.PI / 180;
+  const index = row.seat_ids.findIndex(id => String(id) === seat.id);
+  if (index < 0) return -seat.rotation * Math.PI / 180;
+  const before = model.seatById?.get(String(row.seat_ids[Math.max(0, index - 1)]));
+  const after = model.seatById?.get(String(row.seat_ids[Math.min(row.seat_ids.length - 1, index + 1)]));
+  if (!before || !after || Math.hypot(after.x-before.x, after.y-before.y) < 0.0001) return -seat.rotation * Math.PI / 180;
+  let angle = Math.atan2(after.y-before.y, after.x-before.x);
+  // Numbering may run in reverse. Choose the normal closest to the authored facing.
+  const authored = -seat.rotation * Math.PI / 180;
+  if (Math.cos(angle-authored) < 0) angle += Math.PI;
+  return angle;
+}
+
 export function seatWorldPoint(seat, model) {
   const width = Math.max(1, safeNumber(model.chart?.width, 1600));
   const height = Math.max(1, safeNumber(model.chart?.height, 1000));
@@ -155,7 +196,7 @@ export function seatWorldPoint(seat, model) {
   const settings = section?.settings3D || {};
   const tier = Math.max(0, Math.min(3, safeNumber(settings.tier)));
   const floorElevation = safeNumber(model.floorById?.get(String(seat.floorId))?.elevation);
-  const elevation = floorElevation + Math.max(0, safeNumber(settings.frontElevationM)) + tier * 1.25 + sectionRiseAt(section, seat.x, seat.y, model);
+  const elevation = floorElevation + Math.max(0, safeNumber(settings.frontElevationM)) + tier * 1.25 + terraceRiseAt(section, seat.x, seat.y, model);
   return {
     x: (seat.x - width / 2) * scale,
     y: elevation,

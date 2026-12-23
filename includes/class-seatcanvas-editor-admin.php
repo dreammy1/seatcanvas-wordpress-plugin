@@ -145,7 +145,8 @@ final class Editor_Admin {
 							<h2><?php esc_html_e( '3D venue preview', 'seatcanvas' ); ?></h2>
 							<p><?php esc_html_e( 'Buyer view · Read only', 'seatcanvas' ); ?></p>
 							<div class="sc-studio-info"><strong><?php esc_html_e( 'Venue', 'seatcanvas' ); ?></strong><p><?php esc_html_e( 'Inspect the current draft in 3D. Return to 2D to edit.', 'seatcanvas' ); ?></p><dl><dt><?php esc_html_e( 'Seats', 'seatcanvas' ); ?></dt><dd id="sc-studio-seats">0</dd><dt><?php esc_html_e( 'Sections', 'seatcanvas' ); ?></dt><dd id="sc-studio-sections">0</dd><dt><?php esc_html_e( 'Floors', 'seatcanvas' ); ?></dt><dd id="sc-studio-floors">0</dd></dl></div>
-							<div class="sc-studio-info"><strong><?php esc_html_e( 'Look around', 'seatcanvas' ); ?></strong><p><?php esc_html_e( 'Drag to orbit · Shift-drag to pan · Scroll or pinch to zoom', 'seatcanvas' ); ?></p></div>
+							<div class="sc-studio-info"><button type="button" class="button" id="sc-studio-detail"><?php esc_html_e( 'Row detail', 'seatcanvas' ); ?></button></div>
+                        <div class="sc-studio-info"><strong><?php esc_html_e( 'Look around', 'seatcanvas' ); ?></strong><p><?php esc_html_e( 'Drag to orbit · Shift-drag to pan · Scroll or pinch to zoom', 'seatcanvas' ); ?></p></div>
 							<button type="button" class="button" id="sc-studio-return"><?php esc_html_e( 'Return to 2D editing', 'seatcanvas' ); ?></button>
 						</section>
 						<div class="sc-inspector-head"><strong><?php esc_html_e( 'Properties', 'seatcanvas' ); ?></strong><span id="sc-selection-type"><?php esc_html_e( 'Nothing selected', 'seatcanvas' ); ?></span></div>

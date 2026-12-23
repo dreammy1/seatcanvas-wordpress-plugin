@@ -1138,6 +1138,7 @@ studioViewer.setFloor(S.floor||'');
 }catch(error){if(request===studioRequest){closeStudioView();notice('3D is unavailable. '+String(error?.message||''),true)}}
 }
 $('sc-studio-return').onclick=closeStudioView;
+$('sc-studio-detail').onclick=()=>studioViewer?.showRowDetail();
 $('sc-studio-reset').onclick=()=>studioViewer?.resetView();
 $('sc-studio-in').onclick=()=>studioViewer?.zoomIn();
 $('sc-studio-out').onclick=()=>studioViewer?.zoomOut();

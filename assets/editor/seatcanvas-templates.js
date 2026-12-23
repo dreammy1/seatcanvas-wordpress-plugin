@@ -121,9 +121,9 @@
     const floorId = uuid();
     document.floors.push({ id: floorId, name: 'Arena level' });
     const tiers = [
-      { name: 'Lower bowl', color: '#d05c74', inner: 0.225, outer: 0.278, rows: 5, elevation: 0, slope: 10 },
-      { name: 'Club level', color: '#329777', inner: 0.288, outer: 0.347, rows: 6, elevation: 2.4, slope: 14 },
-      { name: 'Upper tier', color: '#627be0', inner: 0.357, outer: 0.42, rows: 7, elevation: 5.2, slope: 18 }
+      { name: 'Lower bowl', color: '#bc9982', inner: 0.225, outer: 0.278, rows: 5, elevation: 0, slope: 10 },
+      { name: 'Club level', color: '#79a89f', inner: 0.288, outer: 0.347, rows: 6, elevation: 2.4, slope: 14 },
+      { name: 'Upper tier', color: '#c2a080', inner: 0.357, outer: 0.42, rows: 7, elevation: 5.2, slope: 18 }
     ];
     document.metadata.buyer3DTemplate = 'arena-bowl';
     document.metadata.categories = tiers.map(tier => ({
