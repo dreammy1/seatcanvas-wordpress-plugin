@@ -115,14 +115,28 @@ test('published buyer shortcode exposes a safe 2D map and progressively loads 3D
   await expect(buyer.locator('[data-sc-fullscreen]')).toBeVisible();
   await expect(buyer.locator('.scb-muted')).toContainText('Live prices and availability are not connected');
 
-  // A real published seat can be inspected and added to the selected-seat tray.
-  await buyer.locator('.scb-seat-list-wrap details summary').click();
-  await buyer.locator('.scb-seat-list-item').first().click();
+  // A real seat must be selectable directly from the 2D map canvas.
+  const seatMapBox = await buyer.locator('[data-sc-map-canvas]').boundingBox();
+  const mapScale = Math.min((seatMapBox.width - 84) / 1600, (seatMapBox.height - 84) / 1000);
+  const mapOffsetX = (seatMapBox.width - 1600 * mapScale) / 2;
+  const mapOffsetY = (seatMapBox.height - 1000 * mapScale) / 2;
+  await page.mouse.click(
+    seatMapBox.x + mapOffsetX + 332 * mapScale,
+    seatMapBox.y + mapOffsetY + 377 * mapScale
+  );
   await expect(buyer.locator('[data-sc-detail]')).toBeVisible();
   await expect(buyer.locator('[data-sc-detail-seat]')).toHaveText('1');
   await buyer.locator('[data-sc-add-seat]').click();
   await expect(buyer.locator('[data-sc-selected-count]')).toHaveText('1 selected');
   await expect(buyer.locator('[data-sc-selected-list]')).toContainText('Seat 1');
+
+  // The accessible seat list shares the same canonical selection model.
+  await buyer.locator('.scb-seat-list-wrap details summary').click();
+  await buyer.locator('.scb-seat-list-item').nth(1).click();
+  await expect(buyer.locator('[data-sc-detail-seat]')).toHaveText('2');
+  await buyer.locator('[data-sc-add-seat]').click();
+  await expect(buyer.locator('[data-sc-selected-count]')).toHaveText('2 selected');
+  await expect(buyer.locator('[data-sc-selected-list]')).toContainText('Seat 2');
 
   const mapBox = await buyer.locator('[data-sc-map-canvas]').boundingBox();
   expect(mapBox?.width).toBeGreaterThan(100);
