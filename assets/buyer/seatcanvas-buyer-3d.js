@@ -1078,7 +1078,24 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     pointerPositions.delete(event.pointerId);
     if (pointerPositions.size < 2) pinchStart = null;
     if (!moved && pointerPositions.size === 0) pick(event.clientX, event.clientY);
-    if (pointerPositions.size === 0) dragOrigin = null;
+    if (pointerPositions.size === 1) {
+      // Rebase a continuing one-finger drag after a pinch so the camera
+      // doesn't jump back to the original first-pointer coordinates.
+      const remaining = [...pointerPositions.values()][0];
+      dragOrigin = {
+        x: remaining.x,
+        y: remaining.y,
+        lastX: remaining.x,
+        lastY: remaining.y,
+        moved: true,
+        shift: false
+      };
+      startYaw = yaw;
+      startPitch = pitch;
+      startDistance = distance;
+    } else if (pointerPositions.size === 0) {
+      dragOrigin = null;
+    }
     lastPointerType = pointerType || lastPointerType;
   });
   renderer.domElement.addEventListener("pointercancel", (event) => {
