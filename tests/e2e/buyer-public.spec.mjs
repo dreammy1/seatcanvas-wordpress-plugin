@@ -167,6 +167,16 @@ test('published buyer shortcode exposes a safe 2D map and progressively loads 3D
     await expect.poll(async () => page.evaluate(() =>
       performance.getEntriesByType('resource').filter(item => /three\.module\.js/.test(item.name)).length
     ), { timeout: 30_000 }).toBeGreaterThan(0);
+    // Eye-level seat view exposes working zoom controls as well as gesture guidance.
+    await expect(buyer.locator('[data-sc-view-from-seat]')).toBeVisible();
+    await buyer.locator('[data-sc-view-from-seat]').click();
+    await expect(buyer.locator('[data-sc-view-here]')).toBeVisible();
+    await expect(buyer.locator('.scb-3d-gesture-hint')).toContainText('Pinch to zoom');
+    await buyer.locator('[data-sc-zoom-in]').click();
+    await buyer.locator('[data-sc-zoom-out]').click();
+    await buyer.locator('[data-sc-back-view]').click();
+    await expect(buyer.locator('[data-sc-view-here]')).toBeHidden();
+
     await buyer.locator('[data-sc-view="map"]').click();
   } else {
     await expect(buyer.locator('[data-sc-error]')).toContainText('3D is unavailable');
