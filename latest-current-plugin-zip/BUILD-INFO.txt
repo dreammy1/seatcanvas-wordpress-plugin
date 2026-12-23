@@ -1,5 +1,5 @@
 Milestone: SC-17 cross-browser acceptance automation
-Source commit: 7994530ff85f05647ba2bcf0df745601a688ccf7
+Source commit: cb71474e8a5f07126a67ef5e5d5072269742616b
 Plugin version: 0.1.7
-Built UTC: 2026-12-23T12:46:44Z
-Validation: GitHub Actions run 51335737118
+Built UTC: 2026-12-23T12:48:07Z
+Workflow run: 51335939594
