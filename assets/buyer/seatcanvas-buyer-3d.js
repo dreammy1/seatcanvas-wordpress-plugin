@@ -9,7 +9,7 @@ function clamp(value, minimum, maximum) {
   return Math.max(minimum, Math.min(maximum, value));
 }
 
-function sectionPolygon(section, scale, centerX, centerY) {
+function sectionPolygon(section, scale, centerX, centerY, footprintScale = 1) {
   const geometry = section.geometry || {};
   let points = Array.isArray(geometry.points) && geometry.points.length >= 3
     ? geometry.points.map((point) => ({ x: Number(point.x), y: Number(point.y) }))
@@ -37,10 +37,16 @@ function sectionPolygon(section, scale, centerX, centerY) {
       });
     }
   }
+  // Scale around this section's own centroid, not the venue origin. This
+  // lets the Arena Bowl build nested structural risers without shifting seats.
+  const centroid = points.reduce((sum, point) => ({
+    x: sum.x + point.x / points.length,
+    y: sum.y + point.y / points.length
+  }), { x: 0, y: 0 });
   const shape = new THREE.Shape();
   points.forEach((point, index) => {
-    const x = (point.x - centerX) * scale;
-    const y = (point.y - centerY) * scale;
+    const x = (centroid.x + (point.x - centroid.x) * footprintScale - centerX) * scale;
+    const y = (centroid.y + (point.y - centroid.y) * footprintScale - centerY) * scale;
     if (index === 0) shape.moveTo(x, y);
     else shape.lineTo(x, y);
   });
@@ -130,8 +136,8 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches || false;
 
   function sectionElevation(section) {
-    const settings = section.settings3D || {};
-    const floorElevation = Number(model.floorById?.get(String(section.floor_id))?.elevation || 0);
+    const settings = section?.settings3D || {};
+    const floorElevation = Number(model.floorById?.get(String(section?.floor_id || ""))?.elevation || 0);
     return floorElevation + Math.max(0, Number(settings.frontElevationM || 0)) + clamp(Number(settings.tier || 0), 0, 3) * 1.25;
   }
 
@@ -148,9 +154,49 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   plinth.position.y = -1.55;
   scene.add(plinth);
 
+  // Built-in "Arena Bowl" buyer template, inspired by the supplied SeatCanvas
+  // reference composition. Chart seat IDs and section geometry remain canonical.
+  const buyerTemplate = String(model.buyerTemplate || "arena-bowl");
+  if (buyerTemplate === "arena-bowl") {
+    const shellMaterial = new THREE.MeshStandardMaterial({
+      color: "#514536", roughness: 0.78, metalness: 0.18,
+      side: THREE.DoubleSide
+    });
+    const railMaterial = new THREE.MeshStandardMaterial({
+      color: "#b49a72", roughness: 0.48, metalness: 0.55
+    });
+    const radiusX = worldWidth * 0.62 + 3.5;
+    const radiusZ = worldDepth * 0.62 + 3.5;
+    const railAt = (y, tubeRadius) => {
+      const points = Array.from({ length: 65 }, (_, index) => {
+        const angle = (index / 64) * Math.PI * 2;
+        return new THREE.Vector3(Math.cos(angle) * radiusX, y, Math.sin(angle) * radiusZ);
+      });
+      const curve = new THREE.CatmullRomCurve3(points, true, "catmullrom", 0.15);
+      const rail = new THREE.Mesh(new THREE.TubeGeometry(curve, 160, tubeRadius, 8, true), railMaterial);
+      scene.add(rail);
+    };
+    railAt(0.82, 0.16);
+    railAt(3.65, 0.2);
+    for (let index = 0; index < 48; index += 1) {
+      const angle = (index / 48) * Math.PI * 2;
+      const rib = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.13, 0.2, 3.05, 8),
+        shellMaterial
+      );
+      rib.position.set(Math.cos(angle) * radiusX, 2.15, Math.sin(angle) * radiusZ);
+      rib.rotation.z = Math.cos(angle) * -0.045;
+      rib.rotation.x = Math.sin(angle) * 0.045;
+      scene.add(rib);
+    }
+    railAt(0.28, 0.12);
+  }
+
   const stageMaterial = new THREE.MeshStandardMaterial({ color: "#4a4039", roughness: 0.72 });
   const aisleMaterial = new THREE.MeshStandardMaterial({ color: "#262d39", roughness: 0.92 });
   const entranceMaterial = new THREE.MeshStandardMaterial({ color: "#9a8058", roughness: 0.76, metalness: 0.12 });
+  const tunnelInteriorMaterial = new THREE.MeshStandardMaterial({ color: "#111722", roughness: 0.98 });
+  const tunnelFloorMaterial = new THREE.MeshStandardMaterial({ color: "#353b45", roughness: 0.94 });
   const wayfindingMaterial = new THREE.MeshStandardMaterial({ color: "#e5b451", roughness: 0.6, metalness: 0.12 });
   const auxiliaryGroups = [];
   model.stageObjects.forEach((item) => {
@@ -167,10 +213,110 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     group.userData.floorId = String(item.floor_id || section?.floor_id || "");
     group.userData.zoneId = String(item.zone_id || section?.zone_id || "");
     if (item.type === "stage" || item.type === "shape") {
-      const stage = new THREE.Mesh(new THREE.BoxGeometry(w, item.type === "stage" ? 1.2 : 0.3, d), stageMaterial);
-      stage.position.set(cx, baseY + (item.type === "stage" ? 0.05 : 0), cz);
-      stage.rotation.y = -Number(g.rotation || 0) * Math.PI / 180;
-      group.add(stage);
+      if (item.type === "stage") {
+        // Build a compact concert-style stage in local coordinates so platform,
+        // screen and lighting truss all share the chart-authored rotation.
+        const stageGroup = new THREE.Group();
+        stageGroup.position.set(cx, baseY, cz);
+        stageGroup.rotation.y = -Number(g.rotation || 0) * Math.PI / 180;
+
+        const platform = new THREE.Mesh(new THREE.BoxGeometry(w, 1.2, d), stageMaterial);
+        platform.position.y = 0.05;
+        stageGroup.add(platform);
+
+        const fascia = new THREE.Mesh(
+          new THREE.BoxGeometry(w * 0.96, 0.28, 0.12),
+          entranceMaterial
+        );
+        fascia.position.set(0, -0.42, d * 0.48);
+        stageGroup.add(fascia);
+
+        const screenWidth = Math.max(1.2, w * 0.62);
+        const screenHeight = Math.max(0.9, Math.min(5.2, d * 0.24));
+        const screenFrame = new THREE.Mesh(
+          new THREE.BoxGeometry(screenWidth + 0.32, screenHeight + 0.3, 0.32),
+          entranceMaterial
+        );
+        screenFrame.position.set(0, screenHeight / 2 + 1.35, -d * 0.34);
+        stageGroup.add(screenFrame);
+
+        const screenMaterial = new THREE.MeshStandardMaterial({
+          color: "#243b63", emissive: "#173b70", emissiveIntensity: 1.15,
+          roughness: 0.32, metalness: 0.12
+        });
+        const screen = new THREE.Mesh(
+          new THREE.PlaneGeometry(screenWidth, screenHeight),
+          screenMaterial
+        );
+        screen.position.set(0, screenHeight / 2 + 1.35, -d * 0.34 + 0.18);
+        stageGroup.add(screen);
+
+        // Flanking line-array speaker towers add recognizable stage-side
+        // structure while remaining proportionate to small chart stages.
+        const speakerCabinetMaterial = new THREE.MeshStandardMaterial({
+          color: "#171b23", roughness: 0.72, metalness: 0.28
+        });
+        const speakerConeMaterial = new THREE.MeshStandardMaterial({
+          color: "#080b10", roughness: 0.88, metalness: 0.08
+        });
+        const towerWidth = Math.max(0.34, Math.min(0.82, w * 0.055));
+        const towerHeight = Math.max(1.8, Math.min(4.6, screenHeight * 0.9 + 1.2));
+        const towerZ = -d * 0.08;
+        [-1, 1].forEach((side) => {
+          const tower = new THREE.Group();
+          tower.position.set(side * (screenWidth * 0.5 + towerWidth * 0.72), towerHeight / 2, towerZ);
+          const cabinet = new THREE.Mesh(
+            new THREE.BoxGeometry(towerWidth, towerHeight, 0.48),
+            speakerCabinetMaterial
+          );
+          tower.add(cabinet);
+          const driverCount = Math.max(3, Math.min(6, Math.round(towerHeight / 0.72)));
+          for (let driverIndex = 0; driverIndex < driverCount; driverIndex += 1) {
+            const driver = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.105, 0.105, 0.035, 12),
+              speakerConeMaterial
+            );
+            driver.rotation.x = Math.PI / 2;
+            driver.position.set(0, -towerHeight * 0.38 + driverIndex * (towerHeight * 0.76 / Math.max(1, driverCount - 1)), 0.255);
+            tower.add(driver);
+          }
+          stageGroup.add(tower);
+        });
+
+        const trussY = screenHeight + 2.15;
+        const trussZ = -d * 0.24;
+        const truss = new THREE.Mesh(
+          new THREE.BoxGeometry(w * 0.78, 0.16, 0.16),
+          entranceMaterial
+        );
+        truss.position.set(0, trussY, trussZ);
+        stageGroup.add(truss);
+
+        const supportGeometry = new THREE.CylinderGeometry(0.055, 0.075, trussY, 7);
+        [-1, 1].forEach((side) => {
+          const support = new THREE.Mesh(supportGeometry, entranceMaterial);
+          support.position.set(side * w * 0.37, trussY / 2, trussZ);
+          stageGroup.add(support);
+        });
+
+        const lampMaterial = new THREE.MeshStandardMaterial({
+          color: "#fff0c2", emissive: "#ffbd63", emissiveIntensity: 1.7,
+          roughness: 0.3
+        });
+        const lampCount = Math.max(4, Math.min(12, Math.round(w / 1.8)));
+        for (let lampIndex = 0; lampIndex < lampCount; lampIndex += 1) {
+          const lampX = -w * 0.34 + (w * 0.68 * lampIndex) / Math.max(1, lampCount - 1);
+          const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), lampMaterial);
+          lamp.position.set(lampX, trussY - 0.18, trussZ + 0.12);
+          stageGroup.add(lamp);
+        }
+        group.add(stageGroup);
+      } else {
+        const shape = new THREE.Mesh(new THREE.BoxGeometry(w, 0.3, d), stageMaterial);
+        shape.position.set(cx, baseY, cz);
+        shape.rotation.y = -Number(g.rotation || 0) * Math.PI / 180;
+        group.add(shape);
+      }
     } else if (item.type === "aisle") {
       const path = new THREE.Mesh(new THREE.BoxGeometry(w, 0.12, d), aisleMaterial);
       path.position.set(cx, baseY + 0.04, cz);
@@ -180,18 +326,91 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       edge.position.set(cx - w * 0.46, baseY + 0.12, cz);
       edge.rotation.y = -Number(g.rotation || 0) * Math.PI / 180;
       group.add(edge);
+
+      // Model the aisle as a shallow run of visible treads rather than a
+      // featureless ramp. Treads follow the aisle's own rotation and preserve
+      // the chart-authored aisle footprint.
+      const stepCount = Math.max(3, Math.min(18, Math.round(d / 0.72)));
+      const treadDepth = d / stepCount;
+      const treadHeight = Math.min(0.16, Math.max(0.07, d * 0.018));
+      const rotation = -Number(g.rotation || 0) * Math.PI / 180;
+      for (let step = 0; step < stepCount; step += 1) {
+        const localZ = -d / 2 + treadDepth * (step + 0.5);
+        const tread = new THREE.Mesh(
+          new THREE.BoxGeometry(Math.max(0.3, w * 0.88), treadHeight, Math.max(0.12, treadDepth * 0.72)),
+          entranceMaterial
+        );
+        tread.position.set(
+          cx + Math.sin(rotation) * localZ,
+          baseY + 0.13 + step * treadHeight * 0.34,
+          cz + Math.cos(rotation) * localZ
+        );
+        tread.rotation.y = rotation;
+        group.add(tread);
+      }
     } else if (item.type === "entrance") {
+      // A chart-authored entrance becomes a short, open-front concourse tunnel.
+      // Build in local space so the whole portal follows the editor rotation.
       const postHeight = 2.8;
-      const postWidth = Math.max(0.16, Math.min(0.42, w * 0.08));
-      const post = new THREE.BoxGeometry(postWidth, postHeight, 0.38);
+      const openingWidth = Math.max(1.2, w * 0.72);
+      const wallThickness = Math.max(0.18, Math.min(0.42, w * 0.055));
+      const tunnelLength = Math.max(1.2, d * 0.78);
+      const localGroup = new THREE.Group();
+      localGroup.position.set(cx, baseY, cz);
+      localGroup.rotation.y = -Number(g.rotation || 0) * Math.PI / 180;
+
+      const tunnelFloor = new THREE.Mesh(
+        new THREE.BoxGeometry(openingWidth, 0.12, tunnelLength),
+        tunnelFloorMaterial
+      );
+      tunnelFloor.position.set(0, 0.06, -tunnelLength * 0.42);
+      localGroup.add(tunnelFloor);
+
       [-1, 1].forEach((side) => {
-        const pillar = new THREE.Mesh(post, entranceMaterial);
-        pillar.position.set(cx + side * Math.max(0.5, w * 0.38), baseY + postHeight / 2, cz);
-        group.add(pillar);
+        const wall = new THREE.Mesh(
+          new THREE.BoxGeometry(wallThickness, postHeight, tunnelLength),
+          entranceMaterial
+        );
+        wall.position.set(side * (openingWidth / 2 + wallThickness / 2), postHeight / 2, -tunnelLength * 0.42);
+        localGroup.add(wall);
+
+        const pillar = new THREE.Mesh(
+          new THREE.BoxGeometry(wallThickness * 1.35, postHeight + 0.18, 0.48),
+          entranceMaterial
+        );
+        pillar.position.set(side * openingWidth / 2, (postHeight + 0.18) / 2, 0);
+        localGroup.add(pillar);
       });
-      const header = new THREE.Mesh(new THREE.BoxGeometry(Math.max(1, w * 0.9), 0.28, 0.5), entranceMaterial);
-      header.position.set(cx, baseY + postHeight, cz);
-      group.add(header);
+
+      const roof = new THREE.Mesh(
+        new THREE.BoxGeometry(openingWidth + wallThickness * 2, 0.34, tunnelLength),
+        entranceMaterial
+      );
+      roof.position.set(0, postHeight + 0.12, -tunnelLength * 0.42);
+      localGroup.add(roof);
+
+      const darkInterior = new THREE.Mesh(
+        new THREE.BoxGeometry(openingWidth * 0.94, postHeight * 0.88, 0.08),
+        tunnelInteriorMaterial
+      );
+      darkInterior.position.set(0, postHeight * 0.47, -tunnelLength * 0.84);
+      localGroup.add(darkInterior);
+
+      const threshold = new THREE.Mesh(
+        new THREE.BoxGeometry(openingWidth * 0.94, 0.07, 0.34),
+        wayfindingMaterial
+      );
+      threshold.position.set(0, 0.14, -0.18);
+      localGroup.add(threshold);
+
+      const header = new THREE.Mesh(
+        new THREE.BoxGeometry(openingWidth + wallThickness * 2, 0.3, 0.56),
+        entranceMaterial
+      );
+      header.position.set(0, postHeight + 0.28, 0);
+      localGroup.add(header);
+      group.add(localGroup);
+      group.userData.hasTunnel = true;
     } else if (item.type === "wayfinding") {
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.7, 8), entranceMaterial);
       pole.position.set(cx, baseY + 0.85, cz);
@@ -203,6 +422,17 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     auxiliaryGroups.push(group);
   });
 
+  const riserMaterial = new THREE.MeshStandardMaterial({
+    color: "#62594d", roughness: 0.94, metalness: 0.02,
+    side: THREE.DoubleSide
+  });
+  const riserEdgeMaterial = new THREE.LineBasicMaterial({
+    color: "#98836a", transparent: true, opacity: 0.48
+  });
+  const sectionRailMaterial = new THREE.MeshStandardMaterial({
+    color: "#b49a72", roughness: 0.48, metalness: 0.55
+  });
+
   model.sections.forEach((section) => {
     const settings = section.settings3D || {};
     const materialColor = model.categoryColors.get(section.categoryId) || "#64748b";
@@ -210,6 +440,30 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       color: materialColor, roughness: 0.86, metalness: 0.04,
       transparent: true, opacity: 0.86, side: THREE.DoubleSide
     });
+    // Three nested concrete tiers give each section a readable stepped
+    // bowl profile. Their footprints expand around the section centroid while
+    // canonical seat coordinates and the top seating elevation remain fixed.
+    if (buyerTemplate === "arena-bowl") {
+      [
+        { footprint: 1.105, y: -1.32, depth: 0.22 },
+        { footprint: 1.072, y: -1.10, depth: 0.22 },
+        { footprint: 1.038, y: -0.88, depth: 0.22 }
+      ].forEach((tier) => {
+        const tierGeometry = new THREE.ExtrudeGeometry(
+          sectionPolygon(section, scale, centerX, centerY, tier.footprint),
+          { depth: tier.depth, bevelEnabled: false, steps: 1 }
+        );
+        tierGeometry.rotateX(-Math.PI / 2);
+        const tierMesh = new THREE.Mesh(tierGeometry, riserMaterial);
+        tierMesh.position.y = sectionElevation(section) + tier.y;
+        tierMesh.userData.sectionId = section.id;
+        scene.add(tierMesh);
+        const tierEdges = new THREE.LineSegments(new THREE.EdgesGeometry(tierGeometry), riserEdgeMaterial);
+        tierEdges.position.copy(tierMesh.position);
+        scene.add(tierEdges);
+      });
+    }
+
     const geometry = new THREE.ExtrudeGeometry(sectionPolygon(section, scale, centerX, centerY), {
       depth: 0.62, bevelEnabled: true, bevelSegments: 1,
       steps: 1, bevelSize: 0.08, bevelThickness: 0.05
@@ -227,6 +481,81 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     mesh.userData.outline = outline;
     scene.add(outline);
     sectionMeshes.push(mesh);
+
+    // Low perimeter guardrails make tier edges legible, but leave real
+    // openings wherever a chart-authored aisle crosses the section boundary.
+    if (buyerTemplate === "arena-bowl" && settings.railing3D !== false) {
+      const boundary = sectionPolygon(section, scale, centerX, centerY).extractPoints(8).shape;
+      const railY = sectionElevation(section) + 0.92;
+      const aisleObjects = model.stageObjects.filter((item) => {
+        if (item.type !== "aisle") return false;
+        if (item.section_id && String(item.section_id) !== String(section.id)) return false;
+        if (item.floor_id && section.floor_id && String(item.floor_id) !== String(section.floor_id)) return false;
+        if (item.zone_id && section.zone_id && String(item.zone_id) !== String(section.zone_id)) return false;
+        return true;
+      });
+      const isAisleOpening = (point) => {
+        const chartX = point.x / scale + centerX;
+        const chartY = -point.z / scale + centerY;
+        return aisleObjects.some((item) => {
+          const g = item.geometry || {};
+          const aisleWidth = Math.max(1, Number(g.width || 1));
+          const aisleDepth = Math.max(1, Number(g.height || 1));
+          const aisleX = Number(g.x || 0) + aisleWidth / 2;
+          const aisleY = Number(g.y || 0) + aisleDepth / 2;
+          const angle = Number(g.rotation || 0) * Math.PI / 180;
+          const dx = chartX - aisleX;
+          const dy = chartY - aisleY;
+          const localX = dx * Math.cos(angle) + dy * Math.sin(angle);
+          const localY = -dx * Math.sin(angle) + dy * Math.cos(angle);
+          const margin = 0.48 / scale;
+          return Math.abs(localX) <= aisleWidth / 2 + margin &&
+            Math.abs(localY) <= aisleDepth / 2 + margin;
+        });
+      };
+
+      if (boundary.length >= 3) {
+        const postGeometry = new THREE.CylinderGeometry(0.045, 0.055, 0.92, 6);
+        const addRailRun = (run) => {
+          if (run.length < 2) return;
+          const curve = new THREE.CatmullRomCurve3(run, false, "centripetal");
+          const rail = new THREE.Mesh(
+            new THREE.TubeGeometry(curve, Math.max(8, run.length * 3), 0.055, 6, false),
+            sectionRailMaterial
+          );
+          rail.userData.sectionId = section.id;
+          scene.add(rail);
+          run.forEach((point, index) => {
+            if (index % 3 !== 0 && index !== run.length - 1) return;
+            const post = new THREE.Mesh(postGeometry, sectionRailMaterial);
+            post.position.set(point.x, railY - 0.46, point.z);
+            post.userData.sectionId = section.id;
+            scene.add(post);
+          });
+        };
+
+        boundary.forEach((from, edgeIndex) => {
+          const to = boundary[(edgeIndex + 1) % boundary.length];
+          const subdivisions = Math.max(8, Math.ceil(from.distanceTo(to) / 0.65));
+          let run = [];
+          for (let step = 0; step <= subdivisions; step += 1) {
+            const t = step / subdivisions;
+            const point = new THREE.Vector3(
+              from.x + (to.x - from.x) * t,
+              railY,
+              -(from.y + (to.y - from.y) * t)
+            );
+            if (isAisleOpening(point)) {
+              addRailRun(run);
+              run = [];
+            } else {
+              run.push(point);
+            }
+          }
+          addRailRun(run);
+        });
+      }
+    }
 
     if (badgeLayer) {
       const badge = document.createElement("span");
@@ -385,6 +714,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   }
 
   function resetView() {
+    orbitVelocity = { yaw: 0, pitch: 0 };
     viewSeatId = null;
     focusRing.visible = false;
     seatSpotlight.visible = false;
@@ -414,22 +744,59 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   }
 
   function viewFromSeat(seatId) {
+    orbitVelocity = { yaw: 0, pitch: 0 };
     const seat = model.seats.find((item) => item.id === seatId);
     const world = seatWorld.get(seatId);
     if (!seat || !world) return;
     viewSeatId = seatId;
     ceilingGroup.visible = true;
     seatSpotlight.visible = true;
-    seatSpotlight.position.copy(world.position).add(new THREE.Vector3(0, 3.8, 0));
-    yaw = Math.atan2(-world.forward.x, -world.forward.z);
-    pitch = 0;
+    seatSpotlight.position.copy(world.position).add(new THREE.Vector3(0, 4.2, 0));
     focusRing.visible = true;
     focusRing.position.copy(world.position).add(new THREE.Vector3(0, 0.1, 0));
-    const eye = world.position.clone().add(new THREE.Vector3(0, 1.15, 0));
-    const look = eye.clone().add(world.forward.clone().multiplyScalar(8));
+
+    const eye = world.position.clone().add(new THREE.Vector3(0, 1.28, 0));
+    const seatDirection = world.forward.clone();
+    seatDirection.y = 0;
+    if (seatDirection.lengthSq() < 0.0001) seatDirection.set(0, 0, -1);
+    seatDirection.normalize();
+
+    // When a stage exists, bias the buyer's eye-level composition toward it.
+    // Keep a portion of the seat's authored forward vector so unusual layouts
+    // and side-facing seats retain their intended orientation.
+    let viewDirection = seatDirection.clone();
+    const stageTargets = (model.stageObjects || [])
+      .filter((item) => item.type === "stage")
+      .map((item) => {
+        const geometry = item.geometry || {};
+        const width = Math.max(1, Number(geometry.width || 40));
+        const depth = Math.max(1, Number(geometry.height || 20));
+        return new THREE.Vector3(
+          (Number(geometry.x || 0) + width / 2 - centerX) * scale,
+          sectionElevation(model.sectionById?.get(String(item.section_id))) + 2.2,
+          -(Number(geometry.y || 0) + depth / 2 - centerY) * scale
+        );
+      });
+    if (stageTargets.length) {
+      const stageTarget = stageTargets.reduce((nearest, candidate) =>
+        candidate.distanceToSquared(eye) < nearest.distanceToSquared(eye) ? candidate : nearest
+      );
+      const stageDirection = stageTarget.clone().sub(eye);
+      stageDirection.y = 0.12;
+      if (stageDirection.lengthSq() > 0.0001) {
+        stageDirection.normalize();
+        viewDirection = seatDirection.multiplyScalar(0.42)
+          .add(stageDirection.multiplyScalar(0.58)).normalize();
+      }
+    }
+
+    yaw = Math.atan2(-viewDirection.x, -viewDirection.z);
+    pitch = 0;
+    const look = eye.clone().add(viewDirection.multiplyScalar(20));
+    look.y = Math.max(eye.y + 0.65, look.y);
     const fromEye = camera.position.clone();
     const fromLook = target.clone();
-    const duration = reducedMotion ? 1 : 300;
+    const duration = reducedMotion ? 1 : 620;
     const startedAt = performance.now();
     const token = ++cameraAnimationToken;
     const transition = (now) => {
@@ -569,7 +936,14 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     seatMeshGroups.forEach((group) => meshes.push(group.cushion));
     const hits = raycaster.intersectObjects([...meshes, ...sectionMeshes], false);
     if (!hits.length) return;
-    const hit = hits[0];
+    // Seat cushions are the actionable targets. A section slab can be closer to
+    // the camera than a chair, so always resolve the nearest seat hit first.
+    const seatHit = hits.find((entry) =>
+      entry.object.userData.seatIds && Number.isInteger(entry.instanceId)
+    );
+    const sectionHit = hits.find((entry) => entry.object.userData.sectionId);
+    const hit = seatHit || sectionHit;
+    if (!hit) return;
     if (hit.object.userData.seatIds && Number.isInteger(hit.instanceId)) {
       const id = hit.object.userData.seatIds[hit.instanceId];
       if (id) {
@@ -597,6 +971,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   let startPitch = pitch;
   let startDistance = distance;
   let pinchStart = null;
+  let orbitVelocity = { yaw: 0, pitch: 0 };
   renderer.domElement.addEventListener("pointerdown", (event) => {
     if (disposed) return;
     cameraAnimationToken += 1;
@@ -653,7 +1028,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       camera.position.copy(eye);
       camera.lookAt(look);
       target.copy(look);
-    } else if (dragOrigin.shift || lastPointerType === "touch") {
+    } else if (dragOrigin.shift) {
       const panScale = distance * 0.0014;
       target.x -= (event.clientX - dragOrigin.lastX) * panScale;
       target.z += (event.clientY - dragOrigin.lastY) * panScale;
@@ -661,8 +1036,12 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       target.z = clamp(target.z, -worldDepth * 0.6, worldDepth * 0.6);
       applyCamera();
     } else {
+      const deltaX = event.clientX - dragOrigin.lastX;
+      const deltaY = event.clientY - dragOrigin.lastY;
       yaw = startYaw - (event.clientX - dragOrigin.x) * 0.004;
       pitch = clamp(startPitch + (event.clientY - dragOrigin.y) * 0.003, 0.16, 1.42);
+      orbitVelocity.yaw = -deltaX * 0.0011;
+      orbitVelocity.pitch = deltaY * 0.0008;
       applyCamera();
     }
     dragOrigin.lastX = event.clientX;
@@ -743,6 +1122,18 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   function renderLoop() {
     if (disposed) return;
     animationFrame = requestAnimationFrame(renderLoop);
+    if (!reducedMotion && !dragOrigin && pointerPositions.size === 0 && !viewSeatId) {
+      if (Math.abs(orbitVelocity.yaw) + Math.abs(orbitVelocity.pitch) > 0.00008) {
+        yaw += orbitVelocity.yaw;
+        pitch = clamp(pitch + orbitVelocity.pitch, 0.16, 1.42);
+        orbitVelocity.yaw *= 0.9;
+        orbitVelocity.pitch *= 0.9;
+        applyCamera();
+      } else {
+        orbitVelocity.yaw = 0;
+        orbitVelocity.pitch = 0;
+      }
+    }
     renderer.render(scene, camera);
     updateBadges();
   }

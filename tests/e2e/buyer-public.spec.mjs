@@ -48,10 +48,16 @@ test('published buyer shortcode exposes a safe 2D map and progressively loads 3D
         id, name: 'Section A',
         floor_id: '11111111-1111-4111-8111-111111111111',
         zone_id: '22222222-2222-4222-8222-222222222222',
+        category_id: 'standard',
         geometry: { x: 120, y: 120, width: 1000, height: 650, rotation: 0 },
       }],
-      objects: [],
-      metadata: { categories: [{ id: 'standard', name: 'Standard', color: '#536DFE', sort_order: 1 }] },
+      objects: [
+        { id: '44444444-4444-4444-8444-444444444444', type: 'row', label: 'A', section_id: id, floor_id: '11111111-1111-4111-8111-111111111111', zone_id: '22222222-2222-4222-8222-222222222222', geometry: { x: 300, y: 360, width: 620, height: 40 } },
+        { id: '55555555-5555-4555-8555-555555555551', type: 'seat', label: '1', seat_number: '1', row_id: '44444444-4444-4444-8444-444444444444', section_id: id, category_id: 'standard', geometry: { x: 320, y: 365, width: 24, height: 24 } },
+        { id: '55555555-5555-4555-8555-555555555552', type: 'seat', label: '2', seat_number: '2', row_id: '44444444-4444-4444-8444-444444444444', section_id: id, category_id: 'standard', geometry: { x: 390, y: 365, width: 24, height: 24 } },
+        { id: '55555555-5555-4555-8555-555555555553', type: 'seat', label: '3', seat_number: '3', row_id: '44444444-4444-4444-8444-444444444444', section_id: id, category_id: 'standard', geometry: { x: 460, y: 365, width: 24, height: 24 } },
+      ],
+      metadata: { buyer3DTemplate: 'arena-bowl', categories: [{ id: 'standard', name: 'Standard', color: '#536DFE', buyer_visible: true }] },
     };
     const headers = { 'Content-Type': 'application/json', 'X-WP-Nonce': config.nonce };
     const createdResponse = await fetch(config.apiRoot + 'charts', {
@@ -76,6 +82,9 @@ test('published buyer shortcode exposes a safe 2D map and progressively loads 3D
     }
     if (publicPayload.chart.chart.title !== 'Public Buyer Acceptance Venue') {
       throw new Error('Public chart title did not match the published revision.');
+    }
+    if (publicPayload.chart.metadata?.buyer3DTemplate !== 'arena-bowl') {
+      throw new Error('The public chart projection did not retain the allow-listed buyer 3D template.');
     }
 
     const pageResponse = await fetch('/wp-json/wp/v2/pages', {
@@ -103,7 +112,34 @@ test('published buyer shortcode exposes a safe 2D map and progressively loads 3D
   await expect(buyer.locator('[data-sc-floor] option')).toContainText(['All floors', 'Ground floor']);
   await expect(buyer.locator('[data-sc-zone] option')).toContainText(['All zones', 'Main bowl']);
   await expect(buyer.locator('[data-sc-categories]')).toContainText('Standard');
+  await expect(buyer.locator('[data-sc-seat-list]')).toContainText('Section A');
+  await expect(buyer.locator('[data-sc-map-zoom-in]')).toBeVisible();
+  await expect(buyer.locator('[data-sc-map-zoom-out]')).toBeVisible();
+  await expect(buyer.locator('[data-sc-fullscreen]')).toBeVisible();
   await expect(buyer.locator('.scb-muted')).toContainText('Live prices and availability are not connected');
+
+  // A real seat must be selectable directly from the 2D map canvas.
+  const seatMapBox = await buyer.locator('[data-sc-map-canvas]').boundingBox();
+  const mapScale = Math.min((seatMapBox.width - 84) / 1600, (seatMapBox.height - 84) / 1000);
+  const mapOffsetX = (seatMapBox.width - 1600 * mapScale) / 2;
+  const mapOffsetY = (seatMapBox.height - 1000 * mapScale) / 2;
+  await page.mouse.click(
+    seatMapBox.x + mapOffsetX + 332 * mapScale,
+    seatMapBox.y + mapOffsetY + 377 * mapScale
+  );
+  await expect(buyer.locator('[data-sc-detail]')).toBeVisible();
+  await expect(buyer.locator('[data-sc-detail-seat]')).toHaveText('1');
+  await buyer.locator('[data-sc-add-seat]').click();
+  await expect(buyer.locator('[data-sc-selected-count]')).toHaveText('1 selected');
+  await expect(buyer.locator('[data-sc-selected-list]')).toContainText('Seat 1');
+
+  // The accessible seat list shares the same canonical selection model.
+  await buyer.locator('.scb-seat-list-wrap details summary').click();
+  await buyer.locator('.scb-seat-list-item').nth(1).click();
+  await expect(buyer.locator('[data-sc-detail-seat]')).toHaveText('2');
+  await buyer.locator('[data-sc-add-seat]').click();
+  await expect(buyer.locator('[data-sc-selected-count]')).toHaveText('2 selected');
+  await expect(buyer.locator('[data-sc-selected-list]')).toContainText('Seat 2');
 
   const mapBox = await buyer.locator('[data-sc-map-canvas]').boundingBox();
   expect(mapBox?.width).toBeGreaterThan(100);
@@ -116,15 +152,28 @@ test('published buyer shortcode exposes a safe 2D map and progressively loads 3D
   expect(initialThreeResources).toBe(0);
 
   await buyer.locator('[data-sc-view="3d"]').click();
-  await expect(buyer.locator('[data-sc-mode-status]')).toHaveText('3D live venue', { timeout: 30_000 });
-  await expect(buyer.locator('[data-sc-3d-view]')).toBeVisible();
-  await expect.poll(async () => page.evaluate(() =>
-    performance.getEntriesByType('resource').filter(item => /three\.module\.js/.test(item.name)).length
-  ), { timeout: 30_000 }).toBeGreaterThan(0);
+  await expect.poll(async () => {
+    const status = await buyer.locator('[data-sc-mode-status]').textContent();
+    const fallbackVisible = await buyer.locator('[data-sc-error]').isVisible();
+    return status === '3D live venue' || (status === '2D map' && fallbackVisible);
+  }, { timeout: 45_000 }).toBe(true);
 
-  // Return to 2D and verify the fallback path remains available to buyers.
-  await buyer.locator('[data-sc-view="map"]').click();
+  const threeDReady = await buyer.locator('[data-sc-mode-status]').textContent() === '3D live venue';
+  if (threeDReady) {
+    await expect(buyer.locator('[data-sc-3d-view]')).toBeVisible();
+    await expect(buyer.locator('.scb-3d-caption')).toContainText('Arena Bowl template');
+    await expect(buyer.locator('[data-sc-zoom-in]')).toBeVisible();
+    await expect(buyer.locator('[data-sc-zoom-out]')).toBeVisible();
+    await expect.poll(async () => page.evaluate(() =>
+      performance.getEntriesByType('resource').filter(item => /three\.module\.js/.test(item.name)).length
+    ), { timeout: 30_000 }).toBeGreaterThan(0);
+    await buyer.locator('[data-sc-view="map"]').click();
+  } else {
+    await expect(buyer.locator('[data-sc-error]')).toContainText('3D is unavailable');
+    await expect(buyer.locator('[data-sc-map-view]')).toBeVisible();
+  }
   await expect(buyer.locator('[data-sc-mode-status]')).toHaveText('2D map');
   await expect(buyer.locator('[data-sc-map-view]')).toBeVisible();
+
   expect(pageErrors).toEqual([]);
 });

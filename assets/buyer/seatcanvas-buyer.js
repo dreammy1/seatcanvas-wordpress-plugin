@@ -13,7 +13,7 @@ function createMapRenderer(canvas, model, onSeat, selection, accessibleOnly) {
   let accessibleOnlyState = Boolean(accessibleOnly);
   let activeFloorId = null;
   let activeZoneId = null;
-  const hitRadius = 18;
+  const hitRadius = 28;
 
   function applyFilters() {
     visibleSeats = model.seats.filter((seat) =>
@@ -96,9 +96,10 @@ function createMapRenderer(canvas, model, onSeat, selection, accessibleOnly) {
     });
 
     visibleSeats.forEach((seat) => {
-      const size = Math.max(2.2, Math.min(7, seat.width * 0.23));
+      const chartRadius = Math.max(2.2, Math.min(7, seat.width * 0.23));
+      const size = Math.max(5, Math.min(9, chartRadius * view.scale)) / Math.max(0.03, view.scale);
       context.beginPath();
-      context.arc(seat.x, seat.y, selection.has(seat.id) ? size * 1.45 : size, 0, Math.PI * 2);
+      context.arc(seat.x, seat.y, selection.has(seat.id) ? size * 1.3 : size, 0, Math.PI * 2);
       context.fillStyle = selection.has(seat.id) ? "#ffc247" : seat.color;
       context.fill();
       if (selection.has(seat.id)) {
@@ -130,6 +131,17 @@ function createMapRenderer(canvas, model, onSeat, selection, accessibleOnly) {
       }
     }
     if (candidate) onSeat(candidate.id);
+  }
+
+  function zoomBy(factor) {
+    const rect = canvas.getBoundingClientRect();
+    const px = rect.width / 2;
+    const py = rect.height / 2;
+    const previous = view.scale;
+    view.scale = Math.max(0.03, Math.min(8, previous * factor));
+    view.x = px - (px - view.x) * (view.scale / previous);
+    view.y = py - (py - view.y) * (view.scale / previous);
+    render();
   }
 
   canvas.addEventListener("pointerdown", (event) => {
@@ -175,6 +187,8 @@ function createMapRenderer(canvas, model, onSeat, selection, accessibleOnly) {
   return {
     render,
     fit,
+    zoomIn() { zoomBy(1.22); },
+    zoomOut() { zoomBy(1 / 1.22); },
     setAccessibleOnly(value) {
       accessibleOnlyState = Boolean(value);
       applyFilters();
@@ -202,6 +216,7 @@ function initBuyer(root) {
   const apiUrl = root.dataset.apiUrl;
   const mapCanvas = document.createElement("canvas");
   mapCanvas.className = "scb-map-canvas";
+  mapCanvas.dataset.scMapCanvas = "";
   mapCanvas.tabIndex = 0;
   mapCanvas.setAttribute("aria-label", "2D venue map. Use the seat list below for keyboard navigation.");
   $(root, "[data-sc-map-view]").replaceChildren(mapCanvas);
@@ -508,6 +523,9 @@ function initBuyer(root) {
     root.querySelectorAll("[data-sc-view]").forEach((button) => {
       button.addEventListener("click", () => button.dataset.scView === "3d" ? activate3D() : changeToMap());
     });
+    $(root, "[data-sc-map-zoom-in]")?.addEventListener("click", () => mapRenderer?.zoomIn());
+    $(root, "[data-sc-map-zoom-out]")?.addEventListener("click", () => mapRenderer?.zoomOut());
+    $(root, "[data-sc-map-fit]")?.addEventListener("click", () => mapRenderer?.fit());
     $(root, "[data-sc-fit]").addEventListener("click", () => {
       if (currentView === "3d") viewer?.resetView();
       else mapRenderer?.fit();
@@ -541,9 +559,15 @@ function initBuyer(root) {
       viewer?.setAccessibleOnly(accessibleOnly);
       renderAccessibleSeats();
     });
-    $(root, "[data-sc-fullscreen]").addEventListener("click", () => {
+    const fullscreenButton = $(root, "[data-sc-fullscreen]");
+    fullscreenButton.addEventListener("click", () => {
       if (document.fullscreenElement === root) document.exitFullscreen?.();
       else root.requestFullscreen?.();
+    });
+    document.addEventListener("fullscreenchange", () => {
+      const active = document.fullscreenElement === root;
+      fullscreenButton.setAttribute("aria-label", active ? "Exit full screen" : "Enter full screen");
+      fullscreenButton.setAttribute("aria-pressed", active ? "true" : "false");
     });
     $(root, "[data-sc-reset-view]").addEventListener("click", () => viewer?.resetView());
     $(root, "[data-sc-back-view]").addEventListener("click", () => viewer?.resetView());
