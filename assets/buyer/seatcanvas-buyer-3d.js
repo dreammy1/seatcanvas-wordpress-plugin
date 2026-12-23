@@ -423,6 +423,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   }
 
   function resetView() {
+    orbitVelocity = { yaw: 0, pitch: 0 };
     viewSeatId = null;
     focusRing.visible = false;
     seatSpotlight.visible = false;
@@ -452,6 +453,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   }
 
   function viewFromSeat(seatId) {
+    orbitVelocity = { yaw: 0, pitch: 0 };
     const seat = model.seats.find((item) => item.id === seatId);
     const world = seatWorld.get(seatId);
     if (!seat || !world) return;
