@@ -247,6 +247,14 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     auxiliaryGroups.push(group);
   });
 
+  const riserMaterial = new THREE.MeshStandardMaterial({
+    color: "#62594d", roughness: 0.94, metalness: 0.02,
+    side: THREE.DoubleSide
+  });
+  const riserEdgeMaterial = new THREE.LineBasicMaterial({
+    color: "#98836a", transparent: true, opacity: 0.48
+  });
+
   model.sections.forEach((section) => {
     const settings = section.settings3D || {};
     const materialColor = model.categoryColors.get(section.categoryId) || "#64748b";
@@ -258,13 +266,6 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     // bowl profile. Their footprints expand around the section centroid while
     // canonical seat coordinates and the top seating elevation remain fixed.
     if (buyerTemplate === "arena-bowl") {
-      const riserMaterial = new THREE.MeshStandardMaterial({
-        color: "#62594d", roughness: 0.94, metalness: 0.02,
-        side: THREE.DoubleSide
-      });
-      const riserEdgeMaterial = new THREE.LineBasicMaterial({
-        color: "#98836a", transparent: true, opacity: 0.48
-      });
       [
         { footprint: 1.105, y: -1.32, depth: 0.22 },
         { footprint: 1.072, y: -1.10, depth: 0.22 },
