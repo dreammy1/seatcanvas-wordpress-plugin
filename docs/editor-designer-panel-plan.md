@@ -116,3 +116,7 @@ Inspector content is selection-aware; multi-selection exposes only common proper
 - Seat count changes preserve stable identities and warn before metadata loss.
 - Keyboard, touch and screen-reader workflows are tested; no colour-only status.
 - No LatePoint or other booking plugin is required for any editor capability.
+
+## Templates library
+
+Use the editor top bar to open the [3D templates library](template-library.md). Apply editable components, save selections to the shared catalog, and exchange libraries as SeatCanvas JSON.

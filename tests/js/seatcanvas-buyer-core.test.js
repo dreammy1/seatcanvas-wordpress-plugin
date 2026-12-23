@@ -88,3 +88,23 @@ test("buyer category legend uses safe names and colors without exposing base pri
   assert.equal(model.seats[0].color, "#248A5D");
   assert.equal(Object.hasOwn(model.categories[0], "price"), false);
 });
+
+test("arena section elevation rises radially and agrees with seat elevation", async () => {
+  const core = await import("../../assets/buyer/seatcanvas-buyer-core.js");
+  const doc = {
+    chart: { width: 1600, height: 1000, unit: "px" },
+    metadata: { buyer3DTemplate: "arena-bowl" },
+    floors: [{ id: "f" }], zones: [],
+    sections: [{ id: "s", floor_id: "f", geometry: { points: [
+      { x: 960, y: 500 }, { x: 1120, y: 500 }, { x: 800, y: 700 }, { x: 800, y: 600 }
+    ] } }],
+    objects: [{ id: "seat", type: "seat", section_id: "s", floor_id: "f", geometry: { x: 1115, y: 495, width: 10, height: 10 } }],
+    pluginExtensions: { focalPoint: { x: 800, y: 500, z: 0 }, sections3D: [{ sectionId: "s", slopeDegrees: 20 }] }
+  };
+  const model = core.buildBuyerModel(doc);
+  const section = model.sections[0];
+  const rise = core.sectionRiseAt(section, 1120, 500, model);
+  assert.ok(rise > 0);
+  assert.equal(rise, core.sectionRiseAt(section, 480, 500, model));
+  assert.equal(core.seatWorldPoint(model.seats[0], model).y, rise);
+});

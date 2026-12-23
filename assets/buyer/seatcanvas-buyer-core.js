@@ -101,20 +101,28 @@ export function buildBuyerModel(document) {
     color: categoryColors.get(id) || CATEGORY_PALETTE[index % CATEGORY_PALETTE.length]
   }));
 
+  const buyerTemplate = String(document.metadata?.buyer3DTemplate || "chart");
+  const chartWidth = Math.max(1, safeNumber(document.chart?.width, 1600));
+  const chartHeight = Math.max(1, safeNumber(document.chart?.height, 1000));
+  const focalPoint = document.pluginExtensions?.focalPoint || null;
   const sectionList = sections.map((section) => ({
     ...section,
     label: String(section.name || section.id),
     categoryId: String(section.category_id || "general"),
     bounds: sectionBounds(section),
-    settings3D: sectionSettings.get(String(section.id)) || {}
+    settings3D: sectionSettings.get(String(section.id)) || {},
+    radialFront: buyerTemplate === "arena-bowl" && focalPoint && Array.isArray(section.geometry?.points)
+      ? Math.min(...section.geometry.points.map(point => Math.hypot(
+        (safeNumber(point.x) - focalPoint.x) / chartWidth,
+        (safeNumber(point.y) - focalPoint.y) / chartHeight
+      ))) : null
   }));
   const stageObjects = objects.filter((item) => ["stage", "shape", "aisle", "entrance", "wayfinding"].includes(item.type));
-  const focalPoint = document.pluginExtensions?.focalPoint || null;
   return {
     chart: document.chart || { title: "Venue", unit: "px" },
     floors, zones, sections: sectionList, rows, seats, stageObjects,
     categoryColors, categories, focalPoint,
-    buyerTemplate: String(document.metadata?.buyer3DTemplate || "arena-bowl"),
+    buyerTemplate,
     sectionById: new Map(sectionList.map((section) => [String(section.id), section])),
     floorById: new Map(floors.map((floor) => [String(floor.id), floor]))
   };
@@ -125,6 +133,20 @@ export function getSeatLabel(seat) {
     .filter(Boolean).join(" · ");
 }
 
+// Use the same elevation calculation for seats, section surfaces and labels.
+export function sectionRiseAt(section, x, y, model) {
+  const settings = section?.settings3D || {};
+  const slope = Math.max(0, Math.min(45, safeNumber(settings.slopeDegrees))) * Math.PI / 180;
+  const width = Math.max(1, safeNumber(model.chart?.width, 1600));
+  const height = Math.max(1, safeNumber(model.chart?.height, 1000));
+  const scale = model.chart?.unit === "m" ? 1 : 100 / Math.max(width, height);
+  if (section?.radialFront !== null && section?.radialFront !== undefined && model.focalPoint) {
+    const radius = Math.hypot((x - model.focalPoint.x) / width, (y - model.focalPoint.y) / height);
+    return Math.max(0, radius - section.radialFront) * Math.min(width, height) * scale * Math.tan(slope);
+  }
+  return Math.max(0, y - (section?.bounds?.minY ?? y)) * scale * Math.tan(slope);
+}
+
 export function seatWorldPoint(seat, model) {
   const width = Math.max(1, safeNumber(model.chart?.width, 1600));
   const height = Math.max(1, safeNumber(model.chart?.height, 1000));
@@ -132,10 +154,8 @@ export function seatWorldPoint(seat, model) {
   const section = model.sectionById?.get(String(seat.sectionId)) || model.sections.find((item) => item.id === seat.sectionId);
   const settings = section?.settings3D || {};
   const tier = Math.max(0, Math.min(3, safeNumber(settings.tier)));
-  const slope = Math.max(0, Math.min(45, safeNumber(settings.slopeDegrees))) * Math.PI / 180;
-  const baseY = section?.bounds?.minY ?? seat.y;
   const floorElevation = safeNumber(model.floorById?.get(String(seat.floorId))?.elevation);
-  const elevation = floorElevation + Math.max(0, safeNumber(settings.frontElevationM)) + tier * 1.25 + Math.max(0, seat.y - baseY) * scale * Math.tan(slope);
+  const elevation = floorElevation + Math.max(0, safeNumber(settings.frontElevationM)) + tier * 1.25 + sectionRiseAt(section, seat.x, seat.y, model);
   return {
     x: (seat.x - width / 2) * scale,
     y: elevation,

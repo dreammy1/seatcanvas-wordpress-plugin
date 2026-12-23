@@ -1,6 +1,6 @@
 
 import * as THREE from "./vendor/three.module.js";
-import { seatWorldPoint } from "./seatcanvas-buyer-core.js";
+import { seatWorldPoint, sectionRiseAt } from "./seatcanvas-buyer-core.js";
 
 const SELECTED_COLOR = "#ffc247";
 const SEAT_DARK = "#343c4c";
@@ -115,11 +115,14 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   });
   ceilingGroup.visible = false;
   scene.add(ceilingGroup);
+  const isArena = model.buyerTemplate === "arena-bowl" && Boolean(model.focalPoint);
   const maxDimension = Math.max(worldWidth, worldDepth);
   const target = new THREE.Vector3(0, 0, 0);
-  let yaw = Math.PI * 0.22;
+  const homeYaw = isArena ? 0 : Math.PI * 0.22;
+  const homeDistance = isArena ? maxDimension * 0.68 + 6 : maxDimension * 1.38 + 16;
+  let yaw = homeYaw;
   let pitch = 0.78;
-  let distance = maxDimension * 1.38 + 16;
+  let distance = homeDistance;
   let viewSeatId = null;
   const seatEyeHeight = 1.28;
   let seatViewLookDistance = 20;
@@ -144,17 +147,15 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     return floorElevation + Math.max(0, Number(settings.frontElevationM || 0)) + clamp(Number(settings.tier || 0), 0, 3) * 1.25;
   }
 
-  function sectionSurfaceRise(section, worldZ) {
-    const slope = clamp(Number(section?.settings3D?.slopeDegrees) || 0, 0, 45) * Math.PI / 180;
-    const frontY = Number(section?.bounds?.minY ?? centerY);
-    return Math.max(0, -worldZ - (frontY - centerY) * scale) * Math.tan(slope);
+  function sectionSurfaceRise(section, worldZ, worldX = 0) {
+    return sectionRiseAt(section, worldX / scale + centerX, -worldZ / scale + centerY, model);
   }
 
   function slopeSectionGeometry(geometry, section) {
     if (!Number(section?.settings3D?.slopeDegrees)) return;
     const positions = geometry.getAttribute("position");
     for (let index = 0; index < positions.count; index += 1) {
-      positions.setY(index, positions.getY(index) + sectionSurfaceRise(section, positions.getZ(index)));
+      positions.setY(index, positions.getY(index) + sectionSurfaceRise(section, positions.getZ(index), positions.getX(index)));
     }
     positions.needsUpdate = true;
     geometry.computeVertexNormals();
@@ -162,14 +163,16 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     geometry.computeBoundingSphere();
   }
 
-  const floorMaterial = new THREE.MeshStandardMaterial({ color: "#292a31", roughness: 0.95, metalness: 0.02 });
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(worldWidth + 12, worldDepth + 12), floorMaterial);
+  const floorMaterial = new THREE.MeshStandardMaterial({ color: isArena ? "#51483e" : "#292a31", roughness: 0.95, metalness: 0.02 });
+  const baseWidth = isArena ? worldWidth * 0.88 : worldWidth + 12;
+  const baseDepth = isArena ? worldDepth * 0.88 : worldDepth + 12;
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(baseWidth, baseDepth), floorMaterial);
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.9;
   scene.add(ground);
 
   const plinth = new THREE.Mesh(
-    new THREE.BoxGeometry(worldWidth + 12, 1.15, worldDepth + 12),
+    new THREE.BoxGeometry(baseWidth, 1.15, baseDepth),
     new THREE.MeshStandardMaterial({ color: "#3b342e", roughness: 0.88 })
   );
   plinth.position.y = -1.55;
@@ -177,40 +180,41 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
 
   // Built-in "Arena Bowl" buyer template, inspired by the supplied SeatCanvas
   // reference composition. Chart seat IDs and section geometry remain canonical.
-  const buyerTemplate = String(model.buyerTemplate || "arena-bowl");
-  if (buyerTemplate === "arena-bowl") {
-    const shellMaterial = new THREE.MeshStandardMaterial({
-      color: "#514536", roughness: 0.78, metalness: 0.18,
-      side: THREE.DoubleSide
-    });
-    const railMaterial = new THREE.MeshStandardMaterial({
-      color: "#b49a72", roughness: 0.48, metalness: 0.55
-    });
-    const radiusX = worldWidth * 0.62 + 3.5;
-    const radiusZ = worldDepth * 0.62 + 3.5;
-    const railAt = (y, tubeRadius) => {
-      const points = Array.from({ length: 65 }, (_, index) => {
-        const angle = (index / 64) * Math.PI * 2;
-        return new THREE.Vector3(Math.cos(angle) * radiusX, y, Math.sin(angle) * radiusZ);
-      });
-      const curve = new THREE.CatmullRomCurve3(points, true, "catmullrom", 0.15);
-      const rail = new THREE.Mesh(new THREE.TubeGeometry(curve, 160, tubeRadius, 8, true), railMaterial);
-      scene.add(rail);
-    };
-    railAt(0.82, 0.16);
-    railAt(3.65, 0.2);
-    for (let index = 0; index < 48; index += 1) {
-      const angle = (index / 48) * Math.PI * 2;
-      const rib = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.13, 0.2, 3.05, 8),
-        shellMaterial
-      );
-      rib.position.set(Math.cos(angle) * radiusX, 2.15, Math.sin(angle) * radiusZ);
-      rib.rotation.z = Math.cos(angle) * -0.045;
-      rib.rotation.x = Math.sin(angle) * 0.045;
-      scene.add(rib);
+  const buyerTemplate = String(model.buyerTemplate || "chart");
+  if (buyerTemplate === "arena-bowl" && model.focalPoint && model.sections.length) {
+    const shellMaterial = new THREE.MeshStandardMaterial({ color: "#343b49", roughness: 0.76, metalness: 0.22, side: THREE.DoubleSide });
+    const trimMaterial = new THREE.MeshStandardMaterial({ color: "#8b91a1", roughness: 0.48, metalness: 0.45 });
+    const fx = (model.focalPoint.x - centerX) * scale;
+    const fz = -(model.focalPoint.y - centerY) * scale;
+    let rx = 0, rz = 0;
+    model.sections.forEach(section => (section.geometry?.points || []).forEach(point => {
+      rx = Math.max(rx, Math.abs((point.x - model.focalPoint.x) * scale));
+      rz = Math.max(rz, Math.abs((point.y - model.focalPoint.y) * scale));
+    }));
+    if (rx > 0 && rz > 0) {
+      const top = Math.max(...model.sections.map(section => sectionElevation(section) + Math.max(0,
+        ...(section.geometry?.points || []).map(point => sectionRiseAt(section, point.x, point.y, model))
+      ))) + 1.1;
+      const ring = (y, radius, material) => {
+        const points = Array.from({ length: 96 }, (_, index) => {
+          const a = index / 96 * Math.PI * 2;
+          return new THREE.Vector3(fx + Math.cos(a) * rx, y, fz + Math.sin(a) * rz);
+        });
+        const curve = new THREE.CatmullRomCurve3(points, true);
+        scene.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 192, radius, 6, true), material));
+      };
+      [-0.55, top * 0.25, top * 0.55, top * 0.82, top].forEach(y => ring(y, 0.13, trimMaterial));
+      const ribs = new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, top + 0.6, 0.28), shellMaterial, 96);
+      const matrix = new THREE.Object3D();
+      for (let index = 0; index < 96; index += 1) {
+        const a = index / 96 * Math.PI * 2;
+        matrix.position.set(fx + Math.cos(a) * rx, (top - 0.6) / 2, fz + Math.sin(a) * rz);
+        matrix.rotation.y = -a;
+        matrix.updateMatrix();
+        ribs.setMatrixAt(index, matrix.matrix);
+      }
+      scene.add(ribs);
     }
-    railAt(0.28, 0.12);
   }
 
   const stageMaterial = new THREE.MeshStandardMaterial({ color: "#4a4039", roughness: 0.72 });
@@ -220,7 +224,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   const tunnelFloorMaterial = new THREE.MeshStandardMaterial({ color: "#353b45", roughness: 0.94 });
   const wayfindingMaterial = new THREE.MeshStandardMaterial({ color: "#e5b451", roughness: 0.6, metalness: 0.12 });
   const auxiliaryGroups = [];
-  model.stageObjects.forEach((item) => {
+  model.stageObjects.forEach((item, objectIndex) => {
     const g = item.geometry || {};
     const sourceWidth = Math.max(1, Number(g.width || 40));
     const sourceDepth = Math.max(1, Number(g.height || 20));
@@ -332,10 +336,62 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
           stageGroup.add(lamp);
         }
         group.add(stageGroup);
+      } else if (buyerTemplate === "arena-bowl" && item.label === "Rink") {
+        const canvas = document.createElement("canvas");
+        canvas.width = 1024; canvas.height = 560;
+        const ctx = canvas.getContext("2d");
+        const roundRink = (inset, radius) => {
+          ctx.beginPath();
+          ctx.roundRect(inset, inset, canvas.width - inset * 2, canvas.height - inset * 2, radius);
+        };
+        roundRink(3, 100); ctx.fillStyle = "#e2f0fa"; ctx.fill();
+        ctx.save(); ctx.clip();
+        const line = (x, color, size) => {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height);
+          ctx.strokeStyle = color; ctx.lineWidth = size; ctx.stroke();
+        };
+        line(512, "#d94652", 5); line(340, "#427bea", 8); line(684, "#427bea", 8);
+        [205, 819].forEach(x => [150, 410].forEach(y => {
+          ctx.beginPath(); ctx.arc(x, y, 70, 0, Math.PI * 2);
+          ctx.strokeStyle = "#d94652"; ctx.lineWidth = 4; ctx.stroke();
+          ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.fillStyle = "#d94652"; ctx.fill();
+        }));
+        ctx.beginPath(); ctx.arc(512, 280, 74, 0, Math.PI * 2);
+        ctx.strokeStyle = "#427bea"; ctx.lineWidth = 4; ctx.stroke(); ctx.restore();
+        roundRink(3, 100); ctx.strokeStyle = "#d4b55c"; ctx.lineWidth = 8; ctx.stroke();
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        const ice = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({
+          map: texture, transparent: true, alphaTest: 0.1, roughness: 0.42, metalness: 0.03, side: THREE.DoubleSide
+        }));
+        ice.rotation.x = -Math.PI / 2;
+        const rink = new THREE.Group();
+        rink.position.set(cx, baseY + 0.08, cz);
+        rink.rotation.y = -Number(g.rotation || 0) * Math.PI / 180;
+        rink.add(ice); group.add(rink);
       } else {
-        const shape = new THREE.Mesh(new THREE.BoxGeometry(w, 0.3, d), stageMaterial);
-        shape.position.set(cx, baseY, cz);
-        shape.rotation.y = -Number(g.rotation || 0) * Math.PI / 180;
+        const height = Math.max(0.02, Math.min(20, Number(item.style?.heightM) || 0.3));
+        const material = new THREE.MeshStandardMaterial({
+          color: /^#[0-9a-f]{6}$/i.test(item.style?.fill || "") ? item.style.fill : "#64748b",
+          roughness: 0.8, side: THREE.DoubleSide
+        });
+        let shape;
+        if (Array.isArray(g.points) && g.points.length >= 3) {
+          const outline = new THREE.Shape();
+          g.points.forEach((p, i) => {
+            const x = (Number(p.x) - Number(g.x) - sourceWidth / 2) * scale;
+            const y = (Number(p.y) - Number(g.y) - sourceDepth / 2) * scale;
+            if (i) outline.lineTo(x, y); else outline.moveTo(x, y);
+          });
+          outline.closePath();
+          shape = new THREE.Mesh(new THREE.ExtrudeGeometry(outline, { depth: height, bevelEnabled: false }), material);
+          shape.rotation.x = -Math.PI / 2;
+          shape.position.set(cx, baseY + objectIndex * 0.002, cz);
+        } else {
+          shape = new THREE.Mesh(new THREE.BoxGeometry(w, height, d), material);
+          shape.position.set(cx, baseY + height / 2 + objectIndex * 0.002, cz);
+          shape.rotation.y = -Number(g.rotation || 0) * Math.PI / 180;
+        }
         group.add(shape);
       }
     } else if (item.type === "aisle") {
@@ -507,7 +563,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
 
     // Low perimeter guardrails make tier edges legible, but leave real
     // openings wherever a chart-authored aisle crosses the section boundary.
-    if (buyerTemplate === "arena-bowl" && settings.railing3D !== false) {
+    if (buyerTemplate === "chart" && settings.railing3D === true) {
       const boundary = sectionPolygon(section, scale, centerX, centerY).extractPoints(8).shape;
       const railY = sectionElevation(section) + 0.92;
       const aisleObjects = model.stageObjects.filter((item) => {
@@ -568,7 +624,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
               railY,
               -(from.y + (to.y - from.y) * t)
             );
-            point.y += sectionSurfaceRise(section, point.z);
+            point.y += sectionSurfaceRise(section, point.z, point.x);
             if (isAisleOpening(point)) {
               addRailRun(run);
               run = [];
@@ -609,6 +665,20 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       y: Number(geometry.y || 0) + Number(geometry.height || 1) / 2
     });
   });
+
+  if (isArena && badgeLayer) {
+    model.zones.forEach((zone, zoneIndex) => {
+      const candidates = model.sections.filter(section => String(section.zone_id) === String(zone.id));
+      if (!candidates.length) return;
+      const section = candidates[Math.floor(zoneIndex * candidates.length / Math.max(1, model.zones.length)) % candidates.length];
+      const badge = document.createElement("span");
+      badge.className = "scb-3d-badge scb-3d-zone-badge";
+      badge.textContent = zone.name;
+      badgeLayer.appendChild(badge);
+      badgeElements.push({ element: badge, type: "zone", section, sectionId: String(section.id),
+        floorId: String(section.floor_id || ""), zoneId: String(zone.id) });
+    });
+  }
 
   const categorySeats = new Map();
   model.seats.forEach((seat) => {
@@ -779,7 +849,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     ceilingGroup.visible = false;
     updateSelectionHalo();
     const bounds = new THREE.Vector3(0, 0, 0);
-    animateCamera(bounds, maxDimension * 1.38 + 16, Math.PI * 0.22, 0.78);
+    animateCamera(bounds, homeDistance, homeYaw, 0.78);
     if (callbacks.onViewMode) callbacks.onViewMode("overview", null);
   }
 
@@ -1241,7 +1311,14 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   function updateBadges() {
     if (!badgeElements.length || !badgeLayer) return;
     const rect = renderer.domElement.getBoundingClientRect();
+    const occupied = [];
     badgeElements.forEach((entry) => {
+      // Overview labels describe tiers. Section and row labels appear as the
+      // camera approaches, keeping the bowl readable at venue scale.
+      const showLabel = !isArena || (entry.type === "zone" ? distance >= maxDimension * 0.68 :
+        entry.type === "section" ? distance < maxDimension * 0.68 && distance >= maxDimension * 0.28 :
+        distance < maxDimension * 0.28);
+      if (!showLabel) { entry.element.hidden = true; return; }
       let position;
       if (entry.type === "row") {
         const section = model.sectionById?.get(entry.sectionId);
@@ -1250,7 +1327,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
         const elevation = floorElevation + Math.max(0, Number(sectionSettings.frontElevationM || 0)) + clamp(Number(sectionSettings.tier || 0), 0, 3) * 1.25;
         position = new THREE.Vector3(
           (entry.x - centerX) * scale,
-          elevation + sectionSurfaceRise(section, -(entry.y - centerY) * scale) + 0.92,
+          elevation + sectionSurfaceRise(section, -(entry.y - centerY) * scale, (entry.x - centerX) * scale) + 0.92,
           -(entry.y - centerY) * scale
         );
       } else {
@@ -1258,7 +1335,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
         const bounds = section.bounds;
         position = new THREE.Vector3(
           ((bounds.minX + bounds.maxX) / 2 - centerX) * scale,
-          sectionElevation(section) + sectionSurfaceRise(section, -((bounds.minY + bounds.maxY) / 2 - centerY) * scale) + 1.0,
+          sectionElevation(section) + sectionSurfaceRise(section, -((bounds.minY + bounds.maxY) / 2 - centerY) * scale, ((bounds.minX + bounds.maxX) / 2 - centerX) * scale) + 1.0,
           -((bounds.minY + bounds.maxY) / 2 - centerY) * scale
         );
       }
@@ -1268,7 +1345,16 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       const visible = active && position.z > -1 && position.z < 1 && Math.abs(position.x) < 1.15 && Math.abs(position.y) < 1.15;
       entry.element.hidden = !visible;
       if (visible) {
-        entry.element.style.transform = `translate(-50%, -50%) translate(${(position.x * 0.5 + 0.5) * rect.width}px, ${(-position.y * 0.5 + 0.5) * rect.height}px)`;
+        const px = (position.x * 0.5 + 0.5) * rect.width, py = (-position.y * 0.5 + 0.5) * rect.height;
+        if (isArena) {
+          const halfWidth = Math.max(16, (entry.element.textContent || "").length * 3.7 + 8);
+          const box = { left: px - halfWidth, right: px + halfWidth, top: py - 11, bottom: py + 11 };
+          if (occupied.some(b => box.left < b.right && box.right > b.left && box.top < b.bottom && box.bottom > b.top)) {
+            entry.element.hidden = true; return;
+          }
+          occupied.push(box);
+        }
+        entry.element.style.transform = `translate(-50%, -50%) translate(${px}px, ${py}px)`;
       }
     });
   }
@@ -1314,7 +1400,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       scene.traverse((object) => {
         object.geometry?.dispose?.();
         if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose());
-        else object.material?.dispose?.();
+        else { object.material?.map?.dispose?.(); object.material?.dispose?.(); }
       });
       renderer.dispose();
       badgeElements.forEach(({ element }) => element.remove());

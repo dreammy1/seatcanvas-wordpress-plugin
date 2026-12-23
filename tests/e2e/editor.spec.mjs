@@ -406,6 +406,8 @@ test('WordPress editor supports section movement, row creation and Structure sel
   await expect(page.locator('#sc-preview-2d-launch')).toBeVisible();
   await expect(page.locator('#sc-preview-3d-launch')).toBeVisible();
   await page.locator('#sc-preview-2d-launch').click();
+  await expect(page.locator('#sc-studio-view')).toBeHidden();
+  await page.locator('#sc-preview-open').click();
   const preview = page.locator('#sc-preview-dialog');
   await expect(preview).toBeVisible();
   await expect(page.locator('#sc-preview-canvas')).toBeVisible();
@@ -469,12 +471,86 @@ test('Validation details survive a saved chart round trip', async ({ page }) => 
   await expect(page.locator('#sc-validation-panel')).toBeHidden();
   await expect(chip).toBeFocused();
   await page.locator('#sc-preview-3d-launch').click();
-  await expect(page.locator('#sc-preview-dialog')).toBeVisible();
-  await expect(page.locator('#sc-preview-reset')).toBeVisible();
-  await expect.poll(async () => page.locator('#sc-preview-3d-canvas canvas').count(), { timeout: 30_000 }).toBeGreaterThan(0);
+  await expect(page.locator('#sc-studio-canvas canvas')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('#sc-studio-inspector')).toBeVisible();
+  await page.locator('#sc-studio-in').click();
+  await page.locator('#sc-studio-out').click();
+  await page.locator('#sc-studio-reset').click();
+  await page.locator('#sc-studio-return').click();
+  await expect(page.locator('#sc-studio-view')).toBeHidden();
+  await page.locator('#sc-preview-open').click();
+  await page.locator('#sc-preview-mode-3d').click();
+  await expect(page.locator('#sc-preview-3d-canvas canvas')).toBeVisible({ timeout: 30_000 });
   await page.locator('#sc-preview-zoom-in').click();
   await page.locator('#sc-preview-zoom-out').click();
   await page.locator('#sc-preview-reset').click();
   await page.locator('#sc-preview-close').click();
   await expect(page.locator('#sc-preview-dialog')).toBeHidden();
+});
+
+test('Arena template persists and opens in the inline 3D studio', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  const editorUrl = new URL('/wp-admin/admin.php?page=seatcanvas-editor', playground.serverUrl);
+  await page.goto(editorUrl.href);
+  await page.waitForFunction(() => Boolean(window.SeatCanvasTemplates && window.SeatCanvasEditorConfig?.nonce));
+  const chartId = await page.evaluate(async () => {
+    const { apiRoot, nonce } = window.SeatCanvasEditorConfig;
+    const document = window.SeatCanvasTemplates.buildTemplate('arena-bowl', { title: 'Hockey Arena acceptance' });
+    const response = await fetch(apiRoot + 'charts', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': nonce },
+      body: JSON.stringify({ title: 'Hockey Arena acceptance', document })
+    });
+    const result = await response.json();
+    if (!response.ok || !result.id) throw new Error(result.message || 'Arena creation failed');
+    return result.id;
+  });
+  editorUrl.searchParams.set('chart_id', String(chartId));
+  await page.goto(editorUrl.href);
+  await expect(page.locator('#sc-save-state')).toContainText('Draft loaded', { timeout: 60_000 });
+  await page.locator('#sc-preview-3d-launch').click();
+  await expect(page.locator('#sc-studio-canvas canvas')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('#sc-studio-seats')).not.toHaveText('0');
+  await expect(page.locator('#sc-studio-sections')).toHaveText('36');
+  await page.screenshot({ path: 'test-results/arena-studio-reference.png' });
+  await page.locator('#sc-studio-return').click();
+  await expect(page.locator('#sc-studio-view')).toBeHidden();
+});
+
+test('template library inserts editable components and exchanges a shared library', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({width:1440,height:900});
+  const url=new URL('/wp-admin/admin.php?page=seatcanvas-editor',playground.serverUrl);
+  await page.goto(url.href);
+  await page.waitForFunction(()=>Boolean(window.SeatCanvasLibrary&&window.SeatCanvasEditorConfig?.nonce));
+  const chartId=await page.evaluate(async()=>{
+    const {apiRoot,nonce}=window.SeatCanvasEditorConfig;
+    const document=window.SeatCanvasTemplates.buildTemplate('blank',{title:'Library acceptance'});
+    const response=await fetch(apiRoot+'charts',{method:'POST',headers:{'Content-Type':'application/json','X-WP-Nonce':nonce},body:JSON.stringify({title:'Library acceptance',document})});
+    const data=await response.json();if(!response.ok)throw Error(data.message);return data.id;
+  });
+  url.searchParams.set('chart_id',String(chartId));await page.goto(url.href);
+  await expect(page.locator('#sc-save-state')).toContainText('Draft loaded',{timeout:60_000});
+  await page.locator('#sc-library-open').click();
+  await expect(page.locator('#sc-library-dialog')).toBeVisible();
+  await page.screenshot({path:'test-results/template-library.png'});
+  await page.locator('#sc-library-search').fill('Curved rows');
+  await page.getByRole('button',{name:'Apply Curved rows with aisles'}).click();
+  await expect(page.locator('#sc-library-dialog')).toBeHidden();
+  await page.locator('#sc-save').click();
+  await expect(page.locator('#sc-save-state')).toHaveText('All changes saved',{timeout:60_000});
+  const doc=await getDraftDocument(page,chartId);
+  expect(doc.sections).toHaveLength(2);
+  expect(doc.objects.filter(o=>o.type==='seat')).toHaveLength(96);
+  await page.locator('#sc-library-open').click();
+  await page.locator('#sc-library-search').fill('');
+  page.once('dialog',dialog=>dialog.accept('Saved seating section'));
+  await page.locator('#sc-library-save-selection').click();
+  await expect(page.locator('#sc-library-status')).toContainText('Saved Saved seating section',{timeout:60_000});
+  const downloadPromise=page.waitForEvent('download');await page.locator('#sc-library-export').click();
+  const download=await downloadPromise;expect(download.suggestedFilename()).toBe('seatcanvas-template-library.json');
+  const path=await download.path();
+  await page.locator('#sc-library-file').setInputFiles(path);
+  await expect(page.locator('#sc-library-status')).toContainText('Imported 47 templates',{timeout:60_000});
+  await page.locator('#sc-library-close').click();
 });

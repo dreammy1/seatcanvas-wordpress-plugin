@@ -26,8 +26,8 @@ function collectIds(document) {
 
 test('listTemplates exposes blank, cinema, theatre and standing templates', () => {
   const list = templates.listTemplates();
-  assert.equal(list.length, 4);
-  assert.deepEqual(list.map(t => t.id), ['blank', 'cinema', 'theatre', 'standing']);
+  assert.equal(list.length, 5);
+  assert.deepEqual(list.map(t => t.id), ['arena-bowl', 'blank', 'cinema', 'theatre', 'standing']);
   list.forEach(template => {
     assert.equal(typeof template.name, 'string');
     assert.ok(template.name.length > 0);
@@ -89,7 +89,7 @@ test('standing template creates a capacity-limited General Admission object', ()
 });
 
 test('every generated id is a valid, unique UUID', () => {
-  ['blank', 'cinema', 'theatre', 'standing'].forEach(id => {
+  ['arena-bowl', 'blank', 'cinema', 'theatre', 'standing'].forEach(id => {
     const document = buildWithSequentialIds(id);
     const ids = collectIds(document);
     ids.forEach(value => assert.match(value, UUID_PATTERN));
@@ -157,4 +157,24 @@ test('createBlankDocument clamps the title length and normalises units', () => {
   assert.equal(document.chart.unit, 'px');
   assert.equal(document.chart.width, 1600);
   assert.equal(document.chart.height, 1000);
+});
+
+test('arena bowl creates editable curved tiers, linked seats and a rink', () => {
+  const document = buildWithSequentialIds('arena-bowl');
+  assert.equal(document.metadata.buyer3DTemplate, 'arena-bowl');
+  assert.equal(document.sections.length, 36);
+  assert.equal(document.zones.length, 3);
+  assert.equal(document.pluginExtensions.sections3D.length, 36);
+  assert.ok(document.sections.every(section => section.geometry.points.length >= 6));
+  const seats = document.objects.filter(object => object.type === 'seat');
+  const rows = document.objects.filter(object => object.type === 'row');
+  assert.ok(seats.length > 2000 && document.objects.length < 10000);
+  const seatById = new Map(seats.map(seat => [seat.id, seat]));
+  rows.forEach(row => row.seat_ids.forEach(id => {
+    assert.equal(seatById.get(id).row_id, row.id);
+    assert.equal(seatById.get(id).section_id, row.section_id);
+  }));
+  assert.ok(document.objects.some(object => object.type === 'shape' && object.label === 'Rink'));
+  const ids = collectIds(document);
+  assert.equal(new Set(ids).size, ids.length);
 });
