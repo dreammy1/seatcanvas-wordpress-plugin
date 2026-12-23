@@ -183,14 +183,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       rib.rotation.x = Math.sin(angle) * 0.045;
       scene.add(rib);
     }
-    const fascia = new THREE.Mesh(
-      new THREE.TorusGeometry(1, 0.12, 8, 160),
-      shellMaterial
-    );
-    fascia.scale.set(radiusX, 1, radiusZ);
-    fascia.rotation.x = Math.PI / 2;
-    fascia.position.y = 0.28;
-    scene.add(fascia);
+    railAt(0.28, 0.12);
   }
 
   const stageMaterial = new THREE.MeshStandardMaterial({ color: "#4a4039", roughness: 0.72 });
