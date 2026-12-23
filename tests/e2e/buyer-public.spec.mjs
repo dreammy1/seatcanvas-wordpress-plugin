@@ -135,6 +135,9 @@ test('published buyer shortcode exposes a safe 2D map and progressively loads 3D
   await buyer.locator('[data-sc-view="3d"]').click();
   await expect(buyer.locator('[data-sc-mode-status]')).toHaveText('3D live venue', { timeout: 30_000 });
   await expect(buyer.locator('[data-sc-3d-view]')).toBeVisible();
+  await expect(buyer.locator('.scb-3d-caption')).toContainText('Arena Bowl template');
+  await expect(buyer.locator('[data-sc-zoom-in]')).toBeVisible();
+  await expect(buyer.locator('[data-sc-zoom-out]')).toBeVisible();
   await expect.poll(async () => page.evaluate(() =>
     performance.getEntriesByType('resource').filter(item => /three\.module\.js/.test(item.name)).length
   ), { timeout: 30_000 }).toBeGreaterThan(0);
