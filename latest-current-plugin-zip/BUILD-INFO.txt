@@ -1,5 +1,5 @@
 Milestone: Editable 3D templates library and arena studio
-Source commit: 746771fb5f1341321b94c467d1eac13fc1451037
-Plugin version: 0.1.13
-Built UTC: 2026-12-23T22:43:27.676224+00:00
-SHA256: f88406d8c8d07a080d6adb5f98aeedfb26bdf23f584dd4442fdc389efa478a9b
+Source commit: 5b3cb66a62dda080a3bccbb040c170460c021642
+Plugin version: 0.1.14
+Built UTC: 2026-12-23T22:48:41.577255+00:00
+SHA256: aa30cef4251de2e90f3dbc30af28dc1fe54f10e95afed5bc10b62cfd2addcd2f
