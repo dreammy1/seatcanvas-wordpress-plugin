@@ -529,6 +529,7 @@ test('template library inserts editable components and exchanges a shared librar
   await page.locator('#sc-import-template').selectOption('blank');
   await page.locator('#sc-import-submit').click();
   await expect(page.locator('#sc-import-dialog')).toBeHidden();
+  await expect(page.locator('#sc-chart-select option:checked')).toContainText('Library acceptance',{timeout:60_000});
   await expect(page.locator('#sc-save-state')).toContainText('Draft loaded',{timeout:60_000});
   const chartId=Number(await page.locator('#sc-chart-select').inputValue());
   await page.locator('#sc-library-open').click();
