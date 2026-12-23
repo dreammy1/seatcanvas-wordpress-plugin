@@ -62,6 +62,11 @@ final class Buyer_Public {
 						<div class="scb-map-view" data-sc-map-view>
 							<canvas data-sc-map-canvas class="scb-map-canvas" tabindex="0" aria-label="<?php esc_attr_e( '2D seat map. Use the seat list for keyboard navigation.', 'seatcanvas' ); ?>"></canvas>
 						</div>
+						<div class="scb-map-controls" role="group" aria-label="<?php esc_attr_e( 'Map zoom controls', 'seatcanvas' ); ?>">
+							<button type="button" data-sc-map-zoom-in aria-label="<?php esc_attr_e( 'Zoom in', 'seatcanvas' ); ?>">＋</button>
+							<button type="button" data-sc-map-zoom-out aria-label="<?php esc_attr_e( 'Zoom out', 'seatcanvas' ); ?>">－</button>
+							<button type="button" data-sc-fit aria-label="<?php esc_attr_e( 'Fit venue to view', 'seatcanvas' ); ?>">⌖</button>
+						</div>
 						<div class="scb-3d-view" data-sc-3d-view hidden>
 							<div class="scb-3d-canvas" data-sc-3d-canvas></div>
 						<div class="scb-3d-badges" data-sc-3d-badges aria-hidden="true"></div>
