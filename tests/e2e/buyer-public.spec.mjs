@@ -165,7 +165,7 @@ test('published buyer shortcode exposes a safe 2D map and progressively loads 3D
     await expect(buyer.locator('[data-sc-zoom-in]')).toBeVisible();
     await expect(buyer.locator('[data-sc-zoom-out]')).toBeVisible();
     await expect.poll(async () => page.evaluate(() =>
-      performance.getEntriesByType('resource').filter(item => /three\\.module\\.js/.test(item.name)).length
+      performance.getEntriesByType('resource').filter(item => /three\.module\.js/.test(item.name)).length
     ), { timeout: 30_000 }).toBeGreaterThan(0);
     await buyer.locator('[data-sc-view="map"]').click();
   } else {
