@@ -39,3 +39,8 @@ The Playwright trace and screenshot show that:
 - No direct commits to `main`.
 - No PR merge or live WordPress deployment.
 - SeatCanvas remains standalone; LatePoint, booking, inventory, checkout and payment integration stay deferred.
+
+
+## CI workflow correction discovered during SC-16
+
+The first SC-16 run exposed a second, independent repository issue: PHP lint passed, but `.github/workflows/php-lint.yml` still referenced the old buyer `.mjs` paths after SC-15 renamed those modules to `.js`. The syntax step therefore failed before reaching the unit tests. SC-16 updates those paths and adds a branch-specific installable ZIP workflow that checks the versioned 0.1.7 module paths and rejects legacy buyer `.mjs` files. These checks must pass on the resulting branch commit.
