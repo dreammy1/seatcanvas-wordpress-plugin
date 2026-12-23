@@ -188,6 +188,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       shellMaterial
     );
     fascia.scale.set(radiusX, 1, radiusZ);
+    fascia.rotation.x = Math.PI / 2;
     fascia.position.y = 0.28;
     scene.add(fascia);
   }
