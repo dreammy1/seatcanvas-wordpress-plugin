@@ -213,10 +213,78 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     group.userData.floorId = String(item.floor_id || section?.floor_id || "");
     group.userData.zoneId = String(item.zone_id || section?.zone_id || "");
     if (item.type === "stage" || item.type === "shape") {
-      const stage = new THREE.Mesh(new THREE.BoxGeometry(w, item.type === "stage" ? 1.2 : 0.3, d), stageMaterial);
-      stage.position.set(cx, baseY + (item.type === "stage" ? 0.05 : 0), cz);
-      stage.rotation.y = -Number(g.rotation || 0) * Math.PI / 180;
-      group.add(stage);
+      if (item.type === "stage") {
+        // Build a compact concert-style stage in local coordinates so platform,
+        // screen and lighting truss all share the chart-authored rotation.
+        const stageGroup = new THREE.Group();
+        stageGroup.position.set(cx, baseY, cz);
+        stageGroup.rotation.y = -Number(g.rotation || 0) * Math.PI / 180;
+
+        const platform = new THREE.Mesh(new THREE.BoxGeometry(w, 1.2, d), stageMaterial);
+        platform.position.y = 0.05;
+        stageGroup.add(platform);
+
+        const fascia = new THREE.Mesh(
+          new THREE.BoxGeometry(w * 0.96, 0.28, 0.12),
+          entranceMaterial
+        );
+        fascia.position.set(0, -0.42, d * 0.48);
+        stageGroup.add(fascia);
+
+        const screenWidth = Math.max(1.2, w * 0.62);
+        const screenHeight = Math.max(0.9, Math.min(5.2, d * 0.24));
+        const screenFrame = new THREE.Mesh(
+          new THREE.BoxGeometry(screenWidth + 0.32, screenHeight + 0.3, 0.32),
+          entranceMaterial
+        );
+        screenFrame.position.set(0, screenHeight / 2 + 1.35, -d * 0.34);
+        stageGroup.add(screenFrame);
+
+        const screenMaterial = new THREE.MeshStandardMaterial({
+          color: "#243b63", emissive: "#173b70", emissiveIntensity: 1.15,
+          roughness: 0.32, metalness: 0.12
+        });
+        const screen = new THREE.Mesh(
+          new THREE.PlaneGeometry(screenWidth, screenHeight),
+          screenMaterial
+        );
+        screen.position.set(0, screenHeight / 2 + 1.35, -d * 0.34 + 0.18);
+        stageGroup.add(screen);
+
+        const trussY = screenHeight + 2.15;
+        const trussZ = -d * 0.24;
+        const truss = new THREE.Mesh(
+          new THREE.BoxGeometry(w * 0.78, 0.16, 0.16),
+          sectionRailMaterial
+        );
+        truss.position.set(0, trussY, trussZ);
+        stageGroup.add(truss);
+
+        const supportGeometry = new THREE.CylinderGeometry(0.055, 0.075, trussY, 7);
+        [-1, 1].forEach((side) => {
+          const support = new THREE.Mesh(supportGeometry, sectionRailMaterial);
+          support.position.set(side * w * 0.37, trussY / 2, trussZ);
+          stageGroup.add(support);
+        });
+
+        const lampMaterial = new THREE.MeshStandardMaterial({
+          color: "#fff0c2", emissive: "#ffbd63", emissiveIntensity: 1.7,
+          roughness: 0.3
+        });
+        const lampCount = Math.max(4, Math.min(12, Math.round(w / 1.8)));
+        for (let lampIndex = 0; lampIndex < lampCount; lampIndex += 1) {
+          const lampX = -w * 0.34 + (w * 0.68 * lampIndex) / Math.max(1, lampCount - 1);
+          const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), lampMaterial);
+          lamp.position.set(lampX, trussY - 0.18, trussZ + 0.12);
+          stageGroup.add(lamp);
+        }
+        group.add(stageGroup);
+      } else {
+        const shape = new THREE.Mesh(new THREE.BoxGeometry(w, 0.3, d), stageMaterial);
+        shape.position.set(cx, baseY, cz);
+        shape.rotation.y = -Number(g.rotation || 0) * Math.PI / 180;
+        group.add(shape);
+      }
     } else if (item.type === "aisle") {
       const path = new THREE.Mesh(new THREE.BoxGeometry(w, 0.12, d), aisleMaterial);
       path.position.set(cx, baseY + 0.04, cz);
