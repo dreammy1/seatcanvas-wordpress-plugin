@@ -39,8 +39,8 @@ The intended visual target is the same *type* of buyer experience shown in the s
 | WordPress buyer entry | `[seatcanvas_buyer chart="123"]` shortcode; public charts only. |
 | Public data API | Published-revision-only REST route with sanitized chart/floor/zone/section/object/geometry projection and selected 3D/accessibility metadata. |
 | Initial load | 2D Canvas renderer first; Three.js r188 module imported only after the buyer clicks 3D. Three.js modules and MIT license are stored locally in the plugin. |
-| 2D map | Section outlines, category colors, seat dots, pan/zoom, fit, floor/zone filters and selection highlights. |
-| 3D scene | Dark background, platform, chart-shaped raised section surfaces, category-tinted 3D chair meshes using `InstancedMesh`, stage/shape primitives, section and row badges, lighting and warm overhead fixtures for seat-view mode. |
+| 2D map | Section outlines, category colors, screen-sized seat targets, pan/zoom, visible +/−/fit controls, floor/zone filters and selection highlights. |
+| 3D scene | Built-in **Arena Bowl** template: dark floating plinth, elliptical outer fascia/rail rings and structural ribs, chart-shaped raised section surfaces, category-tinted 3D chair meshes using `InstancedMesh`, stage/shape primitives, section and row badges, lighting and warm overhead fixtures for seat-view mode. The chart may override the preset with `chart.buyer3DTemplate`; the default is `arena-bowl`. |
 | Camera | Mouse orbit, shift/right-button pan, touch one-finger pan, pinch zoom/twist/pitch, wheel zoom, reset, section/floor focus and eye-level view-from-seat. |
 | Buyer HUD | Map/3D switch, floor/zone controls, editor-defined category name/color legend (without base prices), accessible-seat filter, seat detail card, View from here, cancel/add/remove seat, selected-seat sidebar and previous/next seat controls. |
 | Accessibility | Native controls, an expandable searchable seat-button list, aria labels/status and visible focus styles. |
@@ -51,7 +51,7 @@ The intended visual target is the same *type* of buyer experience shown in the s
 
 The screenshot-level direction is in place, but this is not yet a finished exact visual replica or a bookable production seat picker.
 
-- The arena model is procedural and chart-derived. Outer facade ribs, detailed concrete bowl/riser construction, railings, rink/sport markings, tunnel/gate set pieces, crowd silhouettes, realistic seat assets and exact reference-camera compositions still need a dedicated fidelity phase.
+- The arena model is procedural and chart-derived. The Arena Bowl preset now adds a floating plinth, elliptical outer rails/fascia and structural ribs. Detailed concrete bowl/riser construction, section-specific railings, rink/sport markings, tunnel/gate set pieces, crowd silhouettes, realistic seat assets and exact reference-camera compositions still need a dedicated fidelity phase.
 - Current stage and generic shape meshes are basic primitives. More object-specific 3D geometry and editor-configurable material/appearance mappings remain.
 - Current seat statuses are not live. Sold/held/blocked coloring and server-authoritative availability are pending an inventory service.
 - Current prices are not authoritative or available in this chart contract. Ticket-price amounts, category-to-event-ticket mapping and cart/checkout are pending standalone pricing/inventory contracts; they must not be guessed in this UI.
@@ -94,3 +94,13 @@ The screenshot-level direction is in place, but this is not yet a finished exact
 - [ ] Large-chart performance and memory benchmarks.
 - [ ] Authoritative inventory, hold and pricing integration (standalone service first).
 - [ ] Independent QA review before production use.
+
+
+## SC-19 buyer interaction correction
+
+- Added screen-space 2D seat targets and a larger hit radius for pointer selection.
+- Added visible 2D zoom-in, zoom-out and fit controls; fullscreen remains available on mobile.
+- Prioritized 3D instanced-seat ray hits over section surfaces, preventing a floor slab from swallowing seat clicks.
+- Changed one-finger 3D drag to orbit in the overview; two-finger gestures continue to provide zoom/twist/pitch.
+- Expanded the browser acceptance fixture to include real row/seat objects and verify that a buyer can inspect a seat and add it to the selected-seat tray.
+- Added the built-in Arena Bowl 3D template preset, with an elliptical outer fascia and structural ribs, while preserving canonical chart seat IDs.
