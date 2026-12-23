@@ -63,8 +63,8 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
   renderer.domElement.className = "scb-webgl-canvas";
-  renderer.domElement.setAttribute("aria-label", "Interactive 3D venue. Use the keyboard seat list for an accessible alternative.");
-  renderer.domElement.tabIndex = -1;
+  renderer.domElement.setAttribute("aria-label", "Interactive 3D venue. Use arrow keys to look around, plus and minus to zoom, Home to reset the view, and Escape to return to the venue overview. The keyboard seat list is also available.");
+  renderer.domElement.tabIndex = 0;
   container.replaceChildren(renderer.domElement);
 
   const scene = new THREE.Scene();
@@ -1125,6 +1125,33 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     event.preventDefault();
     zoomBy(event.deltaY > 0 ? 1.08 : 0.92);
   }, { passive: false });
+  renderer.domElement.addEventListener("keydown", (event) => {
+    const key = event.key;
+    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "+", "=", "-", "_", "Home", "Escape"].includes(key)) return;
+    event.preventDefault();
+    cameraAnimationToken += 1;
+    orbitVelocity = { yaw: 0, pitch: 0 };
+    const turn = 0.075;
+    if (key === "ArrowLeft") yaw -= turn;
+    else if (key === "ArrowRight") yaw += turn;
+    else if (key === "ArrowUp") pitch = clamp(pitch + turn, viewSeatId ? -1.05 : 0.16, viewSeatId ? 1.05 : 1.42);
+    else if (key === "ArrowDown") pitch = clamp(pitch - turn, viewSeatId ? -1.05 : 0.16, viewSeatId ? 1.05 : 1.42);
+    else if (key === "+" || key === "=") {
+      zoomBy(0.9);
+      return;
+    } else if (key === "-" || key === "_") {
+      zoomBy(1.1);
+      return;
+    } else if (key === "Home") {
+      resetView();
+      return;
+    } else if (key === "Escape") {
+      if (viewSeatId) resetView();
+      return;
+    }
+    if (viewSeatId) updateSeatViewCamera();
+    else applyCamera();
+  });
   renderer.domElement.addEventListener("contextmenu", (event) => event.preventDefault());
 
   function resize() {
