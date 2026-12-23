@@ -216,6 +216,7 @@ function initBuyer(root) {
   const apiUrl = root.dataset.apiUrl;
   const mapCanvas = document.createElement("canvas");
   mapCanvas.className = "scb-map-canvas";
+  mapCanvas.dataset.scMapCanvas = "";
   mapCanvas.tabIndex = 0;
   mapCanvas.setAttribute("aria-label", "2D venue map. Use the seat list below for keyboard navigation.");
   $(root, "[data-sc-map-view]").replaceChildren(mapCanvas);
