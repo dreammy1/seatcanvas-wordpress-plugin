@@ -1,5 +1,5 @@
-Milestone: Chart validation and 3D preview refinement
-Source commit: 478b2e532f0bba42ca0dd55c0a037f2fcc2c70e0
-Plugin version: 0.1.10
-Built UTC: 2026-12-23T20:42:37.058289+00:00
-SHA256: b46439bb053004e395d3a46a1bb3e14ca115f994c03b5d0c951f72fea6f7eef3
+Milestone: Editable 3D templates library and arena studio
+Source commit: 746771fb5f1341321b94c467d1eac13fc1451037
+Plugin version: 0.1.13
+Built UTC: 2026-12-23T22:43:27.676224+00:00
+SHA256: f88406d8c8d07a080d6adb5f98aeedfb26bdf23f584dd4442fdc389efa478a9b
