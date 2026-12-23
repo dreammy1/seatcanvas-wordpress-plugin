@@ -114,6 +114,7 @@ export function buildBuyerModel(document) {
     chart: document.chart || { title: "Venue", unit: "px" },
     floors, zones, sections: sectionList, rows, seats, stageObjects,
     categoryColors, categories, focalPoint,
+    buyerTemplate: String(document.metadata?.buyer3DTemplate || "arena-bowl"),
     sectionById: new Map(sectionList.map((section) => [String(section.id), section])),
     floorById: new Map(floors.map((floor) => [String(floor.id), floor]))
   };
