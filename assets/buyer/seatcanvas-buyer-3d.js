@@ -816,8 +816,24 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     if (callbacks.onViewMode) callbacks.onViewMode("seat", seatId);
   }
 
+  function updateSeatViewCamera() {
+    if (!viewSeatId) return;
+    const seat = seatWorld.get(viewSeatId);
+    if (!seat) return;
+    const eye = seat.position.clone().add(new THREE.Vector3(0, seatEyeHeight, 0));
+    const direction = new THREE.Vector3(-Math.sin(yaw), Math.sin(pitch), -Math.cos(yaw)).normalize();
+    const look = eye.clone().add(direction.multiplyScalar(seatViewLookDistance));
+    camera.position.copy(eye);
+    camera.lookAt(look);
+    target.copy(look);
+  }
+
   function zoomBy(factor) {
-    if (viewSeatId) return;
+    if (viewSeatId) {
+      seatViewLookDistance = clamp(seatViewLookDistance * factor, 5, 42);
+      updateSeatViewCamera();
+      return;
+    }
     distance = clamp(distance * factor, 6, maxDimension * 3.3 + 25);
     applyCamera();
   }
@@ -1018,15 +1034,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
           42
         );
         pitch = clamp(pinchStart.pitch - (midpointY - pinchStart.midpointY) * 0.003, -1.05, 1.05);
-        const seat = seatWorld.get(viewSeatId);
-        if (seat) {
-          const eye = seat.position.clone().add(new THREE.Vector3(0, seatEyeHeight, 0));
-          const direction = new THREE.Vector3(-Math.sin(yaw), Math.sin(pitch), -Math.cos(yaw)).normalize();
-          const look = eye.clone().add(direction.multiplyScalar(seatViewLookDistance));
-          camera.position.copy(eye);
-          camera.lookAt(look);
-          target.copy(look);
-        }
+        updateSeatViewCamera();
       } else {
         distance = clamp(startDistance * (pinchStart.distance / Math.max(20, currentDistance)), 6, maxDimension * 3.3 + 25);
         pitch = clamp(startPitch + (midpointY - pinchStart.midpointY) * 0.003, 0.16, 1.42);
@@ -1047,12 +1055,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       const nextPitch = clamp(startPitch - (event.clientY - dragOrigin.y) * 0.003, -Math.PI / 3, Math.PI / 3);
       yaw = nextYaw;
       pitch = nextPitch;
-      const eye = seat.position.clone().add(new THREE.Vector3(0, seatEyeHeight, 0));
-      const direction = new THREE.Vector3(-Math.sin(yaw), Math.sin(pitch), -Math.cos(yaw)).normalize();
-      const look = eye.clone().add(direction.multiplyScalar(lookDistance));
-      camera.position.copy(eye);
-      camera.lookAt(look);
-      target.copy(look);
+      updateSeatViewCamera();
     } else if (dragOrigin.shift) {
       const panScale = distance * 0.0014;
       target.x -= (event.clientX - dragOrigin.lastX) * panScale;
@@ -1104,7 +1107,6 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     pinchStart = null;
   });
   renderer.domElement.addEventListener("wheel", (event) => {
-    if (viewSeatId) return;
     cameraAnimationToken += 1;
     event.preventDefault();
     zoomBy(event.deltaY > 0 ? 1.08 : 0.92);
