@@ -174,6 +174,11 @@ test('published buyer shortcode exposes a safe 2D map and progressively loads 3D
     await buyer.locator('[data-sc-view-from-seat]').click();
     await expect(buyer.locator('[data-sc-view-here]')).toBeVisible();
     await expect(buyer.locator('.scb-3d-gesture-hint')).toContainText('Pinch to zoom');
+    const seatToolbarBox = await buyer.locator('[data-sc-view-here]').boundingBox();
+    const zoomOutBox = await buyer.locator('[data-sc-zoom-out]').boundingBox();
+    expect(seatToolbarBox).not.toBeNull();
+    expect(zoomOutBox).not.toBeNull();
+    expect(seatToolbarBox.x + seatToolbarBox.width).toBeLessThanOrEqual(zoomOutBox.x + 1);
     await buyer.locator('[data-sc-zoom-in]').click();
     await buyer.locator('[data-sc-zoom-out]').click();
 
