@@ -192,6 +192,9 @@ final class REST_Controller {
 			}
 		}
 		$metadata = isset( $document['metadata'] ) && is_array( $document['metadata'] ) ? $document['metadata'] : array();
+		if ( isset( $metadata['buyer3DTemplate'] ) && is_string( $metadata['buyer3DTemplate'] ) && in_array( $metadata['buyer3DTemplate'], array( 'arena-bowl' ), true ) ) {
+			$output['metadata']['buyer3DTemplate'] = $metadata['buyer3DTemplate'];
+		}
 		if ( isset( $metadata['categories'] ) && is_array( $metadata['categories'] ) ) {
 			$output['categories'] = array();
 			foreach ( $metadata['categories'] as $category ) {
