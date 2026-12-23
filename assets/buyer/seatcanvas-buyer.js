@@ -524,6 +524,7 @@ function initBuyer(root) {
     });
     $(root, "[data-sc-map-zoom-in]")?.addEventListener("click", () => mapRenderer?.zoomIn());
     $(root, "[data-sc-map-zoom-out]")?.addEventListener("click", () => mapRenderer?.zoomOut());
+    $(root, "[data-sc-map-fit]")?.addEventListener("click", () => mapRenderer?.fit());
     $(root, "[data-sc-fit]").addEventListener("click", () => {
       if (currentView === "3d") viewer?.resetView();
       else mapRenderer?.fit();
