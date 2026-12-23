@@ -1,0 +1,4 @@
+Milestone: SC-16 stabilization baseline backup
+Source commit: e80f69b81056b441fa771fc52c181f265b5364d2
+Plugin version: 0.1.7
+Backup purpose: rollback/test comparison
