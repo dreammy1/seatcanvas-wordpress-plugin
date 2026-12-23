@@ -119,3 +119,8 @@ Arena Bowl section-perimeter rails are now emitted as separate boundary runs. Th
 ### Stage screen and lighting truss
 
 Chart-authored stage objects now render as a small stage assembly rather than a single box: a raised platform with front fascia, framed display surface, overhead cross-truss, side supports and emissive lamp fixtures. All stage parts are grouped in local coordinates and inherit the stage object's editor-authored rotation and floor/zone visibility. The screen is a procedural display surface, not a live video feed or venue-specific artwork; no seat or stage chart geometry is changed.
+
+
+### Eye-level buyer camera composition
+
+The view-from-seat camera now uses a slightly higher seated-eye position and a longer, eased transition. When chart-authored stage objects are present, the view direction blends the seat's authored forward vector with the direction toward the nearest stage center, improving stage framing without changing seat orientation or placement. If no stage is present, the authored seat direction remains the view basis. Stage elevation lookup is safe for stage objects that are not assigned to a section. This is a procedural composition aid; venue-specific sightline validation remains necessary.
