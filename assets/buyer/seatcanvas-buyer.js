@@ -270,6 +270,8 @@ function initBuyer(root) {
     currentView = mode;
     mapView.hidden = mode !== "map";
     threeView.hidden = mode !== "3d";
+    const mapControls = $(root, ".scb-map-controls");
+    if (mapControls) mapControls.hidden = mode !== "map";
     root.querySelectorAll("[data-sc-view]").forEach((button) => {
       const active = button.dataset.scView === mode;
       button.classList.toggle("is-active", active);

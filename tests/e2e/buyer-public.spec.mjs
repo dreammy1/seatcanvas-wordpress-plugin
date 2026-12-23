@@ -160,6 +160,7 @@ test('published buyer shortcode exposes a safe 2D map and progressively loads 3D
 
   const threeDReady = await buyer.locator('[data-sc-mode-status]').textContent() === '3D live venue';
   if (threeDReady) {
+    await expect(buyer.locator('.scb-map-controls')).toBeHidden();
     await expect(buyer.locator('[data-sc-3d-view]')).toBeVisible();
     await expect(buyer.locator('.scb-3d-caption')).toContainText('Arena Bowl template');
     await expect(buyer.locator('[data-sc-zoom-in]')).toBeVisible();
@@ -167,6 +168,21 @@ test('published buyer shortcode exposes a safe 2D map and progressively loads 3D
     await expect.poll(async () => page.evaluate(() =>
       performance.getEntriesByType('resource').filter(item => /three\.module\.js/.test(item.name)).length
     ), { timeout: 30_000 }).toBeGreaterThan(0);
+    // Eye-level seat view exposes working zoom controls as well as gesture guidance.
+    await expect(buyer.locator('[data-sc-view-from-seat]')).toBeVisible();
+    await buyer.locator('[data-sc-view-from-seat]').click();
+    await expect(buyer.locator('[data-sc-view-here]')).toBeVisible();
+    await expect(buyer.locator('.scb-3d-gesture-hint')).toContainText('Pinch to zoom');
+    const seatToolbarBox = await buyer.locator('[data-sc-view-here]').boundingBox();
+    const zoomOutBox = await buyer.locator('[data-sc-zoom-out]').boundingBox();
+    expect(seatToolbarBox).not.toBeNull();
+    expect(zoomOutBox).not.toBeNull();
+    expect(seatToolbarBox.x + seatToolbarBox.width).toBeLessThanOrEqual(zoomOutBox.x + 1);
+    await buyer.locator('[data-sc-zoom-in]').click();
+    await buyer.locator('[data-sc-zoom-out]').click();
+    await buyer.locator('[data-sc-back-view]').click();
+    await expect(buyer.locator('[data-sc-view-here]')).toBeHidden();
+
     await buyer.locator('[data-sc-view="map"]').click();
   } else {
     await expect(buyer.locator('[data-sc-error]')).toContainText('3D is unavailable');
