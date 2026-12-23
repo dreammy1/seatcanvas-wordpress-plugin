@@ -150,7 +150,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
 
   // Built-in "Arena Bowl" buyer template, inspired by the supplied SeatCanvas
   // reference composition. Chart seat IDs and section geometry remain canonical.
-  const buyerTemplate = String(model.chart?.buyer3DTemplate || "arena-bowl");
+  const buyerTemplate = String(model.buyerTemplate || "arena-bowl");
   if (buyerTemplate === "arena-bowl") {
     const shellMaterial = new THREE.MeshStandardMaterial({
       color: "#514536", roughness: 0.78, metalness: 0.18,
