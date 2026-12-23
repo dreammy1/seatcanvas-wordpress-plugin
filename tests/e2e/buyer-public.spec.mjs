@@ -191,6 +191,9 @@ test('published buyer shortcode exposes a safe 2D map and progressively loads 3D
     await page.keyboard.press('-');
     await page.keyboard.press('Escape');
     await expect(buyer.locator('[data-sc-view-here]')).toBeHidden();
+    // Escape returns to the overview and closes the seat detail card; reselect a seat before re-entering.
+    await buyer.locator('.scb-seat-list-item').first().click();
+    await expect(buyer.locator('[data-sc-view-from-seat]')).toBeVisible();
 
     await buyer.locator('[data-sc-view-from-seat]').click();
     await expect(buyer.locator('[data-sc-view-here]')).toBeVisible();
