@@ -468,4 +468,13 @@ test('Validation details survive a saved chart round trip', async ({ page }) => 
   await page.keyboard.press('Escape');
   await expect(page.locator('#sc-validation-panel')).toBeHidden();
   await expect(chip).toBeFocused();
+  await page.locator('#sc-preview-3d-launch').click();
+  await expect(page.locator('#sc-preview-dialog')).toBeVisible();
+  await expect(page.locator('#sc-preview-reset')).toBeVisible();
+  await expect.poll(async () => page.locator('#sc-preview-3d-canvas canvas').count(), { timeout: 30_000 }).toBeGreaterThan(0);
+  await page.locator('#sc-preview-zoom-in').click();
+  await page.locator('#sc-preview-zoom-out').click();
+  await page.locator('#sc-preview-reset').click();
+  await page.locator('#sc-preview-close').click();
+  await expect(page.locator('#sc-preview-dialog')).toBeHidden();
 });

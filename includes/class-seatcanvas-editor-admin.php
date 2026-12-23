@@ -234,7 +234,13 @@ final class Editor_Admin {
 						</header>
 						<div class="sc-preview-stage">
 							<div id="sc-preview-2d-panel" class="sc-preview-panel"><canvas id="sc-preview-canvas" aria-label="<?php esc_attr_e( 'Read-only 2D venue preview', 'seatcanvas' ); ?>"></canvas></div>
-							<div id="sc-preview-3d-panel" class="sc-preview-panel" hidden><div id="sc-preview-3d-canvas"></div><div id="sc-preview-3d-badges" aria-hidden="true"></div></div>
+							<div id="sc-preview-3d-panel" class="sc-preview-panel" hidden><div id="sc-preview-3d-canvas"></div><div id="sc-preview-3d-badges" aria-hidden="true"></div>
+								<div class="sc-preview-camera-controls" role="group" aria-label="<?php esc_attr_e( '3D camera controls', 'seatcanvas' ); ?>">
+									<button type="button" class="button" id="sc-preview-reset" aria-label="<?php esc_attr_e( 'Reset 3D view', 'seatcanvas' ); ?>" title="<?php esc_attr_e( 'Reset 3D view', 'seatcanvas' ); ?>">&#8634;</button>
+									<button type="button" class="button" id="sc-preview-zoom-in" aria-label="<?php esc_attr_e( 'Zoom in', 'seatcanvas' ); ?>">+</button>
+									<button type="button" class="button" id="sc-preview-zoom-out" aria-label="<?php esc_attr_e( 'Zoom out', 'seatcanvas' ); ?>">&#8722;</button>
+								</div>
+							</div>
 							<div id="sc-preview-status" class="sc-preview-status" role="status" aria-live="polite"><?php esc_html_e( '2D preview of the current draft.', 'seatcanvas' ); ?></div>
 						</div>
 						<footer class="sc-preview-foot"><?php esc_html_e( 'This preview uses the current draft in this editor session. It is not published or exposed to buyers.', 'seatcanvas' ); ?></footer>

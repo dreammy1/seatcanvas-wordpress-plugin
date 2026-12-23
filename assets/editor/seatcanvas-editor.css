@@ -437,3 +437,16 @@
 #seatcanvas-editor .sc-validation-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
 #seatcanvas-editor #sc-validation-list{list-style:disc;margin:8px 0 0 20px}
 #seatcanvas-editor #sc-validation-list li{margin:4px 0}
+
+/* Dark venue preview and camera controls. */
+#seatcanvas-editor .sc-preview-modal{background:#101722;border-color:#364255;color:#e9eef7}
+#seatcanvas-editor .sc-preview-head,#seatcanvas-editor .sc-preview-foot{background:#111925;border-color:#303b4b;color:#a7b3c6}
+#seatcanvas-editor .sc-preview-head strong{color:#f4f6fb}
+#seatcanvas-editor .sc-preview-head small{color:#a7b3c6}
+#seatcanvas-editor .sc-preview-head-actions .button{background:#1b2637;border-color:#38465b;color:#dbe4f2;border-radius:999px}
+#seatcanvas-editor .sc-preview-head-actions .button.is-active{background:#ffc247;border-color:#ffc247;color:#171d28;box-shadow:none}
+#seatcanvas-editor .sc-preview-panel:has(#sc-preview-3d-canvas){background:radial-gradient(ellipse at 50% 42%,#354151 0%,#202b3c 38%,#101725 78%,#0d1320 100%)}
+#seatcanvas-editor .sc-preview-camera-controls{position:absolute;right:12px;top:50%;transform:translateY(-50%);display:grid;gap:6px;z-index:2}
+#seatcanvas-editor .sc-preview-camera-controls .button{width:36px;height:36px;padding:0;border-radius:50%;background:#1b2637;border-color:#41516a;color:#e9eef7;font-size:19px;line-height:1}
+#seatcanvas-editor .sc-preview-camera-controls .button:hover{background:#30415b;color:#fff}
+#seatcanvas-editor .sc-preview-camera-controls .button:focus-visible{outline:2px solid #ffc247;outline-offset:2px}
