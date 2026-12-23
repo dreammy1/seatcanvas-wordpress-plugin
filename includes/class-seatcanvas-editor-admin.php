@@ -120,7 +120,11 @@ final class Editor_Admin {
 						<div id="sc-structure-tree" class="sc-structure-tree" aria-live="polite"></div>
 					</aside>
 					<main class="sc-canvas-area">
-						<div class="sc-canvas-toolbar"><span id="sc-tool-hint"><?php esc_html_e( 'Select objects or choose a drawing tool.', 'seatcanvas' ); ?></span><div><button type="button" class="button" id="sc-structure-toggle" aria-expanded="false" aria-controls="sc-structure-panel"><?php esc_html_e( 'Structure', 'seatcanvas' ); ?></button><button type="button" class="button sc-validation-chip is-valid" id="sc-validation-chip" aria-live="polite"><?php esc_html_e( 'Valid', 'seatcanvas' ); ?></button><button type="button" class="button" id="sc-zoom-out" aria-label="<?php esc_attr_e( 'Zoom out', 'seatcanvas' ); ?>">−</button><span id="sc-zoom-level">100%</span><button type="button" class="button" id="sc-zoom-in" aria-label="<?php esc_attr_e( 'Zoom in', 'seatcanvas' ); ?>">+</button></div></div>
+						<div class="sc-canvas-toolbar"><span id="sc-tool-hint"><?php esc_html_e( 'Select objects or choose a drawing tool.', 'seatcanvas' ); ?></span><div><button type="button" class="button" id="sc-structure-toggle" aria-expanded="false" aria-controls="sc-structure-panel"><?php esc_html_e( 'Structure', 'seatcanvas' ); ?></button><button type="button" class="button sc-validation-chip is-valid" id="sc-validation-chip" aria-live="polite" aria-expanded="false" aria-controls="sc-validation-panel"><?php esc_html_e( 'Valid', 'seatcanvas' ); ?></button><button type="button" class="button" id="sc-zoom-out" aria-label="<?php esc_attr_e( 'Zoom out', 'seatcanvas' ); ?>">−</button><span id="sc-zoom-level">100%</span><button type="button" class="button" id="sc-zoom-in" aria-label="<?php esc_attr_e( 'Zoom in', 'seatcanvas' ); ?>">+</button></div></div>
+						<section id="sc-validation-panel" class="sc-validation-panel" aria-labelledby="sc-validation-title" hidden>
+							<div class="sc-validation-head"><strong id="sc-validation-title"><?php esc_html_e( 'Validation details', 'seatcanvas' ); ?></strong><button type="button" class="button" id="sc-validation-close" aria-label="<?php esc_attr_e( 'Close validation details', 'seatcanvas' ); ?>">×</button></div>
+							<ul id="sc-validation-list"></ul>
+						</section>
 						<div class="sc-canvas-viewport"><canvas id="sc-canvas" tabindex="0" aria-label="<?php esc_attr_e( 'Venue chart canvas. Use arrow keys to move selection.', 'seatcanvas' ); ?>"></canvas><div id="sc-canvas-empty" class="sc-canvas-empty"><?php esc_html_e( 'Add a floor and zone, then draw your first section.', 'seatcanvas' ); ?></div></div>
 						<div class="sc-bottom-bar"><div id="sc-floor-tabs" class="sc-floor-tabs"></div><div id="sc-category-bar" class="sc-category-bar"><span><?php esc_html_e( 'Categories are configured in chart settings.', 'seatcanvas' ); ?></span></div></div>
 					</main>
@@ -230,7 +234,13 @@ final class Editor_Admin {
 						</header>
 						<div class="sc-preview-stage">
 							<div id="sc-preview-2d-panel" class="sc-preview-panel"><canvas id="sc-preview-canvas" aria-label="<?php esc_attr_e( 'Read-only 2D venue preview', 'seatcanvas' ); ?>"></canvas></div>
-							<div id="sc-preview-3d-panel" class="sc-preview-panel" hidden><div id="sc-preview-3d-canvas"></div><div id="sc-preview-3d-badges" aria-hidden="true"></div></div>
+							<div id="sc-preview-3d-panel" class="sc-preview-panel" hidden><div id="sc-preview-3d-canvas"></div><div id="sc-preview-3d-badges" aria-hidden="true"></div>
+								<div class="sc-preview-camera-controls" role="group" aria-label="<?php esc_attr_e( '3D camera controls', 'seatcanvas' ); ?>">
+									<button type="button" class="button" id="sc-preview-reset" aria-label="<?php esc_attr_e( 'Reset 3D view', 'seatcanvas' ); ?>" title="<?php esc_attr_e( 'Reset 3D view', 'seatcanvas' ); ?>">&#8634;</button>
+									<button type="button" class="button" id="sc-preview-zoom-in" aria-label="<?php esc_attr_e( 'Zoom in', 'seatcanvas' ); ?>">+</button>
+									<button type="button" class="button" id="sc-preview-zoom-out" aria-label="<?php esc_attr_e( 'Zoom out', 'seatcanvas' ); ?>">&#8722;</button>
+								</div>
+							</div>
 							<div id="sc-preview-status" class="sc-preview-status" role="status" aria-live="polite"><?php esc_html_e( '2D preview of the current draft.', 'seatcanvas' ); ?></div>
 						</div>
 						<footer class="sc-preview-foot"><?php esc_html_e( 'This preview uses the current draft in this editor session. It is not published or exposed to buyers.', 'seatcanvas' ); ?></footer>

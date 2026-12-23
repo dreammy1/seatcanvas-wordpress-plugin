@@ -164,9 +164,27 @@ final class Chart_Repository {
 		$next = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(MAX(revision_number),0)+1 FROM {$table} WHERE chart_id = %d", $chart_id ) );
 		return self::insert_revision( $chart_id, $next, $type, $document, $user_id );
 	}
+	/**
+	 * Restore JSON object shapes lost when WordPress decodes empty objects as arrays.
+	 * Lists such as floors, zones, sections and objects must remain arrays.
+	 */
+	public static function document_for_json( $document ) {
+		if ( ! is_array( $document ) ) { return $document; }
+		if ( isset( $document['metadata'] ) && array() === $document['metadata'] ) {
+			$document['metadata'] = (object) array();
+		}
+		if ( isset( $document['pluginExtensions'] ) && is_array( $document['pluginExtensions'] ) ) {
+			$extensions = $document['pluginExtensions'];
+			if ( isset( $extensions['seatAttributes'] ) && array() === $extensions['seatAttributes'] ) {
+				$extensions['seatAttributes'] = (object) array();
+			}
+			$document['pluginExtensions'] = array() === $extensions ? (object) array() : $extensions;
+		}
+		return $document;
+	}
 	private static function insert_revision( $chart_id, $number, $type, $document, $user_id ) {
 		global $wpdb;
-		$json = wp_json_encode( $document );
+		$json = wp_json_encode( self::document_for_json( $document ) );
 		if ( false === $json ) {
 			return new \WP_Error( 'seatcanvas_encode_failed', __( 'Chart data could not be encoded.', 'seatcanvas' ) );
 		}

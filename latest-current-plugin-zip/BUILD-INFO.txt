@@ -1,5 +1,5 @@
-Milestone: SC-17 cross-browser acceptance automation
-Source commit: cb71474e8a5f07126a67ef5e5d5072269742616b
-Plugin version: 0.1.7
-Built UTC: 2026-12-23T12:48:07Z
-Workflow run: 51335939594
+Milestone: Chart validation and 3D preview refinement
+Source commit: 478b2e532f0bba42ca0dd55c0a037f2fcc2c70e0
+Plugin version: 0.1.10
+Built UTC: 2026-12-23T20:42:37.058289+00:00
+SHA256: b46439bb053004e395d3a46a1bb3e14ca115f994c03b5d0c951f72fea6f7eef3

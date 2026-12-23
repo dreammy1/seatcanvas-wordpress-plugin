@@ -429,3 +429,52 @@ test('WordPress editor supports section movement, row creation and Structure sel
   await expect(panel).toBeHidden();
   await expect(page.locator('#sc-structure-toggle')).toHaveAttribute('aria-expanded', 'false');
 });
+test('Validation details survive a saved chart round trip', async ({ page }) => {
+  const editorUrl = new URL('/wp-admin/admin.php?page=seatcanvas-editor', playground.serverUrl);
+  await page.goto(editorUrl.href);
+  await expect(page.locator('#seatcanvas-editor')).toBeVisible({ timeout: 90_000 });
+  await page.waitForFunction(() => Boolean(window.SeatCanvasEditorConfig?.nonce));
+  const chartId = await page.evaluate(async () => {
+    const { apiRoot, nonce } = window.SeatCanvasEditorConfig;
+    const document = {
+      schema_version: 1,
+      chart: { title: 'Validation round trip', unit: 'px', width: 1600, height: 1000 },
+      floors: [{ id: '11111111-1111-4111-8111-111111111111', name: 'Ground' }],
+      zones: [],
+      sections: [{ id: '33333333-3333-4333-8333-333333333333', name: 'Main', floor_id: '11111111-1111-4111-8111-111111111111', geometry: { x: 100, y: 100, width: 400, height: 300 } }],
+      objects: [], metadata: {}, pluginExtensions: { seatAttributes: {}, sections3D: [] },
+    };
+    const response = await fetch(apiRoot + 'charts', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': nonce },
+      body: JSON.stringify({ title: 'Validation round trip', document }),
+    });
+    const created = await response.json();
+    if (!response.ok || !created.id) throw new Error(created.message || 'Chart creation failed');
+    const saved = await fetch(apiRoot + 'charts/' + created.id, { headers: { 'X-WP-Nonce': nonce } });
+    const result = await saved.json();
+    if (!saved.ok || Array.isArray(result.draft.document.metadata) || Array.isArray(result.draft.document.pluginExtensions.seatAttributes)) {
+      throw new Error('Object fields did not survive the REST round trip');
+    }
+    return created.id;
+  });
+  editorUrl.searchParams.set('chart_id', String(chartId));
+  await page.goto(editorUrl.href);
+  await expect(page.locator('#sc-save-state')).toContainText('Draft loaded', { timeout: 60_000 });
+  const chip = page.locator('#sc-validation-chip');
+  await expect(chip).toHaveText('Valid');
+  await chip.click();
+  await expect(page.locator('#sc-validation-panel')).toBeVisible();
+  await expect(page.locator('#sc-validation-list')).toContainText('No validation issues found.');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#sc-validation-panel')).toBeHidden();
+  await expect(chip).toBeFocused();
+  await page.locator('#sc-preview-3d-launch').click();
+  await expect(page.locator('#sc-preview-dialog')).toBeVisible();
+  await expect(page.locator('#sc-preview-reset')).toBeVisible();
+  await expect.poll(async () => page.locator('#sc-preview-3d-canvas canvas').count(), { timeout: 30_000 }).toBeGreaterThan(0);
+  await page.locator('#sc-preview-zoom-in').click();
+  await page.locator('#sc-preview-zoom-out').click();
+  await page.locator('#sc-preview-reset').click();
+  await page.locator('#sc-preview-close').click();
+  await expect(page.locator('#sc-preview-dialog')).toBeHidden();
+});
