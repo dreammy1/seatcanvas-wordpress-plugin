@@ -372,6 +372,10 @@ test('WordPress editor supports section movement, row creation and Structure sel
     return document.objects.filter((item) => item.type === 'row').length;
   }, { timeout: 30_000, intervals: [500, 1000, 1500] }).toBe(1);
 
+  // Deleting a selected duplicate should keep the remaining sibling row visible in its section.
+  await expect(rowNode).toBeVisible();
+  await expect(rowNode).toHaveAttribute('aria-selected', 'true');
+
   // Deleting the original row leaves the section empty so its automatic fill action can be exercised.
   await rowNode.click();
   page.once('dialog', (dialog) => dialog.accept());
