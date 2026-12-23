@@ -642,6 +642,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   let startPitch = pitch;
   let startDistance = distance;
   let pinchStart = null;
+  let orbitVelocity = { yaw: 0, pitch: 0 };
   renderer.domElement.addEventListener("pointerdown", (event) => {
     if (disposed) return;
     cameraAnimationToken += 1;
@@ -706,8 +707,12 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       target.z = clamp(target.z, -worldDepth * 0.6, worldDepth * 0.6);
       applyCamera();
     } else {
+      const deltaX = event.clientX - dragOrigin.lastX;
+      const deltaY = event.clientY - dragOrigin.lastY;
       yaw = startYaw - (event.clientX - dragOrigin.x) * 0.004;
       pitch = clamp(startPitch + (event.clientY - dragOrigin.y) * 0.003, 0.16, 1.42);
+      orbitVelocity.yaw = -deltaX * 0.0011;
+      orbitVelocity.pitch = deltaY * 0.0008;
       applyCamera();
     }
     dragOrigin.lastX = event.clientX;
@@ -788,6 +793,18 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   function renderLoop() {
     if (disposed) return;
     animationFrame = requestAnimationFrame(renderLoop);
+    if (!reducedMotion && !dragOrigin && pointerPositions.size === 0 && !viewSeatId) {
+      if (Math.abs(orbitVelocity.yaw) + Math.abs(orbitVelocity.pitch) > 0.00008) {
+        yaw += orbitVelocity.yaw;
+        pitch = clamp(pitch + orbitVelocity.pitch, 0.16, 1.42);
+        orbitVelocity.yaw *= 0.9;
+        orbitVelocity.pitch *= 0.9;
+        applyCamera();
+      } else {
+        orbitVelocity.yaw = 0;
+        orbitVelocity.pitch = 0;
+      }
+    }
     renderer.render(scene, camera);
     updateBadges();
   }
