@@ -65,7 +65,7 @@ final class Buyer_Public {
 						<div class="scb-map-controls" role="group" aria-label="<?php esc_attr_e( 'Map zoom controls', 'seatcanvas' ); ?>">
 							<button type="button" data-sc-map-zoom-in aria-label="<?php esc_attr_e( 'Zoom in', 'seatcanvas' ); ?>">＋</button>
 							<button type="button" data-sc-map-zoom-out aria-label="<?php esc_attr_e( 'Zoom out', 'seatcanvas' ); ?>">－</button>
-							<button type="button" data-sc-fit aria-label="<?php esc_attr_e( 'Fit venue to view', 'seatcanvas' ); ?>">⌖</button>
+							<button type="button" data-sc-map-fit aria-label="<?php esc_attr_e( 'Fit venue to view', 'seatcanvas' ); ?>">⌖</button>
 						</div>
 						<div class="scb-3d-view" data-sc-3d-view hidden>
 							<div class="scb-3d-canvas" data-sc-3d-canvas></div>
