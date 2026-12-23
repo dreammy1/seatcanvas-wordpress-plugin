@@ -46,7 +46,8 @@ export function buildBuyerModel(document) {
     (document.pluginExtensions?.sections3D || []).map((entry) => [String(entry.sectionId), entry])
   );
   const seatAttributes = document.pluginExtensions?.seatAttributes || {};
-  const categoryDefinitions = Array.isArray(document.categories) ? document.categories.filter((category) => category && typeof category.id === "string" && typeof category.name === "string" && category.buyer_visible !== false && category.buyerVisible !== false) : [];
+  const categorySource = Array.isArray(document.categories) ? document.categories : document.metadata?.categories;
+  const categoryDefinitions = Array.isArray(categorySource) ? categorySource.filter((category) => category && typeof category.id === "string" && typeof category.name === "string" && category.buyer_visible !== false && category.buyerVisible !== false) : [];
   const categoryById = new Map(categoryDefinitions.map((category) => [String(category.id), category]));
   const visibleSeats = objects.filter((item) => item.type === "seat" && item.visible !== false);
   const categoryOrder = [];
