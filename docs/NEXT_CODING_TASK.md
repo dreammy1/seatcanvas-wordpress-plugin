@@ -2,7 +2,7 @@
 
 **Current branch:** `feature/sc-16-browser-acceptance-stabilization`, based on `feature/premium-editor-buyer-ui`.
 
-**Current state:** SC-14 editor/buyer visual shell, bulk seat-planning helpers, and SC-15 buyer module MIME-type fix are implemented on the premium branch. SC-16 addresses the Structure-tree context regression after deletion, adds an E2E regression assertion, corrects the stale `.mjs` syntax-check paths left by SC-15, and adds a package workflow for plugin version 0.1.7. Wait for the latest SC-16 GitHub Actions runs to finish before treating this branch as validated.
+**SC-16 automated status:** Passed on commit `912a7162ff619bb770a9244de48bf678ea20fbbc`. Code checks, JavaScript regression tests, disposable WordPress Playground + Chromium acceptance, and installable ZIP packaging all passed. See [draft PR #17](https://github.com/dreammy1/seatcanvas-wordpress-plugin/pull/17) and `reports/development/2026-12-23-sc16-browser-acceptance-stabilization.md`.
 
 ## SC-17 priorities
 
