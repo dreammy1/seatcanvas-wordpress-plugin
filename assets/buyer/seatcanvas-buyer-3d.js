@@ -254,6 +254,9 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   const riserEdgeMaterial = new THREE.LineBasicMaterial({
     color: "#98836a", transparent: true, opacity: 0.48
   });
+  const sectionRailMaterial = new THREE.MeshStandardMaterial({
+    color: "#b49a72", roughness: 0.48, metalness: 0.55
+  });
 
   model.sections.forEach((section) => {
     const settings = section.settings3D || {};
@@ -318,12 +321,12 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
         const railCurve = new THREE.CatmullRomCurve3(railPoints, true, "centripetal");
         const rail = new THREE.Mesh(
           new THREE.TubeGeometry(railCurve, Math.max(32, railPoints.length * 8), 0.055, 6, true),
-          railMaterial
+          sectionRailMaterial
         );
         rail.userData.sectionId = section.id;
         scene.add(rail);
         const postGeometry = new THREE.CylinderGeometry(0.045, 0.055, 0.92, 6);
-        const postMaterial = railMaterial;
+        const postMaterial = sectionRailMaterial;
         railPoints.forEach((point, index) => {
           if (index % Math.max(1, Math.ceil(railPoints.length / 12)) !== 0) return;
           const post = new THREE.Mesh(postGeometry, postMaterial);
