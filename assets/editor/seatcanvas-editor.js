@@ -190,7 +190,7 @@ if(!$('sc-validation-panel').hidden)renderValidationDetails(v);
 }
 function checkpoint(){S.undo.push(copy(S.doc));if(S.undo.length>50)S.undo.shift();S.redo=[];historyButtons()}
 function historyButtons(){$('sc-undo').disabled=!S.undo.length;$('sc-redo').disabled=!S.redo.length}
-function dirty(){S.dirty=true;S.structureDirty=true;status('Unsaved changes');clearTimeout(S.timer);S.timer=setTimeout(save,1300);render()}
+function dirty(){S.editVersion=(S.editVersion||0)+1;S.dirty=true;S.structureDirty=true;status('Unsaved changes');clearTimeout(S.timer);S.timer=setTimeout(save,1300);render()}
 function selected(){return S.doc?.objects.find(o=>o.id===S.selected)||S.doc?.sections.find(o=>o.id===S.selected)||null}
 function floor(){return S.doc?.floors.find(f=>f.id===S.floor)||S.doc?.floors[0]||null}
 function objects(){const f=floor();return S.doc.objects.filter(o=>!o.floor_id||!f||o.floor_id===f.id)}
@@ -1022,7 +1022,28 @@ canvas.addEventListener('lostpointercapture',e=>{if(S.pointerSession){flushCanva
 
 canvas.addEventListener('wheel',e=>{e.preventDefault();const p=pos(e),before=world(p);S.scale=Math.max(.12,Math.min(3,S.scale*(e.deltaY<0?1.1:.9)));S.offset={x:p.x-before.x*S.scale,y:p.y-before.y*S.scale};render()},{passive:false});
 canvas.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;const o=selected();if(!o?.geometry)return;e.preventDefault();checkpoint();const n=e.shiftKey?10:1;o.geometry.x+=e.key==='ArrowLeft'?-n:e.key==='ArrowRight'?n:0;o.geometry.y+=e.key==='ArrowUp'?-n:e.key==='ArrowDown'?n:0;dirty()});
-async function save(){if(!S.dirty||S.saving||!S.id||S.conflict)return;S.saving=true;status('Saving…');try{const r=await api('charts/'+S.id+'/draft',{method:'POST',body:JSON.stringify({title:$('sc-chart-title').value,document:S.doc,expected_draft_revision_id:S.rev})});S.rev=r.revision_id;S.dirty=false;status('All changes saved','saved')}catch(e){if(e.status===409){S.conflict=true;status('Save conflict','error');notice(cfg.strings?.conflict||'Reload the latest draft.',true)}else{status('Save failed','error');notice(e.message,true)}}finally{S.saving=false}}
+async function save(){
+ if(!S.dirty||S.saving||!S.id||S.conflict)return;
+ const chartId=S.id,documentRef=S.doc,version=S.editVersion||0;
+ const body=JSON.stringify({title:$('sc-chart-title').value,document:S.doc,expected_draft_revision_id:S.rev});
+ S.saving=true;status('Saving…');
+ try{
+  const r=await api('charts/'+chartId+'/draft',{method:'POST',body});
+  if(S.id!==chartId||S.doc!==documentRef)return;
+  S.rev=r.revision_id;
+  if((S.editVersion||0)===version){S.dirty=false;status('All changes saved','saved')}
+  else{S.dirty=true;status('Unsaved changes')}
+ }catch(e){
+  if(S.id!==chartId||S.doc!==documentRef)return;
+  if(e.status===409){S.conflict=true;status('Save conflict','error');notice(cfg.strings?.conflict||'Reload the latest draft.',true)}
+  else{status('Save failed','error');notice(e.message,true)}
+ }finally{
+  S.saving=false;
+  if(S.dirty&&!S.conflict&&(S.doc!==documentRef||(S.editVersion||0)!==version)){
+   clearTimeout(S.timer);S.timer=setTimeout(save,300);
+  }
+ }
+}
 let loadRequest=0,listRequest=0;
 async function load(id){if(!id)return;const request=++loadRequest;try{status('Loading…');const d=await api('charts/'+id);if(request!==loadRequest)return;S.id=+id;S.rev=+(d.draft?.revision_id||0);S.doc=copy(d.draft?.document||d.published?.document||{schema_version:1,chart:{title:d.chart.title,unit:'px',width:1600,height:1000},floors:[],zones:[],sections:[],objects:[],metadata:{}});S.floor=S.doc.floors[0]?.id||null;S.selected=null;S.selectedIds=[];S.structureFocusId=S.floor;S.structureDirty=true;S.structureSelectionSignature='';S.structureFloorSnapshot=null;S.undo=[];S.redo=[];S.dirty=false;S.conflict=false;$('sc-chart-title').value=d.chart.title;status('Draft loaded','saved');fit();historyButtons()}catch(e){status('Load failed','error');notice(e.message,true)}}
 async function loadList(preferredId=0){const request=++listRequest;try{const a=await api('charts');if(request!==listRequest)return;const sel=$('sc-chart-select');sel.innerHTML='';a.forEach(c=>{const o=document.createElement('option');o.value=c.id;o.textContent=c.title+' ('+c.status+')';sel.append(o)});const q=new URLSearchParams(location.search).get('chart_id'),id=preferredId||(q&&a.some(x=>String(x.id)===q)?q:(a[0]?.id||''));if(id){sel.value=id;await load(id)}else{const o=document.createElement('option');o.value='';o.textContent='No charts yet';sel.append(o);status('Create a chart to begin')}}catch(e){notice(e.message,true)}}
@@ -1074,6 +1095,8 @@ return[
 {label:'Undo',shortcut:'Ctrl+Z',description:'Undo the last chart operation.',run:()=>undo()},
 {label:'Redo',shortcut:'Ctrl+Shift+Z',description:'Redo the last undone operation.',run:()=>redo()},
 {label:'Fit canvas',shortcut:'',description:'Fit the chart to the available canvas.',run:()=>S.doc&&fit()},
+{label:'Precision layout',shortcut:'',description:'Preview alignment, equal spacing and grid snapping for selected items.',run:openPrecision},
+{label:'Review seat overlaps',shortcut:'',description:'Find possible seat overlaps on the active floor and select a pair for inspection.',run:openSpacingReview},
 {label:'Add floor and zone',shortcut:'',description:'Add a floor with its first zone.',run:()=>S.doc&&addFloor()},
 {label:'Manage floor / zone',shortcut:'',description:'Rename or manage the active floor and zones.',run:()=>S.doc&&manageFloorZone()},
 {label:'New ticket category',shortcut:'',description:'Create, rename or delete categories.',run:()=>S.doc&&manageCategories()},
@@ -1469,5 +1492,83 @@ $('sc-library-export').onclick=()=>{
 };
 })();
 
-function resize(){const r=canvas.getBoundingClientRect(),d=Math.max(1,Math.min(2,devicePixelRatio||1)),width=Math.round(r.width*d),height=Math.round(r.height*d);if(canvas.width!==width)canvas.width=width;if(canvas.height!==height)canvas.height=height;ctx.setTransform(d,0,0,d,0,0);if(S.doc)fit();else render()}let resizeFrame=0;if(typeof ResizeObserver!=='undefined'&&canvas.parentElement){const canvasResizeObserver=new ResizeObserver(()=>{if(resizeFrame)cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(()=>{resizeFrame=0;resize()})});canvasResizeObserver.observe(canvas.parentElement)}window.addEventListener('resize',resize);window.addEventListener('resize',()=>{if(!$('sc-preview-dialog').hidden&&previewMode==='2d')requestAnimationFrame(renderAdminBuyerPreview2D)});window.addEventListener('blur',cancelCanvasGesture);resize();setupPaletteDragDrop();loadList();
+// Precision layout is a deliberate, previewed operation. It never changes the
+// document until Apply is pressed and uses the normal undo/autosave pipeline.
+let precisionIds=[],precisionFocus=null;
+function openPrecision(){
+ if(!S.doc||!window.SeatCanvasPrecision){notice('Load a chart first.',true);return}
+ const ids=S.selectedIds.length?[...S.selectedIds]:S.selected?[S.selected]:[];
+ if(!ids.length){notice('Select canvas items before opening Precision layout.',true);return}
+ const dialog=$('sc-precision-dialog');
+ if(!dialog||typeof dialog.showModal!=='function'){notice('Precision layout requires browser dialog support.',true);return}
+ precisionIds=ids;precisionFocus=document.activeElement;
+ $('sc-precision-operation').value=ids.length===1?'grid':'left';
+ refreshPrecision();dialog.showModal();$('sc-precision-operation').focus();
+}
+function precisionPlan(){
+ return window.SeatCanvasPrecision.plan(S.doc,precisionIds,$('sc-precision-operation').value,Number($('sc-precision-grid').value));
+}
+function refreshPrecision(){
+ const op=$('sc-precision-operation').value,summary=$('sc-precision-summary'),list=$('sc-precision-moves');
+ $('sc-precision-grid-label').hidden=op!=='grid';list.replaceChildren();
+ const result=precisionPlan();
+ $('sc-precision-apply').disabled=!result.ok||!result.moves.length;
+ if(!result.ok){summary.textContent=result.error;return}
+ summary.textContent=result.moves.length
+  ?result.moves.length+' group(s) will move. Review the offsets and check overlaps before publishing.'
+  :'The selected items already match this layout.';
+ const items=new Map([...(S.doc.sections||[]),...(S.doc.objects||[])].map(item=>[item.id,item]));
+ const format=n=>Number(n.toFixed(3)).toString();
+ result.moves.slice(0,20).forEach(move=>{
+  const li=document.createElement('li'),item=items.get(move.id);
+  li.textContent=(item?.label||item?.name||item?.type||move.id)+' · Δx '+format(move.dx)+' · Δy '+format(move.dy);
+  list.appendChild(li);
+ });
+ if(result.moves.length>20){const li=document.createElement('li');li.textContent='And '+(result.moves.length-20)+' more';list.appendChild(li)}
+}
+const precisionDialog=$('sc-precision-dialog');
+let spacingFocus=null;
+function openSpacingReview(){
+ if(!S.doc||!S.floor||!window.SeatCanvasPrecision){notice('Open a chart and select a floor first.',true);return}
+ const dialog=$('sc-spacing-dialog');
+ if(!dialog||typeof dialog.showModal!=='function'){notice('Seat overlap review requires browser dialog support.',true);return}
+ spacingFocus=document.activeElement;
+ const result=window.SeatCanvasPrecision.auditSeats(S.doc,S.floor);
+ const list=$('sc-spacing-results'),summary=$('sc-spacing-summary');list.replaceChildren();
+ summary.textContent=result.pairs.length+' possible overlap pair(s). '+
+  (result.complete?'Floor scan completed.':'Scan incomplete. Some seats or pairs may have been skipped.');
+ const items=new Map(S.doc.objects.map(item=>[item.id,item]));
+ result.pairs.forEach(pair=>{
+  const li=document.createElement('li'),button=document.createElement('button');
+  button.type='button';button.className='button';
+  const name=id=>items.get(id)?.label||id;
+  button.textContent='Select '+name(pair[0])+' and '+name(pair[1]);
+  button.onclick=()=>{S.selectedIds=[...pair];S.selected=pair[1];S.structureFocusId=pair[1];dialog.close();render();notice('Possible overlap selected for inspection.')};
+  li.appendChild(button);list.appendChild(li);
+ });
+ dialog.showModal();$('sc-spacing-close').focus();
+}
+const spacingDialog=$('sc-spacing-dialog');
+if(spacingDialog){
+ $('sc-spacing-open').onclick=openSpacingReview;
+ $('sc-spacing-close').onclick=()=>spacingDialog.close();
+ spacingDialog.addEventListener('keydown',event=>event.stopPropagation());
+ spacingDialog.addEventListener('close',()=>{if(spacingFocus?.isConnected)spacingFocus.focus();spacingFocus=null});
+}
+if(precisionDialog){
+ $('sc-precision-open').onclick=openPrecision;
+ $('sc-precision-operation').onchange=refreshPrecision;
+ $('sc-precision-grid').oninput=refreshPrecision;
+ $('sc-precision-close').onclick=()=>precisionDialog.close();
+ precisionDialog.addEventListener('close',()=>{precisionIds=[];if(precisionFocus?.isConnected)precisionFocus.focus();precisionFocus=null});
+ precisionDialog.addEventListener('keydown',event=>event.stopPropagation());
+ $('sc-precision-apply').onclick=()=>{
+  const result=precisionPlan();
+  if(!result.ok||!result.moves.length){refreshPrecision();return}
+  checkpoint();
+  if(!window.SeatCanvasPrecision.apply(S.doc,result)){S.undo.pop();notice('Layout changed. Reopen the tool and try again.',true);return}
+  precisionDialog.close();dirty();notice('Precision layout applied. Use Undo to revert.');
+ };
+}
+function resize(){const r=canvas.getBoundingClientRect(),d=Math.max(1,Math.min(2,devicePixelRatio||1)),width=Math.max(1,Math.round(r.width*d)),height=Math.max(1,Math.round(r.height*d));if(canvas.width!==width)canvas.width=width;if(canvas.height!==height)canvas.height=height;ctx.setTransform(d,0,0,d,0,0);if(S.doc)fit();else render()}let resizeFrame=0;if(typeof ResizeObserver!=='undefined'&&canvas.parentElement){const canvasResizeObserver=new ResizeObserver(()=>{if(resizeFrame)cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(()=>{resizeFrame=0;resize()})});canvasResizeObserver.observe(canvas.parentElement)}window.addEventListener('resize',resize);window.addEventListener('resize',()=>{if(!$('sc-preview-dialog').hidden&&previewMode==='2d')requestAnimationFrame(renderAdminBuyerPreview2D)});window.addEventListener('blur',cancelCanvasGesture);resize();setupPaletteDragDrop();loadList();
 })();

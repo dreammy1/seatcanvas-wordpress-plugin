@@ -602,3 +602,64 @@ test('template library inserts editable components and exchanges a shared librar
   await expect(page.locator('#sc-library-status')).toContainText('Imported 47 templates',{timeout:60_000});
   await page.locator('#sc-library-close').click();
 });
+
+test('precision alignment and overlap review preserve seat identities', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({width:1600,height:1200});
+  await page.goto(new URL('/wp-admin/admin.php?page=seatcanvas-editor',playground.serverUrl).href);
+  await page.waitForFunction(()=>Boolean(window.SeatCanvasEditorConfig?.nonce));
+  const chartId=await page.evaluate(async()=>{
+    const {apiRoot,nonce}=window.SeatCanvasEditorConfig;
+    const floor='11111111-1111-4111-8111-111111111111', zone='22222222-2222-4222-8222-222222222222';
+    const section='33333333-3333-4333-8333-333333333333';
+    const document={schema_version:1,chart:{title:'Precision test',unit:'px',width:1600,height:1000},
+      floors:[{id:floor,name:'Ground'}],zones:[{id:zone,name:'Main',floor_id:floor}],
+      sections:[{id:section,name:'A',floor_id:floor,zone_id:zone,geometry:{x:100,y:100,width:1000,height:700}}],
+      objects:[
+        {id:'44444444-4444-4444-8444-444444444444',type:'seat',label:'A',floor_id:floor,section_id:section,geometry:{x:400,y:300,width:20,height:20}},
+        {id:'55555555-5555-4555-8555-555555555555',type:'seat',label:'B',floor_id:floor,section_id:section,geometry:{x:460,y:310,width:20,height:20}}
+      ],metadata:{}};
+    const response=await fetch(apiRoot+'charts',{method:'POST',headers:{'Content-Type':'application/json','X-WP-Nonce':nonce},body:JSON.stringify({title:'Precision test',document})});
+    const body=await response.json();if(!response.ok||!body.id)throw Error(body.message||'Create failed');return body.id;
+  });
+  await page.goto(new URL('/wp-admin/admin.php?page=seatcanvas-editor&chart_id='+chartId,playground.serverUrl).href);
+  await expect(page.locator('#sc-save-state')).toContainText('Draft loaded',{timeout:60_000});
+  await waitForCanvasLayout(page);
+  const mapping=await readCanvasMapping(page),a=chartPoint(mapping,410,310),b=chartPoint(mapping,470,320);
+  await page.mouse.click(a.x,a.y);
+  await page.keyboard.down('Shift');await page.mouse.click(b.x,b.y);await page.keyboard.up('Shift');
+  await expect(page.locator('#sc-selection-type')).toContainText('2 items');
+  await page.locator('#sc-precision-open').click();
+  await expect(page.locator('#sc-precision-dialog')).toBeVisible();
+  await page.locator('#sc-precision-operation').selectOption('left');
+  await expect(page.locator('#sc-precision-apply')).toBeEnabled();
+  await page.locator('#sc-precision-apply').click();
+  await page.locator('#sc-save').click();
+  await expect(page.locator('#sc-save-state')).toHaveText('All changes saved',{timeout:60_000});
+  const saved=await getDraftDocument(page,chartId);
+  expect(saved.objects.map(o=>o.id)).toEqual(['44444444-4444-4444-8444-444444444444','55555555-5555-4555-8555-555555555555']);
+  expect(saved.objects.map(o=>o.geometry.x)).toEqual([400,400]);
+  await page.locator('#sc-spacing-open').click();
+  await expect(page.locator('#sc-spacing-summary')).toContainText('1 possible overlap');
+  await page.locator('#sc-spacing-results button').first().click();
+  await expect(page.locator('#sc-spacing-dialog')).toBeHidden();
+  // Hold the first save response while another edit is made.
+  let releaseSave,signalStarted;
+  const release=new Promise(resolve=>{releaseSave=resolve});
+  const started=new Promise(resolve=>{signalStarted=resolve});
+  let intercepted=false;
+  await page.route('**/charts/'+chartId+'/draft',async route=>{
+    if(intercepted){await route.continue();return}
+    intercepted=true;
+    const response=await route.fetch();signalStarted();
+    await release;await route.fulfill({response});
+  });
+  await page.locator('#sc-chart-title').fill('Precision first edit');
+  await page.locator('#sc-chart-title').blur();
+  await started;
+  await page.locator('#sc-chart-title').fill('Precision second edit');
+  await page.locator('#sc-chart-title').blur();
+  releaseSave();
+  await expect(page.locator('#sc-save-state')).toHaveText('All changes saved',{timeout:60_000});
+  expect((await getDraftDocument(page,chartId)).chart.title).toBe('Precision second edit');
+});
