@@ -30,6 +30,9 @@ final class Activator {
 		$charts = $wpdb->prefix . 'seatcanvas_charts';
 		$revisions = $wpdb->prefix . 'seatcanvas_revisions';
 		$audit = $wpdb->prefix . 'seatcanvas_audit';
+		$bindings = $wpdb->prefix . 'seatcanvas_bindings';
+		$reservations = $wpdb->prefix . 'seatcanvas_reservations';
+		$units = $wpdb->prefix . 'seatcanvas_reservation_units';
 		dbDelta( "CREATE TABLE {$charts} (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			chart_uuid char(36) NOT NULL,
@@ -70,8 +73,55 @@ final class Activator {
 			KEY action (action),
 			KEY created_at (created_at)
 		) {$collate};" );
-		// Revision concurrency uses row locks and transactions; ensure all plugin tables support them.
-		foreach ( array( $charts, $revisions, $audit ) as $table ) {
+		dbDelta( "CREATE TABLE {$bindings} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			provider varchar(32) NOT NULL,
+			target_type varchar(16) NOT NULL,
+			target_id bigint(20) unsigned NOT NULL,
+			chart_id bigint(20) unsigned NOT NULL,
+			revision_id bigint(20) unsigned NOT NULL,
+			price_config longtext NOT NULL,
+			hold_minutes int unsigned NOT NULL DEFAULT 10,
+			max_seats int unsigned NOT NULL DEFAULT 8,
+			enabled tinyint unsigned NOT NULL DEFAULT 1,
+			PRIMARY KEY  (id),
+			UNIQUE KEY target (provider,target_type,target_id),
+			KEY chart_id (chart_id)
+		) {$collate};" );
+		dbDelta( "CREATE TABLE {$reservations} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			binding_id bigint(20) unsigned NOT NULL,
+			revision_id bigint(20) unsigned NOT NULL,
+			scope_key varchar(100) NOT NULL,
+			start_utc datetime DEFAULT NULL,
+			end_utc datetime DEFAULT NULL,
+			state varchar(16) NOT NULL,
+			owner_hash char(64) NOT NULL,
+			request_hash char(64) NOT NULL,
+			fingerprint char(64) NOT NULL,
+			token_hash char(64) NOT NULL,
+			expires_at datetime NOT NULL,
+			provider_ref varchar(190) DEFAULT NULL,
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY request_key (binding_id,request_hash),
+			UNIQUE KEY token_hash (token_hash),
+			KEY scope_state (binding_id,scope_key,state),
+			KEY expiry (state,expires_at)
+		) {$collate};" );
+		dbDelta( "CREATE TABLE {$units} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			reservation_id bigint(20) unsigned NOT NULL,
+			seat_id char(36) NOT NULL,
+			amount_minor bigint(20) unsigned NOT NULL,
+			currency char(3) NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY reservation_seat (reservation_id,seat_id),
+			KEY seat_id (seat_id)
+		) {$collate};" );
+		// Reservation and revision operations require transactional row locks.
+		foreach ( array( $charts, $revisions, $audit, $bindings, $reservations, $units ) as $table ) {
 			$status = $wpdb->get_row( $wpdb->prepare( "SHOW TABLE STATUS WHERE Name = %s", $table ) );
 			if ( ! $status ) {
 				return;

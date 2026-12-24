@@ -14,22 +14,44 @@ final class Admin {
 	public function register_menu() {
 		add_menu_page( __( 'SeatCanvas', 'seatcanvas' ), __( 'SeatCanvas', 'seatcanvas' ), 'manage_seatcanvas', 'seatcanvas', array( $this, 'render_dashboard' ), 'dashicons-layout', 58 );
 		add_submenu_page( 'seatcanvas', __( 'Settings', 'seatcanvas' ), __( 'Settings', 'seatcanvas' ), 'manage_seatcanvas', 'seatcanvas-settings', array( $this, 'render_settings' ) );
+		add_submenu_page( 'seatcanvas', __( 'LatePoint links', 'seatcanvas' ), __( 'LatePoint links', 'seatcanvas' ), 'manage_seatcanvas', 'seatcanvas-latepoint', array( 'SeatCanvas\LatePoint_Bridge', 'render_links' ) );
 	}
 	public function register_settings() {
 		register_setting( 'seatcanvas_settings_group', 'seatcanvas_settings', array(
 			'type' => 'array', 'sanitize_callback' => array( $this, 'sanitize_settings' ),
-			'default' => array( 'default_unit' => 'px', 'enable_debug' => 0 ),
+			'default' => array( 'default_unit' => 'px', 'enable_debug' => 0, 'latepoint_enabled' => 0 ),
 		) );
 		add_settings_section( 'seatcanvas_general', __( 'General settings', 'seatcanvas' ), '__return_false', 'seatcanvas-settings' );
 		add_settings_field( 'seatcanvas_default_unit', __( 'Default chart unit', 'seatcanvas' ), array( $this, 'render_unit_field' ), 'seatcanvas-settings', 'seatcanvas_general' );
 		add_settings_field( 'seatcanvas_debug', __( 'Debug logging', 'seatcanvas' ), array( $this, 'render_debug_field' ), 'seatcanvas-settings', 'seatcanvas_general' );
+		add_settings_section( 'seatcanvas_integrations', __( 'Integrations', 'seatcanvas' ), '__return_false', 'seatcanvas-settings' );
+		add_settings_field( 'seatcanvas_latepoint', __( 'LatePoint integration', 'seatcanvas' ), array( $this, 'render_latepoint_field' ), 'seatcanvas-settings', 'seatcanvas_integrations' );
 	}
 	public function sanitize_settings( $input ) {
 		$input = is_array( $input ) ? $input : array();
 		return array(
 			'default_unit' => isset( $input['default_unit'] ) && in_array( $input['default_unit'], array( 'px', 'm' ), true ) ? $input['default_unit'] : 'px',
 			'enable_debug' => empty( $input['enable_debug'] ) ? 0 : 1,
+			'latepoint_enabled' => empty( $input['latepoint_enabled'] ) ? 0 : 1,
 		);
+	}
+	public function render_latepoint_field() {
+		$options = get_option( 'seatcanvas_settings', array() );
+		?>
+		<style>
+			.sc-setting-switch{display:inline-flex;align-items:center;gap:10px;font-weight:600}
+			.sc-setting-switch input{position:absolute;opacity:0;width:1px;height:1px}
+			.sc-setting-switch-track{display:inline-block;width:42px;height:24px;border-radius:14px;background:#72777c;position:relative}
+			.sc-setting-switch-track:after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:white}
+			.sc-setting-switch input:checked + .sc-setting-switch-track{background:#2271b1}
+			.sc-setting-switch input:checked + .sc-setting-switch-track:after{left:21px}
+			.sc-setting-switch input:focus-visible + .sc-setting-switch-track{outline:2px solid #2271b1;outline-offset:3px}
+		</style>
+		<label class="sc-setting-switch"><input type="checkbox" role="switch" name="seatcanvas_settings[latepoint_enabled]" value="1" <?php checked( ! empty( $options['latepoint_enabled'] ) ); ?> />
+			<span class="sc-setting-switch-track" aria-hidden="true"></span><?php esc_html_e( 'Enable LatePoint integration setup', 'seatcanvas' ); ?></label>
+		<p class="description"><?php esc_html_e( 'Shows the Seat Charts menu and link configuration when LatePoint is active. Booking enforcement remains unavailable until the LatePoint lifecycle adapter is verified.', 'seatcanvas' ); ?></p>
+		<p><a href="<?php echo esc_url( admin_url( 'admin.php?page=seatcanvas-latepoint' ) ); ?>"><?php esc_html_e( 'Manage LatePoint link drafts', 'seatcanvas' ); ?></a></p>
+		<?php
 	}
 	public function render_unit_field() {
 		$options = get_option( 'seatcanvas_settings', array() );

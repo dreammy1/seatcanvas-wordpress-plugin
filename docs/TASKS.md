@@ -1,5 +1,14 @@
 # SeatCanvas task board
 
+## Current direction — 2026-12-24
+
+LatePoint is the first integration target. The ledger, independent price
+configuration, link draft settings and venue JSON conversion are in development
+on `feature/reservation-contract-import`. Booking enforcement is not active.
+See [the integration contract](latepoint-integration.md),
+[venue conversion](import/venue-conversion.md) and [next task](NEXT_CODING_TASK.md).
+The older SC status entries below are historical checkpoints.
+
 ## Product direction
 SeatCanvas is developed as a complete standalone WordPress plugin first. Do not add LatePoint or another booking integration until the standalone editor and buyer-facing 2D/3D experiences are functional and have passed QA.
 

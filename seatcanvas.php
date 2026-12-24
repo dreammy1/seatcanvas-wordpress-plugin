@@ -2,22 +2,25 @@
 /**
  * Plugin Name: SeatCanvas
  * Description: A standalone WordPress seat-chart builder foundation.
- * Version: 0.1.18
+ * Version: 0.1.19
  * Requires at least: 6.2
  * Requires PHP: 7.4
  * Text Domain: seatcanvas
  * @package SeatCanvas
  */
 defined( 'ABSPATH' ) || exit;
-define( 'SEATCANVAS_VERSION', '0.1.18' );
-define( 'SEATCANVAS_SCHEMA_VERSION', '1.1.0' );
+define( 'SEATCANVAS_VERSION', '0.1.19' );
+define( 'SEATCANVAS_SCHEMA_VERSION', '1.2.0' );
 define( 'SEATCANVAS_FILE', __FILE__ );
 define( 'SEATCANVAS_PATH', plugin_dir_path( __FILE__ ) );
 define( 'SEATCANVAS_URL', plugin_dir_url( __FILE__ ) );
 require_once SEATCANVAS_PATH . 'includes/class-seatcanvas-activator.php';
 require_once SEATCANVAS_PATH . 'includes/class-seatcanvas-chart-validator.php';
 require_once SEATCANVAS_PATH . 'includes/class-seatcanvas-hockey-arena-importer.php';
+require_once SEATCANVAS_PATH . 'includes/class-seatcanvas-venue-import.php';
 require_once SEATCANVAS_PATH . 'includes/class-seatcanvas-seat-run.php';
+require_once SEATCANVAS_PATH . 'includes/class-seatcanvas-reservations.php';
+require_once SEATCANVAS_PATH . 'includes/class-seatcanvas-latepoint.php';
 require_once SEATCANVAS_PATH . 'includes/class-seatcanvas-chart-repository.php';
 require_once SEATCANVAS_PATH . 'includes/class-seatcanvas-admin.php';
 require_once SEATCANVAS_PATH . 'includes/class-seatcanvas-editor-admin.php';

@@ -79,7 +79,7 @@ A chart may carry category definitions and category references as descriptive me
 ## Validation and resource limits (v1)
 
 - UTF-8 JSON object, maximum encoded size 1 MiB.
-- Maximum 10,000 geometry objects.
+- Maximum 20,000 geometry objects, with an 8 MiB serialized document limit.
 - Maximum 100 floors, 1,000 zones, 2,000 sections.
 - Unique, non-empty UUID IDs across floors, zones, sections and objects.
 - Known object type, finite geometry values, non-negative width/height.

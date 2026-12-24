@@ -10,6 +10,7 @@ final class Plugin {
 	public function boot() {
 		load_plugin_textdomain( 'seatcanvas', false, dirname( plugin_basename( SEATCANVAS_FILE ) ) . '/languages' );
 		Activator::migrate();
+		LatePoint_Bridge::register();
 		if ( is_admin() ) {
 			$admin = new Admin();
 			$admin->register_hooks();

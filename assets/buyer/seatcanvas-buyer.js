@@ -1,4 +1,4 @@
-import { buildBuyerModel, getSeatLabel, formatBuyerPrice, findBestSeats, resolveSeatPanorama, CATEGORY_PALETTE } from "./seatcanvas-buyer-core.js?v=0.1.18";
+import { buildBuyerModel, getSeatLabel, formatBuyerPrice, findBestSeats, resolveSeatPanorama, CATEGORY_PALETTE } from "./seatcanvas-buyer-core.js?v=0.1.19";
 
 const ROOT_SELECTOR = ".seatcanvas-buyer";
 const $ = (root, selector) => root.querySelector(selector);
@@ -522,7 +522,7 @@ function initBuyer(root) {
     threeView.hidden = false;
     mapView.hidden = true;
     try {
-      const module = await import("./seatcanvas-buyer-3d.js?v=0.1.18");
+      const module = await import("./seatcanvas-buyer-3d.js?v=0.1.19");
       viewer = module.createBuyer3DViewer(
         $(root, "[data-sc-3d-canvas]"),
         $(root, "[data-sc-3d-badges]"),
@@ -597,7 +597,7 @@ function initBuyer(root) {
     const media = resolveSeatPanorama(model, seat);
     if (media) {
       try {
-        const module = await import("./seatcanvas-panorama.js?v=0.1.18");
+        const module = await import("./seatcanvas-panorama.js?v=0.1.19");
         if (request !== panoramaRequest) return;
         threeView.classList.add("has-panorama");
         panorama = module.createPanorama(threeView, media, () => {

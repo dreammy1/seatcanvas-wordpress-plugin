@@ -217,6 +217,13 @@ final class Editor_Admin {
 									<label for="sc-import-json"><?php esc_html_e( 'Paste chart JSON', 'seatcanvas' ); ?></label>
 									<textarea id="sc-import-json" rows="7" spellcheck="false" placeholder="{ &quot;schema_version&quot;: 1, … }"></textarea>
 								</div>
+								<div id="sc-venue-import-options" hidden>
+									<p><?php esc_html_e( 'Venue export detected. Assign a floor to each source zone, then preview the conversion.', 'seatcanvas' ); ?></p>
+									<div id="sc-venue-floor-fields"></div>
+									<label><input id="sc-venue-approximate" type="checkbox" /> <?php esc_html_e( 'Allow approximate curved rows and review their positions before publishing', 'seatcanvas' ); ?></label>
+									<label><input id="sc-venue-omit-decor" type="checkbox" /> <?php esc_html_e( 'Allow omission of embedded decoration images', 'seatcanvas' ); ?></label>
+									<p id="sc-venue-import-report" role="status"></p>
+								</div>
 							</details>
 							<p class="sc-dialog-error" id="sc-import-error" role="alert" hidden></p>
 						</div>

@@ -10,6 +10,12 @@ use WP_REST_Response;
 defined( 'ABSPATH' ) || exit;
 final class REST_Controller {
 	public function register_routes() {
+		register_rest_route( 'seatcanvas/v1', '/imports/venue/preview', array(
+			'methods' => 'POST', 'callback' => array( $this, 'preview_venue_import' ), 'permission_callback' => array( $this, 'can_edit_charts' ),
+		) );
+		register_rest_route( 'seatcanvas/v1', '/imports/venue/commit', array(
+			'methods' => 'POST', 'callback' => array( $this, 'commit_venue_import' ), 'permission_callback' => array( $this, 'can_edit_charts' ),
+		) );
 		register_rest_route( 'seatcanvas/v1', '/public/charts/(?P<id>\\d+)', array(
 			'methods' => 'GET', 'callback' => array( $this, 'get_public_chart' ),
 			'permission_callback' => '__return_true',
@@ -62,6 +68,40 @@ final class REST_Controller {
 			'permission_callback' => array( $this, 'can_edit_charts' ),
 			'args' => array( 'id' => array( 'required' => true, 'sanitize_callback' => 'absint' ), 'title' => array( 'required' => false, 'type' => 'string', 'sanitize_callback' => 'sanitize_text_field' ) ),
 		) );
+	}
+	private function venue_import_request( WP_REST_Request $request ) {
+		$source = $request->get_param( 'source' );
+		$mapping = $request->get_param( 'floor_mapping' );
+		$approximate = true === $request->get_param( 'approximate_curves' );
+		$omit_decor = true === $request->get_param( 'omit_decor' );
+		if ( ! is_array( $mapping ) ) { $mapping = array(); }
+		$payload = wp_json_encode( array( get_current_user_id(), $source, $mapping, $approximate, $omit_decor ) );
+		if ( false === $payload || strlen( $payload ) > Venue_Import::MAX_SOURCE_BYTES + 65536 ) {
+			return new WP_Error( 'seatcanvas_import_too_large', __( 'Import exceeds the supported size.', 'seatcanvas' ), array( 'status' => 400 ) );
+		}
+		return array( $source, $mapping, $approximate, hash_hmac( 'sha256', $payload, wp_salt( 'nonce' ) ), $omit_decor );
+	}
+	public function preview_venue_import( WP_REST_Request $request ) {
+		$args = $this->venue_import_request( $request );
+		if ( is_wp_error( $args ) ) { return $args; }
+		list( $source, $mapping, $approximate, $signature, $omit_decor ) = $args;
+		$result = Venue_Import::prepare( $source, $mapping, $approximate, $omit_decor );
+		if ( is_wp_error( $result ) ) { return $result; }
+		return rest_ensure_response( array( 'report' => $result['report'], 'preview_signature' => $signature ) );
+	}
+	public function commit_venue_import( WP_REST_Request $request ) {
+		$args = $this->venue_import_request( $request );
+		if ( is_wp_error( $args ) ) { return $args; }
+		list( $source, $mapping, $approximate, $signature, $omit_decor ) = $args;
+		$provided = $request->get_param( 'preview_signature' );
+		if ( ! is_string( $provided ) || ! hash_equals( $signature, $provided ) ) {
+			return new WP_Error( 'seatcanvas_preview_required', __( 'Preview these exact import settings before creating a chart.', 'seatcanvas' ), array( 'status' => 409 ) );
+		}
+		$result = Venue_Import::prepare( $source, $mapping, $approximate, $omit_decor );
+		if ( is_wp_error( $result ) ) { return $result; }
+		$title = sanitize_text_field( (string) $request->get_param( 'title' ) );
+		$id = Chart_Repository::create_draft( $title ?: 'Imported venue', $result['document'], get_current_user_id() );
+		return is_wp_error( $id ) ? $id : new WP_REST_Response( array( 'id' => $id, 'report' => $result['report'] ), 201 );
 	}
 	public function get_template_library() {
 		return rest_ensure_response( array( 'templates' => array_values( (array) get_option( 'seatcanvas_template_library', array() ) ) ) );
@@ -253,11 +293,6 @@ final class REST_Controller {
 				if ( isset( $category['color'] ) && is_string( $category['color'] ) && preg_match( '/^#[0-9a-fA-F]{6}$/', $category['color'] ) ) {
 					$record['color'] = strtoupper( $category['color'] );
 				}
-				if ( isset( $category['price'] ) && is_numeric( $category['price'] ) && is_finite( (float) $category['price'] ) && (float) $category['price'] >= 0 ) {
-					$record['buyerPrice'] = round( (float) $category['price'], 2 );
-				}
-				$currency = isset( $metadata['currency'] ) && is_string( $metadata['currency'] ) ? strtoupper( $metadata['currency'] ) : 'USD';
-				$record['buyerCurrency'] = preg_match( '/^[A-Z]{3}$/', $currency ) ? $currency : 'USD';
 				if ( isset( $category['sort_order'] ) && is_numeric( $category['sort_order'] ) && is_finite( (float) $category['sort_order'] ) ) {
 					$record['sort_order'] = (float) $category['sort_order'];
 				}

@@ -22,7 +22,7 @@ if(errors.some(x=>x.includes('must be an array')||x.includes('must be an object'
 if(d.floors.length>100)errors.push('A chart cannot contain more than 100 floors.');
 if(d.zones.length>1000)errors.push('A chart cannot contain more than 1,000 zones.');
 if(d.sections.length>2000)errors.push('A chart cannot contain more than 2,000 sections.');
-if(d.objects.length>10000)errors.push('A chart cannot contain more than 10,000 objects.');
+if(d.objects.length>20000)errors.push('A chart cannot contain more than 20,000 objects.');
 if(!d.floors.length)errors.push('Add at least one floor.');
 if(!d.sections.length)errors.push('Add at least one section.');
 if(d.chart.description!==undefined&&(typeof d.chart.description!=='string'||d.chart.description.length>2000))errors.push('Chart description cannot exceed 2,000 characters.');
@@ -311,6 +311,7 @@ function startEditCategory(id){const c=categoryData().find(item=>item.id===id);i
 function deleteCategory(id){const cats=categoryData(),c=cats.find(item=>item.id===id);if(!c)return;if(S.doc.sections.some(item=>item.category_id===id)||S.doc.objects.some(item=>item.category_id===id)){notice('Category "'+c.name+'" is assigned to chart items. Reassign them before deleting.',true);return}if(!window.confirm('Delete category "'+c.name+'"?'))return;checkpoint();S.doc.metadata.categories=cats.filter(item=>item.id!==id);if(S.activeCategoryId===id)S.activeCategoryId=null;if(categoryEditingId===id)resetCategoryForm();renderCategoryDialog();dirty();notice('Category deleted.')}
 function saveCategoryForm(event){event.preventDefault();const name=$('sc-category-name'),color=$('sc-category-color'),price=$('sc-category-price');if(!name)return;const value=(name.value||'').trim().slice(0,80);if(!value){notice('Give the category a name before saving.',true);name.focus();return}const hex=/^#[0-9a-f]{6}$/i.test(color?.value||'')?color.value:'#536dfe';const raw=Number(price?.value),safe=Number.isFinite(raw)&&raw>=0?Math.round(raw*100)/100:0;const cats=categoryData();checkpoint();S.doc.metadata.currency=$('sc-category-currency')?.value||'USD';if(categoryEditingId){const c=cats.find(item=>item.id===categoryEditingId);if(c){c.name=value;c.color=hex;c.price=safe;notice('Category updated.')}}else{cats.push({id:uuid(),name:value,color:hex,price:safe});notice('Category added.')}resetCategoryForm();renderCategoryDialog();dirty()}
 let importLastFocus=null;
+let venueImportSource='',venueImportPreview=null;
 function createChart(){openImportDialog()}
 function openImportDialog(){const dialog=$('sc-import-dialog');if(!dialog)return;importLastFocus=document.activeElement;const title=$('sc-import-title-input'),select=$('sc-import-template'),json=$('sc-import-json'),file=$('sc-import-file'),details=$('sc-import-details'),error=$('sc-import-error');if(title)title.value='New venue';if(json)json.value='';if(file)file.value='';if(details)details.open=false;if(error){error.hidden=true;error.textContent=''}renderTemplateOptions();if(select)select.value='cinema';updateTemplateHint();dialog.hidden=false;title?.focus()}
 function closeImportDialog(){const dialog=$('sc-import-dialog');if(!dialog||dialog.hidden)return;dialog.hidden=true;if(importLastFocus?.isConnected)importLastFocus.focus();importLastFocus=null}
@@ -321,6 +322,39 @@ async function createChartFromDocument(title,document){const r=await api('charts
 async function submitImportDialog(){
 const title=($('sc-import-title-input')?.value||'').trim().slice(0,190)||'New venue',json=($('sc-import-json')?.value||'').trim(),submit=$('sc-import-submit');
 showImportError('');if(!templatesHelper){showImportError('Templates are unavailable on this screen.');return}
+let source;try{source=json?JSON.parse(json):null}catch(e){showImportError('Invalid JSON.');return}
+const options=$('sc-venue-import-options');
+if(source&&source.version===1&&Array.isArray(source.objects)&&Array.isArray(source.categories)&&!source.schema_version){
+  if(venueImportSource!==json){
+    venueImportSource=json;venueImportPreview=null;
+    const fields=$('sc-venue-floor-fields');fields.replaceChildren();
+    const zones=source.zones?.length?source.zones:[{id:'__venue',label:'Venue'}];
+    zones.forEach(zone=>{const label=window.document.createElement('label');label.className='sc-field';label.textContent=String(zone.label||zone.id)+' → floor ';
+      const input=window.document.createElement('input');input.type='text';input.maxLength=190;input.value=String(zone.label||'Ground floor');input.dataset.zone=String(zone.id);label.append(input);fields.append(label)});
+    $('sc-venue-approximate').checked=false;$('sc-venue-omit-decor').checked=false;$('sc-venue-import-report').textContent='';
+    options.hidden=false;submit.textContent='Preview conversion';return;
+  }
+  options.hidden=false;
+  const floor_mapping={};options.querySelectorAll('[data-zone]').forEach(input=>{floor_mapping[input.dataset.zone]=input.value.trim()});
+  const payload={source,floor_mapping,approximate_curves:$('sc-venue-approximate').checked,omit_decor:$('sc-venue-omit-decor').checked,title};
+  const key=JSON.stringify(payload);
+  submit.disabled=true;
+  try{
+    if(venueImportPreview?.key!==key){
+      const result=await api('imports/venue/preview',{method:'POST',body:JSON.stringify(payload)});
+      venueImportPreview={key,signature:result.preview_signature};
+      const r=result.report,losses=Object.entries(r.fields_not_imported||{}).map(([field,count])=>field+' ('+count+')');
+      $('sc-venue-import-report').textContent=r.seats+' seats, '+r.sections+' sections, '+r.curved_rows+' approximate curved rows. '+r.warnings.join(' ')+(losses.length?' Fields not imported: '+losses.join(', '):'');
+      submit.textContent='Create imported draft';
+    }else{
+      const result=await api('imports/venue/commit',{method:'POST',body:JSON.stringify({...payload,preview_signature:venueImportPreview.signature})});
+      await loadList(result.id);notice('Imported draft created. Review its geometry before publishing.');closeImportDialog();
+    }
+  }catch(e){venueImportPreview=null;submit.textContent='Preview conversion';showImportError(e.message)}
+  finally{submit.disabled=false}
+  return;
+}
+options.hidden=true;venueImportSource='';venueImportPreview=null;submit.textContent='Create chart';
 let document;
 if(json){const result=templatesHelper.parseDocument(json);if(!result.ok){showImportError(result.error);return}document=result.document}
 else document=templatesHelper.buildTemplate($('sc-import-template')?.value||'blank',{title,uuid:uuid});
@@ -329,7 +363,7 @@ try{await createChartFromDocument(title,document);closeImportDialog()}
 catch(e){showImportError(e.message)}
 finally{submit.disabled=false}
 }
-function readImportFile(file){if(!file)return;const reader=new FileReader();reader.onload=()=>{const json=$('sc-import-json');if(json)json.value=String(reader.result||'')};reader.onerror=()=>showImportError('That file could not be read.');reader.readAsText(file)}
+function readImportFile(file){if(!file)return;if(file.size>8388608){showImportError('Venue JSON must be 8 MB or smaller.');return}const reader=new FileReader();reader.onload=()=>{const json=$('sc-import-json');if(json)json.value=String(reader.result||'');showImportError('')};reader.onerror=()=>showImportError('That file could not be read.');reader.readAsText(file)}
 function renderFloors(){const el=$('sc-floor-tabs');el.innerHTML='';S.doc.floors.forEach(f=>{const b=document.createElement('button');b.className='sc-floor-tab'+(f.id===S.floor?' is-active':'');b.textContent=f.name;b.onclick=()=>{S.floor=f.id;S.selected=null;S.selectedIds=[];S.structureFocusId=f.id;render()};el.appendChild(b)})}
 function structureTreeItemIsVisible(item,tree){
 let li=item?.closest('li.sc-structure-node');
@@ -1131,7 +1165,7 @@ $('sc-studio-floors').textContent=snapshot.floors.length.toLocaleString();
 snapshot.categories=Array.isArray(snapshot.metadata?.categories)?snapshot.metadata.categories:[];
 try{
 const base=String(cfg.buyerAssetsUrl||'');if(!base)throw new Error('3D assets are unavailable.');
-const [core,renderer]=await Promise.all([import(base+'seatcanvas-buyer-core.js?v='+encodeURIComponent(cfg.buyerAssetsVersion||'0.1.18')),import(base+'seatcanvas-buyer-3d.js?v='+encodeURIComponent(cfg.buyerAssetsVersion||'0.1.18'))]);
+const [core,renderer]=await Promise.all([import(base+'seatcanvas-buyer-core.js?v='+encodeURIComponent(cfg.buyerAssetsVersion||'0.1.19')),import(base+'seatcanvas-buyer-3d.js?v='+encodeURIComponent(cfg.buyerAssetsVersion||'0.1.19'))]);
 if(!studioOpen||request!==studioRequest)return;
 studioViewer=renderer.createBuyer3DViewer($('sc-studio-canvas'),$('sc-studio-badges'),core.buildBuyerModel(snapshot),{onContextLost:()=>{closeStudioView();notice('3D became unavailable. Returned to 2D editing.',true)}});
 studioViewer.setFloor(S.floor||'');
@@ -1200,11 +1234,11 @@ async function openPreviewSeatView(id){
   const seat=previewModel?.seatById.get(id);
   if(!seat||!previewViewer)return;
   const base=String(cfg.buyerAssetsUrl||'');
-  const core=await import(base+'seatcanvas-buyer-core.js?v='+encodeURIComponent(cfg.buyerAssetsVersion||'0.1.18'));
+  const core=await import(base+'seatcanvas-buyer-core.js?v='+encodeURIComponent(cfg.buyerAssetsVersion||'0.1.19'));
   const media=core.resolveSeatPanorama(previewModel,seat);
   if(media){
     try{
-      const module=await import(base+'seatcanvas-panorama.js?v='+encodeURIComponent(cfg.buyerAssetsVersion||'0.1.18'));
+      const module=await import(base+'seatcanvas-panorama.js?v='+encodeURIComponent(cfg.buyerAssetsVersion||'0.1.19'));
       if(request!==previewPanoRequest)return;
       previewPanorama=module.createPanorama($('sc-preview-3d-panel'),media,()=>{closePreviewPanorama();previewViewer?.viewFromSeat(id)});
       $('sc-preview-status').textContent='Seat panorama';return;
@@ -1215,7 +1249,7 @@ async function openPreviewSeatView(id){
 async function ensurePreviewCard(){
   if(previewCard)return previewCard;
   const base=String(cfg.buyerAssetsUrl||'');
-  const module=await import(base+'seatcanvas-buyer-card.js?v='+encodeURIComponent(cfg.buyerAssetsVersion||'0.1.18'));
+  const module=await import(base+'seatcanvas-buyer-card.js?v='+encodeURIComponent(cfg.buyerAssetsVersion||'0.1.19'));
   if(!previewDocument||$('sc-preview-dialog').hidden)return null;
   if(previewCard)return previewCard;
   previewCard=module.mountDraftBuyerCard($('sc-preview-buyer-hud'),previewModel,{
@@ -1234,7 +1268,7 @@ async function renderAdminBuyerPreview2D(){
   $('sc-preview-status').textContent='Rendering buyer 2D map…';
   try{
     const base=String(cfg.buyerAssetsUrl||'');
-    const [core,buyer]=await Promise.all([import(base+'seatcanvas-buyer-core.js?v='+encodeURIComponent(cfg.buyerAssetsVersion||'0.1.18')),import(base+'seatcanvas-buyer.js?v='+encodeURIComponent(cfg.buyerAssetsVersion||'0.1.18'))]);
+    const [core,buyer]=await Promise.all([import(base+'seatcanvas-buyer-core.js?v='+encodeURIComponent(cfg.buyerAssetsVersion||'0.1.19')),import(base+'seatcanvas-buyer.js?v='+encodeURIComponent(cfg.buyerAssetsVersion||'0.1.19'))]);
     if($('sc-preview-dialog').hidden||previewMode!=='2d'||!previewDocument)return;
     previewModel=core.buildBuyerModel(previewDocument);
     await ensurePreviewCard();
@@ -1267,7 +1301,7 @@ async function switchAdminBuyerPreview(mode){
   $('sc-preview-status').textContent='Loading interactive 3D venue…';
   try{
     const base=String(cfg.buyerAssetsUrl||'');
-    const [core,renderer]=await Promise.all([import(base+'seatcanvas-buyer-core.js?v='+encodeURIComponent(cfg.buyerAssetsVersion||'0.1.18')),import(base+'seatcanvas-buyer-3d.js?v='+encodeURIComponent(cfg.buyerAssetsVersion||'0.1.18'))]);
+    const [core,renderer]=await Promise.all([import(base+'seatcanvas-buyer-core.js?v='+encodeURIComponent(cfg.buyerAssetsVersion||'0.1.19')),import(base+'seatcanvas-buyer-3d.js?v='+encodeURIComponent(cfg.buyerAssetsVersion||'0.1.19'))]);
     if($('sc-preview-dialog').hidden||previewMode!=='3d'||!previewDocument)return;
     previewModel=core.buildBuyerModel(previewDocument);await ensurePreviewCard();
     previewViewer=renderer.createBuyer3DViewer($('sc-preview-3d-canvas'),$('sc-preview-3d-badges'),previewModel,{
@@ -1388,7 +1422,7 @@ function applyTemplate(t){
  if(!S.doc){statusText('Create or select a chart first.');return}
  if(studioOpen)closeStudioView();
  let f=floor(),z=S.doc.zones.find(x=>x.floor_id===f?.id);const doc=documentFor(t);
- if(S.doc.objects.length+doc.objects.length>10000){statusText('This insertion would exceed the chart limit of 10,000 objects.');return}
+ if(S.doc.objects.length+doc.objects.length>20000){statusText('This insertion would exceed the chart limit of 20,000 objects.');return}
  checkpoint();
  if(!f||(t.id==='floor')){f={id:uuid(),name:t.id==='floor'?'Venue floor':'Ground floor'};S.doc.floors.push(f);z=null;S.floor=f.id}
  if(!z||(t.id==='zone')){z={id:uuid(),name:t.id==='zone'?'Seated zone':'Main zone',floor_id:f.id};S.doc.zones.push(z)}
