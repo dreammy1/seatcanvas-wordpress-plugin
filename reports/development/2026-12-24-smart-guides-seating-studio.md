@@ -3,6 +3,7 @@
 - Date 2026-12-24
 - Branch `feature/smart-guides-seating-studio`
 - Base `feature/editor-precision-audit`
+- Draft PR [#32](https://github.com/dreammy1/seatcanvas-wordpress-plugin/pull/32)
 - Implementation commit `b4d0895868d709a15a2c76f1fa646eed99cb5c0d`
 - Task ID ED-GUIDES
 - Environment Windows, Node 24, PHP 8.3, Chromium, WordPress Playground with WordPress latest and its local database. LatePoint was not required.
