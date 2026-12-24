@@ -16,6 +16,8 @@ final class Editor_Admin {
 	}
 	public function enqueue_assets( $hook ) {
 		if ( 'seatcanvas_page_seatcanvas-editor' !== $hook ) { return; }
+		wp_enqueue_media();
+		wp_enqueue_style( 'seatcanvas-buyer-preview', SEATCANVAS_URL . 'assets/buyer/seatcanvas-buyer.css', array(), SEATCANVAS_VERSION );
 		wp_enqueue_style( 'seatcanvas-editor', SEATCANVAS_URL . 'assets/editor/seatcanvas-editor.css', array(), SEATCANVAS_VERSION );
 		wp_enqueue_script( 'seatcanvas-geometry', SEATCANVAS_URL . 'assets/editor/seatcanvas-geometry.js', array(), SEATCANVAS_VERSION, true );
 		wp_enqueue_script( 'seatcanvas-interaction', SEATCANVAS_URL . 'assets/editor/seatcanvas-interaction.js', array(), SEATCANVAS_VERSION, true );
@@ -64,7 +66,8 @@ final class Editor_Admin {
 							<button type="button" class="button" id="sc-preview-3d-launch" aria-pressed="false" title="<?php esc_attr_e( 'Open the current draft in a read-only 3D buyer preview', 'seatcanvas' ); ?>">3D</button>
 							<button type="button" class="button" id="sc-preview-open"><?php esc_html_e( 'Preview', 'seatcanvas' ); ?></button>
 						</div>
-						<button type="button" class="button sc-save-button" id="sc-save"><span class="sc-glyph" aria-hidden="true">⤓</span><?php esc_html_e( 'Save', 'seatcanvas' ); ?></button>
+						<button type="button" class="button" id="sc-panorama-open"><?php esc_html_e( 'Panorama media', 'seatcanvas' ); ?></button>
+                        <button type="button" class="button sc-save-button" id="sc-save"><span class="sc-glyph" aria-hidden="true">⤓</span><?php esc_html_e( 'Save', 'seatcanvas' ); ?></button>
 						<button type="button" class="button button-primary" id="sc-publish" <?php disabled( ! current_user_can( 'publish_seatcanvas_charts' ) ); ?>><?php esc_html_e( 'Publish', 'seatcanvas' ); ?></button>
 						<div class="sc-overflow">
 							<button type="button" class="sc-icon-button" id="sc-overflow-toggle" aria-haspopup="true" aria-expanded="false" aria-controls="sc-overflow-menu" title="<?php esc_attr_e( 'More actions', 'seatcanvas' ); ?>"><span class="sc-glyph" aria-hidden="true">⋯</span><span class="screen-reader-text"><?php esc_html_e( 'More actions', 'seatcanvas' ); ?></span></button>
@@ -184,7 +187,8 @@ final class Editor_Admin {
 									<div class="sc-field"><label for="sc-category-color"><?php esc_html_e( 'Colour', 'seatcanvas' ); ?></label><input id="sc-category-color" type="color" value="#536dfe" /></div>
 									<div class="sc-field"><label for="sc-category-price"><?php esc_html_e( 'Default price', 'seatcanvas' ); ?></label><input id="sc-category-price" type="number" min="0" step="0.01" value="0" /></div>
 								</div>
-								<div class="sc-category-form-actions">
+								<div class="sc-field"><label for="sc-category-currency"><?php esc_html_e( 'Chart currency', 'seatcanvas' ); ?></label><select id="sc-category-currency"><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option><option value="INR">INR</option><option value="BDT">BDT</option><option value="CAD">CAD</option><option value="AUD">AUD</option><option value="JPY">JPY</option></select></div>
+                                <div class="sc-category-form-actions">
 									<button type="button" class="button" id="sc-category-reset" hidden><?php esc_html_e( 'Cancel edit', 'seatcanvas' ); ?></button>
 									<button type="submit" class="button button-primary" id="sc-category-submit"><?php esc_html_e( 'Add category', 'seatcanvas' ); ?></button>
 								</div>
@@ -256,10 +260,24 @@ final class Editor_Admin {
 						</div>
 					</div>
 				</section>
-				<section id="sc-preview-dialog" class="sc-preview-overlay" role="dialog" aria-modal="true" aria-labelledby="sc-preview-title" hidden>
+				<section id="sc-panorama-dialog" class="sc-dialog-overlay" role="dialog" aria-modal="true" aria-labelledby="sc-panorama-title" hidden>
+                    <div class="sc-dialog-panel sc-panorama-panel">
+                        <h2 id="sc-panorama-title"><?php esc_html_e( 'Panorama media', 'seatcanvas' ); ?></h2>
+                        <p><?php esc_html_e( 'Choose a public equirectangular image from the Media Library. Published charts use this image in the buyer view. Select a seat, row or section in the editor to assign its own view.', 'seatcanvas' ); ?></p>
+                        <label for="sc-panorama-scope"><?php esc_html_e( 'View location', 'seatcanvas' ); ?></label>
+                        <select id="sc-panorama-scope"></select>
+                        <p id="sc-panorama-current" role="status"></p>
+                        <div class="sc-category-form-actions">
+                            <button type="button" class="button button-primary" id="sc-panorama-choose"><?php esc_html_e( 'Choose image', 'seatcanvas' ); ?></button>
+                            <button type="button" class="button" id="sc-panorama-remove"><?php esc_html_e( 'Remove image', 'seatcanvas' ); ?></button>
+                            <button type="button" class="button" id="sc-panorama-close"><?php esc_html_e( 'Done', 'seatcanvas' ); ?></button>
+                        </div>
+                    </div>
+                </section>
+                <section id="sc-preview-dialog" class="sc-preview-overlay" role="dialog" aria-modal="true" aria-labelledby="sc-preview-title" hidden>
 					<div class="sc-preview-modal">
 						<header class="sc-preview-head">
-							<div><strong id="sc-preview-title"><?php esc_html_e( 'Buyer preview', 'seatcanvas' ); ?></strong><small><?php esc_html_e( 'Read-only preview of the current editor draft', 'seatcanvas' ); ?></small></div>
+							<div><strong id="sc-preview-title"><?php esc_html_e( 'Buyer preview', 'seatcanvas' ); ?></strong><small><?php esc_html_e( 'Interactive preview of the current editor draft', 'seatcanvas' ); ?></small></div>
 							<div class="sc-preview-head-actions" role="group" aria-label="<?php esc_attr_e( 'Preview mode', 'seatcanvas' ); ?>">
 								<button type="button" class="button is-active" id="sc-preview-mode-2d" aria-pressed="true"><?php esc_html_e( '2D Map', 'seatcanvas' ); ?></button>
 								<button type="button" class="button" id="sc-preview-mode-3d" aria-pressed="false"><?php esc_html_e( '3D Venue', 'seatcanvas' ); ?></button>
@@ -275,6 +293,7 @@ final class Editor_Admin {
 									<button type="button" class="button" id="sc-preview-zoom-out" aria-label="<?php esc_attr_e( 'Zoom out', 'seatcanvas' ); ?>">&#8722;</button>
 								</div>
 							</div>
+							<div id="sc-preview-buyer-hud"></div>
 							<div id="sc-preview-status" class="sc-preview-status" role="status" aria-live="polite"><?php esc_html_e( '2D preview of the current draft.', 'seatcanvas' ); ?></div>
 						</div>
 						<footer class="sc-preview-foot"><?php esc_html_e( 'This preview uses the current draft in this editor session. It is not published or exposed to buyers.', 'seatcanvas' ); ?></footer>

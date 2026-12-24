@@ -84,7 +84,8 @@ export function buildBuyerModel(document) {
       width: Math.max(1, safeNumber(geometry.width, 20)),
       height: Math.max(1, safeNumber(geometry.height, 20)),
       rotation: safeNumber(geometry.rotation),
-      price: null,
+      price: typeof categoryById.get(categoryId)?.buyerPrice === "number" && Number.isFinite(categoryById.get(categoryId).buyerPrice) ? categoryById.get(categoryId).buyerPrice : null,
+      currency: String(categoryById.get(categoryId)?.buyerCurrency || document.metadata?.currency || "USD"),
       availability: "not-connected"
     };
   });
@@ -98,7 +99,9 @@ export function buildBuyerModel(document) {
   const categories = categoryOrder.map((id, index) => ({
     id,
     name: String(categoryById.get(id)?.name || displayName(id, "General")),
-    color: categoryColors.get(id) || CATEGORY_PALETTE[index % CATEGORY_PALETTE.length]
+    color: categoryColors.get(id) || CATEGORY_PALETTE[index % CATEGORY_PALETTE.length],
+    buyerPrice: typeof categoryById.get(id)?.buyerPrice === "number" ? categoryById.get(id).buyerPrice : null,
+    buyerCurrency: String(categoryById.get(id)?.buyerCurrency || document.metadata?.currency || "USD")
   }));
 
   const buyerTemplate = String(document.metadata?.buyer3DTemplate || "chart");
@@ -126,10 +129,59 @@ export function buildBuyerModel(document) {
     floors, zones, sections: sectionList, rows, seats, stageObjects,
     categoryColors, categories, focalPoint,
     buyerTemplate,
+    panoramas: Array.isArray(document.metadata?.buyerPanoramas) ? document.metadata.buyerPanoramas : (Array.isArray(document.metadata?.panoramas) ? document.metadata.panoramas : []),
     rowById, seatById: new Map(seats.map(seat => [seat.id, seat])),
     sectionById: new Map(sectionList.map((section) => [String(section.id), section])),
     floorById: new Map(floors.map((floor) => [String(floor.id), floor]))
   };
+}
+
+export function resolveSeatPanorama(model, seat) {
+  if (!seat) return null;
+  const locations = [["seat",seat.id],["row",seat.rowId],["section",seat.sectionId],["floor",seat.floorId],["venue","venue"]];
+  for (const [scope,id] of locations) {
+    if (!id) continue;
+    const record = (model.panoramas || []).find(item => item.scope === scope && String(item.id) === String(id) && item.viewFromSeatUrl);
+    if (record) return record;
+  }
+  return null;
+}
+
+export function formatBuyerPrice(amount, currency = "USD") {
+  if (typeof amount !== "number" || !Number.isFinite(amount) || amount < 0) return "Price not configured";
+  const code = /^[A-Z]{3}$/.test(currency) ? currency : "USD";
+  try { return new Intl.NumberFormat(undefined, { style: "currency", currency: code }).format(amount); }
+  catch { return amount.toFixed(2) + " " + code; }
+}
+
+// Return a contiguous row group for preview. Inventory availability is supplied
+// by a future booking integration and is never inferred from chart geometry.
+export function findBestSeats(model, count = 2, options = {}) {
+  const size = Math.max(1, Math.min(12, Math.floor(Number(count) || 1)));
+  const groups = new Map();
+  model.seats.forEach(seat => {
+    if (options.floorId && seat.floorId !== options.floorId) return;
+    if (options.zoneId && seat.zoneId !== options.zoneId) return;
+    if (options.categoryId && seat.categoryId !== options.categoryId) return;
+    if (options.accessibleOnly && !seat.accessible) return;
+    if (!seat.rowId || seat.availability === "sold") return;
+    if (!groups.has(seat.rowId)) groups.set(seat.rowId, []);
+    groups.get(seat.rowId).push(seat);
+  });
+  let best = null, score = Infinity;
+  groups.forEach(row => {
+    const authored = model.rowById?.get(row[0].rowId)?.seat_ids || [];
+    const order = new Map(authored.map((id, index) => [String(id), index]));
+    row.sort((a,b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+    for (let i=0; i+size<=row.length; i++) {
+      const run = row.slice(i,i+size);
+      if (run.some((seat,j) => j && (order.get(seat.id) - order.get(run[j-1].id) !== 1 || seat.categoryId !== run[0].categoryId))) continue;
+      const focus = model.focalPoint || {x: Number(model.chart.width)/2, y: Number(model.chart.height)/2};
+      const cost = run.reduce((sum,seat) => sum + Math.hypot(seat.x-focus.x,seat.y-focus.y),0)/size;
+      if (cost < score) { score = cost; best = run; }
+    }
+  });
+  return best || [];
 }
 
 export function getSeatLabel(seat) {

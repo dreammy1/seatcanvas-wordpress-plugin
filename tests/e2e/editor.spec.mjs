@@ -490,6 +490,7 @@ test('Validation details survive a saved chart round trip', async ({ page }) => 
 
 test('Arena template persists and opens in the inline 3D studio', async ({ page }) => {
   test.setTimeout(240_000);
+  await page.addInitScript(() => { window.__SEATCANVAS_E2E__ = true; });
   await page.setViewportSize({ width: 1600, height: 1000 });
   const editorUrl = new URL('/wp-admin/admin.php?page=seatcanvas-editor', playground.serverUrl);
   await page.goto(editorUrl.href);
@@ -497,6 +498,14 @@ test('Arena template persists and opens in the inline 3D studio', async ({ page 
   const chartId = await page.evaluate(async () => {
     const { apiRoot, nonce } = window.SeatCanvasEditorConfig;
     const document = window.SeatCanvasTemplates.buildTemplate('arena-bowl', { title: 'Hockey Arena acceptance' });
+    const image = window.document.createElement('canvas');
+    image.width=256;image.height=128;
+    const ctx=image.getContext('2d');ctx.fillStyle='#334155';ctx.fillRect(0,0,256,128);
+    ctx.fillStyle='#dbeafe';ctx.fillRect(32,32,192,48);
+    const url=image.toDataURL('image/png');
+    document.metadata.currency='USD';
+    document.metadata.categories.forEach(c=>c.price=95);
+    document.metadata.panoramas=[{scope:'venue',id:'venue',attachmentId:1,previewUrl:url,viewFromSeatUrl:url}];
     const response = await fetch(apiRoot + 'charts', {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': nonce },
       body: JSON.stringify({ title: 'Hockey Arena acceptance', document })
@@ -519,6 +528,39 @@ test('Arena template persists and opens in the inline 3D studio', async ({ page 
   await page.screenshot({ path: 'test-results/arena-row-detail.png' });
   await page.locator('#sc-studio-return').click();
   await expect(page.locator('#sc-studio-view')).toBeHidden();
+  await page.locator('#sc-preview-open').click();
+  await expect(page.locator('#sc-preview-status')).toContainText('2D buyer map', { timeout: 60_000 });
+  const target = await page.evaluate(() => {
+    const doc = window.SeatCanvasTemplates.buildTemplate('arena-bowl');
+    const seat = doc.objects.find(o => o.type === 'seat');
+    const canvas = document.querySelector('#sc-preview-canvas').getBoundingClientRect();
+    const scale = Math.min((canvas.width - 84) / doc.chart.width, (canvas.height - 84) / doc.chart.height);
+    return {x: canvas.x + (canvas.width-doc.chart.width*scale)/2 + (seat.geometry.x+seat.geometry.width/2)*scale,
+      y: canvas.y + (canvas.height-doc.chart.height*scale)/2 + (seat.geometry.y+seat.geometry.height/2)*scale};
+  });
+  await page.mouse.click(target.x, target.y);
+  await expect(page.locator('.scb-draft-card')).toBeVisible();
+  await page.screenshot({path:'test-results/buyer-draft-seat-card.png'});
+  await expect(page.locator('.scb-draft-card [data-section]')).not.toBeEmpty();
+  await page.locator('.scb-draft-card [data-add]').click();
+  await expect(page.locator('.scb-draft-hud [data-count]')).toHaveText('1 preview seat');
+  await page.mouse.click(target.x, target.y);
+  await page.locator('.scb-draft-card [data-view]').click();
+  await expect(page.locator('#sc-preview-3d-canvas canvas')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('.scb-draft-hud [data-back]')).toBeVisible();
+  await expect(page.locator('.scb-panorama canvas')).toBeVisible();
+  await page.locator('.scb-draft-hud [data-back]').click();
+  await page.evaluate(() => window.__SEATCANVAS_PREVIEW_TEST__.focusFirstSeat());
+  await page.waitForTimeout(600);
+  const point = await page.evaluate(() => window.__SEATCANVAS_PREVIEW_TEST__.firstSeatPoint());
+  expect(point).not.toBeNull();
+  await page.mouse.click(point.x,point.y);
+  await expect(page.locator('.scb-draft-card')).toBeVisible();
+  await expect(page.locator('.scb-draft-card [data-price]')).toContainText('95.00');
+  await expect(page.locator('#sc-preview-3d-badges .scb-seat-pin')).toBeVisible();
+  await page.screenshot({path:'test-results/buyer-3d-seat-card.png'});
+  await page.locator('.scb-draft-card [data-cancel]').click();
+  await page.locator('#sc-preview-close').click();
 });
 
 test('template library inserts editable components and exchanges a shared library', async ({ page }) => {

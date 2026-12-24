@@ -167,3 +167,43 @@
  .scb-view-here{left:8px;right:auto;bottom:12px;max-width:calc(100% - 62px);width:fit-content;gap:4px}
  .scb-view-here span{max-width:min(118px,22vw)}
 }
+
+
+/* Seat details stay in the viewport while the projected pin follows the chair. */
+.scb-seat-pin{position:absolute;left:0;top:0;z-index:4;pointer-events:none;background:#f7f9ff;color:#172033;border:2px solid #8fbfff;border-radius:999px;padding:4px 9px;font:800 12px/1.2 system-ui,sans-serif;box-shadow:0 0 18px #80baffb3;white-space:nowrap}
+.scb-seat-pin::after{content:"";position:absolute;left:50%;top:100%;width:1px;height:15px;background:#a8ccff}
+.scb-detail-card{padding:16px;outline:none}
+.scb-detail-grid strong{font-size:21px}
+.scb-detail-category{margin-top:0;border-radius:0;padding:12px;min-height:44px}
+.scb-detail-category span:last-child{color:inherit;font-size:14px;font-weight:800}
+.scb-category-price{margin-left:auto;font-weight:750;color:#e4ebf7;font-size:12px}
+.scb-detail-actions button:last-child,.scb-view-from-seat{background:#89bdf3;border-color:#89bdf3;color:#101827}
+.scb-detail-actions button:focus-visible,.scb-view-from-seat:focus-visible{outline:3px solid #a6cfff;outline-offset:2px}
+
+.scb-draft-card{z-index:30;color:#f4f6fb}
+.scb-draft-hud{position:absolute;z-index:20;left:14px;bottom:14px;display:flex;align-items:center;gap:8px;background:#111a2bf2;border:1px solid #43536c;border-radius:12px;padding:7px 10px;color:#e8effa;font:600 12px/1.4 system-ui,sans-serif}
+.scb-draft-hud button{background:#26364c;border:1px solid #50617a;border-radius:7px;color:#fff;padding:6px 10px;cursor:pointer}
+.scb-draft-hud [hidden],.scb-draft-card[hidden]{display:none!important}
+#sc-preview-buyer-hud{position:absolute;inset:0;pointer-events:none;z-index:15}
+#sc-preview-buyer-hud>*{pointer-events:auto}
+
+#sc-preview-buyer-hud{position:absolute;inset:16px;pointer-events:none;z-index:20}
+#sc-preview-buyer-hud>*{pointer-events:auto}
+
+.scb-section-heading select,.scb-best-seats select{background:#192537;color:#e4ecf8;border:1px solid #40516a;border-radius:8px;padding:5px 8px;font:600 12px system-ui}
+.scb-best-seats h2{font-size:14px;margin:0 0 10px;color:#e5edf9}
+.scb-best-seats>div{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.scb-best-seats label{color:#b4c1d4;font-size:12px}
+.scb-best-seats button{border:1px solid #526889;border-radius:8px;background:#23344e;color:#eaf3ff;padding:8px 10px;font-weight:700}
+.scb-best-seats p{color:#aabbd2;font-size:11px;margin:6px 0 0}
+.scb-best-seats p:empty{display:none}
+
+.scb-panorama{position:absolute;inset:0;z-index:3;background:#172235;overflow:hidden}
+.scb-panorama canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.scb-panorama-caption{position:absolute;top:12px;left:12px;border:1px solid #53637d;border-radius:999px;background:#101a2be8;color:#e6effb;padding:6px 12px;font:700 11px system-ui;pointer-events:none}
+.scb-view-here,.scb-3d-controls,.scb-3d-caption,.scb-3d-gesture-hint{z-index:5}
+
+.scb-detail-attributes{color:#bfd3ef;font-size:12px;padding:6px 2px;font-weight:650}
+
+.scb-3d-view.has-panorama .scb-3d-caption,.scb-3d-view.has-panorama .scb-3d-gesture-hint{display:none}
+.scb-best-seats [data-sc-add-suggestion]{margin-top:8px}

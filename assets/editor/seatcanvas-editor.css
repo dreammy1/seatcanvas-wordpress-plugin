@@ -507,3 +507,8 @@
 #seatcanvas-editor .sc-library-save-form[hidden]{display:none!important}
 #seatcanvas-editor .sc-library-save-form{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 26px;color:#dce6f5}
 #seatcanvas-editor .sc-library-save-form input{background:#101722;color:#fff;border:1px solid #43516a;border-radius:6px}
+
+#seatcanvas-editor .sc-panorama-panel{width:min(480px,calc(100% - 24px));padding:22px;background:#182334;color:#e9eff9;border:1px solid #43536b;border-radius:14px}
+#seatcanvas-editor .sc-panorama-panel select{display:block;width:100%;margin:8px 0 14px;background:#111b2a;color:#edf3ff}
+
+#seatcanvas-editor .sc-preview-camera-controls{z-index:6}

@@ -56,7 +56,8 @@ final class Buyer_Public {
 						<label class="scb-map-select"><span><?php esc_html_e( 'Zone', 'seatcanvas' ); ?></span><select data-sc-zone aria-label="<?php esc_attr_e( 'Choose zone', 'seatcanvas' ); ?>"><option value=""><?php esc_html_e( 'All zones', 'seatcanvas' ); ?></option></select></label>
 						<button type="button" data-sc-fit><?php esc_html_e( 'Fit venue', 'seatcanvas' ); ?></button>
 						<button type="button" data-sc-accessibility aria-pressed="false"><?php esc_html_e( 'Accessible seats', 'seatcanvas' ); ?></button>
-						<span data-sc-mode-status role="status" aria-live="polite"><?php esc_html_e( '2D map', 'seatcanvas' ); ?></span>
+						<button type="button" data-sc-crowd aria-pressed="false" hidden><?php esc_html_e( 'Show crowd', 'seatcanvas' ); ?></button>
+                        <span data-sc-mode-status role="status" aria-live="polite"><?php esc_html_e( '2D map', 'seatcanvas' ); ?></span>
 					</div>
 					<div class="scb-viewport">
 						<div class="scb-map-view" data-sc-map-view>
@@ -87,7 +88,8 @@ final class Buyer_Public {
 					</div>
 					<div class="scb-detail-card" data-sc-detail hidden role="dialog" aria-label="<?php esc_attr_e( 'Selected seat details', 'seatcanvas' ); ?>">
 						<div class="scb-detail-grid"><div><small><?php esc_html_e( 'SECTION', 'seatcanvas' ); ?></small><strong data-sc-detail-section></strong></div><div><small><?php esc_html_e( 'ROW', 'seatcanvas' ); ?></small><strong data-sc-detail-row></strong></div><div><small><?php esc_html_e( 'SEAT', 'seatcanvas' ); ?></small><strong data-sc-detail-seat></strong></div></div>
-						<div class="scb-detail-category"><span data-sc-detail-category></span><span data-sc-detail-price><?php esc_html_e( 'Price set by event host', 'seatcanvas' ); ?></span></div>
+						<div class="scb-detail-attributes" data-sc-detail-attributes hidden></div>
+                        <div class="scb-detail-category"><span data-sc-detail-category></span><span data-sc-detail-price><?php esc_html_e( 'Price set by event host', 'seatcanvas' ); ?></span></div>
 						<button type="button" class="scb-view-from-seat" data-sc-view-from-seat><?php esc_html_e( 'View from here', 'seatcanvas' ); ?></button>
 						<div class="scb-detail-actions"><button type="button" data-sc-cancel><?php esc_html_e( 'Cancel', 'seatcanvas' ); ?></button><button type="button" data-sc-add-seat><?php esc_html_e( 'Add seat', 'seatcanvas' ); ?></button></div>
 					</div>
@@ -95,9 +97,10 @@ final class Buyer_Public {
 					<div class="scb-error" data-sc-error role="alert" hidden></div>
 				</main>
 				<aside class="scb-sidebar" aria-label="<?php esc_attr_e( 'Ticket categories and selected seats', 'seatcanvas' ); ?>">
-					<section class="scb-sidebar-section"><div class="scb-section-heading"><h2><?php esc_html_e( 'Ticket categories', 'seatcanvas' ); ?></h2><span><?php esc_html_e( 'Chart labels', 'seatcanvas' ); ?></span></div><div class="scb-category-list" data-sc-categories></div><p class="scb-muted"><?php esc_html_e( 'Live prices and availability are not connected in this standalone preview.', 'seatcanvas' ); ?></p></section>
-					<section class="scb-sidebar-section scb-your-seats"><div class="scb-section-heading"><h2><?php esc_html_e( 'Your seats', 'seatcanvas' ); ?></h2><span data-sc-selected-count>0 selected</span></div><div class="scb-selected-list" data-sc-selected-list><p><?php esc_html_e( 'No seats selected yet.', 'seatcanvas' ); ?></p></div></section>
-					<div class="scb-cart-dock"><div><span data-sc-ticket-count>0 seats</span><strong><?php esc_html_e( 'Preview selection', 'seatcanvas' ); ?></strong></div><button type="button" disabled aria-disabled="true"><?php esc_html_e( 'Checkout not connected', 'seatcanvas' ); ?></button></div>
+					<section class="scb-sidebar-section"><div class="scb-section-heading"><h2><?php esc_html_e( 'Ticket categories', 'seatcanvas' ); ?></h2><select data-sc-price-filter aria-label="<?php esc_attr_e( 'Filter ticket categories', 'seatcanvas' ); ?>"><option value=""><?php esc_html_e( 'All prices', 'seatcanvas' ); ?></option></select></div><div class="scb-category-list" data-sc-categories></div><p class="scb-muted"><?php esc_html_e( 'Prices are chart defaults. Live prices and availability are not connected; checkout is a preview.', 'seatcanvas' ); ?></p></section>
+					<section class="scb-sidebar-section scb-best-seats"><h2><?php esc_html_e( 'Find seats together', 'seatcanvas' ); ?></h2><div><label><?php esc_html_e( 'Seats', 'seatcanvas' ); ?> <select data-sc-best-count><?php for ( $n = 1; $n <= 12; $n++ ) : ?><option value="<?php echo esc_attr( $n ); ?>" <?php selected( $n, 2 ); ?>><?php echo esc_html( $n ); ?></option><?php endfor; ?></select></label><button type="button" data-sc-best><?php esc_html_e( 'Find best seats', 'seatcanvas' ); ?></button></div><p data-sc-best-status role="status"></p><button type="button" data-sc-add-suggestion hidden><?php esc_html_e( 'Add suggested seats', 'seatcanvas' ); ?></button></section>
+                    <section class="scb-sidebar-section scb-your-seats"><div class="scb-section-heading"><h2><?php esc_html_e( 'Your seats', 'seatcanvas' ); ?></h2><span data-sc-selected-count>0 selected</span></div><div class="scb-selected-list" data-sc-selected-list><p><?php esc_html_e( 'No seats selected yet.', 'seatcanvas' ); ?></p></div></section>
+					<div class="scb-cart-dock"><div><span data-sc-ticket-count>0 seats</span><strong data-sc-total><?php esc_html_e( 'Preview selection', 'seatcanvas' ); ?></strong></div><button type="button" disabled aria-disabled="true"><?php esc_html_e( 'Checkout not connected', 'seatcanvas' ); ?></button></div>
 				</aside>
 			</div>
 			<div class="scb-seat-list-wrap"><details><summary><?php esc_html_e( 'Browse seats by keyboard or screen reader', 'seatcanvas' ); ?></summary><div class="scb-seat-list" data-sc-seat-list></div></details></div>

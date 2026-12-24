@@ -253,6 +253,11 @@ final class REST_Controller {
 				if ( isset( $category['color'] ) && is_string( $category['color'] ) && preg_match( '/^#[0-9a-fA-F]{6}$/', $category['color'] ) ) {
 					$record['color'] = strtoupper( $category['color'] );
 				}
+				if ( isset( $category['price'] ) && is_numeric( $category['price'] ) && is_finite( (float) $category['price'] ) && (float) $category['price'] >= 0 ) {
+					$record['buyerPrice'] = round( (float) $category['price'], 2 );
+				}
+				$currency = isset( $metadata['currency'] ) && is_string( $metadata['currency'] ) ? strtoupper( $metadata['currency'] ) : 'USD';
+				$record['buyerCurrency'] = preg_match( '/^[A-Z]{3}$/', $currency ) ? $currency : 'USD';
 				if ( isset( $category['sort_order'] ) && is_numeric( $category['sort_order'] ) && is_finite( (float) $category['sort_order'] ) ) {
 					$record['sort_order'] = (float) $category['sort_order'];
 				}
@@ -299,6 +304,26 @@ final class REST_Controller {
 					$record['seat_ids'] = array_values( array_map( 'sanitize_text_field', $item['seat_ids'] ) );
 				}
 				$output['objects'][] = $record;
+			}
+		}
+		// Resolve selected Media Library panoramas for the published chart.
+		if ( isset( $metadata['panoramas'] ) && is_array( $metadata['panoramas'] ) ) {
+			$output['metadata']['buyerPanoramas'] = array();
+			foreach ( $metadata['panoramas'] as $panorama ) {
+				if ( ! is_array( $panorama ) || ! isset( $panorama['scope'], $panorama['id'], $panorama['attachmentId'] ) ||
+					! in_array( $panorama['scope'], array( 'venue', 'floor', 'section', 'row', 'seat' ), true ) ) {
+					continue;
+				}
+				$attachment = absint( $panorama['attachmentId'] );
+				$full = wp_get_attachment_image_url( $attachment, 'full' );
+				$preview = wp_get_attachment_image_url( $attachment, 'medium_large' );
+				if ( ! $full ) { continue; }
+				$output['metadata']['buyerPanoramas'][] = array(
+					'scope' => $panorama['scope'],
+					'id' => sanitize_text_field( (string) $panorama['id'] ),
+					'previewUrl' => esc_url_raw( $preview ? $preview : $full ),
+					'viewFromSeatUrl' => esc_url_raw( $full ),
+				);
 			}
 		}
 		$extensions = isset( $document['pluginExtensions'] ) && is_array( $document['pluginExtensions'] ) ? $document['pluginExtensions'] : array();

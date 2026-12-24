@@ -303,13 +303,13 @@ const add=document.createElement('button');add.type='button';add.className='butt
 function categoryData(){S.doc.metadata=S.doc.metadata||{};if(!Array.isArray(S.doc.metadata.categories))S.doc.metadata.categories=[];return S.doc.metadata.categories}
 let categoryEditingId=null,categoryLastFocus=null;
 function manageCategories(){openCategoryDialog()}
-function openCategoryDialog(){if(!S.doc){notice('Choose or create a chart before editing categories.',true);return}const dialog=$('sc-category-dialog');if(!dialog)return;categoryEditingId=null;categoryLastFocus=document.activeElement;resetCategoryForm();renderCategoryDialog();dialog.hidden=false;$('sc-category-name')?.focus()}
+function openCategoryDialog(){if(!S.doc){notice('Choose or create a chart before editing categories.',true);return}const dialog=$('sc-category-dialog');if(!dialog)return;categoryEditingId=null;categoryLastFocus=document.activeElement;const currency=$('sc-category-currency');if(currency)currency.value=S.doc.metadata?.currency||'USD';resetCategoryForm();renderCategoryDialog();dialog.hidden=false;$('sc-category-name')?.focus()}
 function closeCategoryDialog(){const dialog=$('sc-category-dialog');if(!dialog||dialog.hidden)return;dialog.hidden=true;categoryEditingId=null;if(categoryLastFocus?.isConnected)categoryLastFocus.focus();categoryLastFocus=null}
 function resetCategoryForm(){categoryEditingId=null;const name=$('sc-category-name'),color=$('sc-category-color'),price=$('sc-category-price'),title=$('sc-category-form-title'),submit=$('sc-category-submit'),cancel=$('sc-category-reset');if(name)name.value='';if(color)color.value='#536dfe';if(price)price.value='0';if(title)title.textContent='Add category';if(submit)submit.textContent='Add category';if(cancel)cancel.hidden=true}
 function renderCategoryDialog(){const list=$('sc-category-list');if(!list)return;const cats=categoryData();list.replaceChildren();if(!cats.length){const empty=document.createElement('p');empty.className='sc-category-empty';empty.textContent='No categories yet. Add one below to label your ticket types.';list.appendChild(empty);return}cats.forEach(c=>{const row=document.createElement('div');row.className='sc-category-row';const swatch=document.createElement('span');swatch.className='sc-category-swatch';swatch.style.background=c.color||'#64748b';const info=document.createElement('div');info.className='sc-category-info';const name=document.createElement('strong');name.textContent=c.name||'Untitled';const meta=document.createElement('small');const amount=Number(c.price);meta.textContent=Number.isFinite(amount)&&amount>0?'Default price '+amount:'No default price';info.append(name,meta);const edit=document.createElement('button');edit.type='button';edit.className='button';edit.textContent='Edit';edit.onclick=()=>startEditCategory(c.id);const del=document.createElement('button');del.type='button';del.className='button sc-category-delete';del.textContent='Delete';del.onclick=()=>deleteCategory(c.id);row.append(swatch,info,edit,del);list.appendChild(row)})}
 function startEditCategory(id){const c=categoryData().find(item=>item.id===id);if(!c)return;categoryEditingId=id;const name=$('sc-category-name'),color=$('sc-category-color'),price=$('sc-category-price'),title=$('sc-category-form-title'),submit=$('sc-category-submit'),cancel=$('sc-category-reset');if(name)name.value=c.name||'';if(color)color.value=/^#[0-9a-f]{6}$/i.test(c.color||'')?c.color:'#536dfe';if(price)price.value=Number.isFinite(Number(c.price))?String(c.price):'0';if(title)title.textContent='Edit category';if(submit)submit.textContent='Save changes';if(cancel)cancel.hidden=false;name?.focus()}
 function deleteCategory(id){const cats=categoryData(),c=cats.find(item=>item.id===id);if(!c)return;if(S.doc.sections.some(item=>item.category_id===id)||S.doc.objects.some(item=>item.category_id===id)){notice('Category "'+c.name+'" is assigned to chart items. Reassign them before deleting.',true);return}if(!window.confirm('Delete category "'+c.name+'"?'))return;checkpoint();S.doc.metadata.categories=cats.filter(item=>item.id!==id);if(S.activeCategoryId===id)S.activeCategoryId=null;if(categoryEditingId===id)resetCategoryForm();renderCategoryDialog();dirty();notice('Category deleted.')}
-function saveCategoryForm(event){event.preventDefault();const name=$('sc-category-name'),color=$('sc-category-color'),price=$('sc-category-price');if(!name)return;const value=(name.value||'').trim().slice(0,80);if(!value){notice('Give the category a name before saving.',true);name.focus();return}const hex=/^#[0-9a-f]{6}$/i.test(color?.value||'')?color.value:'#536dfe';const raw=Number(price?.value),safe=Number.isFinite(raw)&&raw>=0?Math.round(raw*100)/100:0;const cats=categoryData();checkpoint();if(categoryEditingId){const c=cats.find(item=>item.id===categoryEditingId);if(c){c.name=value;c.color=hex;c.price=safe;notice('Category updated.')}}else{cats.push({id:uuid(),name:value,color:hex,price:safe});notice('Category added.')}resetCategoryForm();renderCategoryDialog();dirty()}
+function saveCategoryForm(event){event.preventDefault();const name=$('sc-category-name'),color=$('sc-category-color'),price=$('sc-category-price');if(!name)return;const value=(name.value||'').trim().slice(0,80);if(!value){notice('Give the category a name before saving.',true);name.focus();return}const hex=/^#[0-9a-f]{6}$/i.test(color?.value||'')?color.value:'#536dfe';const raw=Number(price?.value),safe=Number.isFinite(raw)&&raw>=0?Math.round(raw*100)/100:0;const cats=categoryData();checkpoint();S.doc.metadata.currency=$('sc-category-currency')?.value||'USD';if(categoryEditingId){const c=cats.find(item=>item.id===categoryEditingId);if(c){c.name=value;c.color=hex;c.price=safe;notice('Category updated.')}}else{cats.push({id:uuid(),name:value,color:hex,price:safe});notice('Category added.')}resetCategoryForm();renderCategoryDialog();dirty()}
 let importLastFocus=null;
 function createChart(){openImportDialog()}
 function openImportDialog(){const dialog=$('sc-import-dialog');if(!dialog)return;importLastFocus=document.activeElement;const title=$('sc-import-title-input'),select=$('sc-import-template'),json=$('sc-import-json'),file=$('sc-import-file'),details=$('sc-import-details'),error=$('sc-import-error');if(title)title.value='New venue';if(json)json.value='';if(file)file.value='';if(details)details.open=false;if(error){error.hidden=true;error.textContent=''}renderTemplateOptions();if(select)select.value='cinema';updateTemplateHint();dialog.hidden=false;title?.focus()}
@@ -1143,15 +1143,156 @@ $('sc-studio-reset').onclick=()=>studioViewer?.resetView();
 $('sc-studio-in').onclick=()=>studioViewer?.zoomIn();
 $('sc-studio-out').onclick=()=>studioViewer?.zoomOut();
 
+let panoramaFocus=null,panoramaFrame=null;
+function panoramaRecords(){S.doc.metadata=S.doc.metadata||{};if(!Array.isArray(S.doc.metadata.panoramas))S.doc.metadata.panoramas=[];return S.doc.metadata.panoramas}
+function panoramaScope(){return $('sc-panorama-scope').value}
+function renderPanoramaStatus(){
+  const [scope,id]=panoramaScope().split(':');
+  const record=panoramaRecords().find(p=>p.scope===scope&&p.id===id);
+  $('sc-panorama-current').textContent=record?'Image assigned · Media #'+record.attachmentId:'No image assigned. The buyer will use the next available location or live 3D.';
+  $('sc-panorama-remove').disabled=!record;
+}
+$('sc-panorama-open').onclick=()=>{
+  if(!S.doc){notice('Open a chart first.',true);return}
+  panoramaFocus=document.activeElement;
+  const select=$('sc-panorama-scope');select.replaceChildren(new Option('Venue','venue:venue'));
+  const add=(scope,id,label)=>{if(id&&!Array.from(select.options).some(o=>o.value===scope+':'+id))select.add(new Option(label,scope+':'+id))};
+  (S.doc.floors||[]).forEach(f=>add('floor',f.id,'Floor · '+(f.name||f.id)));
+  const item=selected();
+  if(item){
+    const section=S.doc.sections.find(s=>s.id===(item.section_id||item.id));
+    if(section)add('section',section.id,'Section · '+(section.name||section.id));
+    const row=S.doc.objects.find(o=>o.type==='row'&&o.id===(item.row_id||item.id));
+    if(row)add('row',row.id,'Row · '+(row.label||row.id));
+    if(item.type==='seat')add('seat',item.id,'Seat · '+(item.label||item.id));
+  }
+  select.value=select.options[select.options.length-1].value;
+  renderPanoramaStatus();$('sc-panorama-dialog').hidden=false;select.focus();
+};
+$('sc-panorama-scope').onchange=renderPanoramaStatus;
+$('sc-panorama-choose').onclick=()=>{
+  if(!window.wp?.media){notice('The WordPress Media Library is unavailable.',true);return}
+  const scopeValue=panoramaScope();
+  panoramaFrame=wp.media({title:'Choose a 360° panorama',library:{type:'image'},multiple:false,button:{text:'Use panorama'}});
+  panoramaFrame.on('select',()=>{
+    const image=panoramaFrame.state().get('selection').first().toJSON();
+    const [scope,id]=scopeValue.split(':');
+    checkpoint();const records=panoramaRecords();
+    S.doc.metadata.panoramas=records.filter(p=>p.scope!==scope||p.id!==id);
+    S.doc.metadata.panoramas.push({scope,id,attachmentId:image.id,previewUrl:image.sizes?.medium_large?.url||image.sizes?.large?.url||image.url,viewFromSeatUrl:image.url});
+    dirty();renderPanoramaStatus();
+  });panoramaFrame.open();
+};
+$('sc-panorama-remove').onclick=()=>{
+  const [scope,id]=panoramaScope().split(':');checkpoint();
+  S.doc.metadata.panoramas=panoramaRecords().filter(p=>p.scope!==scope||p.id!==id);
+  dirty();renderPanoramaStatus();
+};
+function closePanoramaDialog(){$('sc-panorama-dialog').hidden=true;panoramaFocus?.focus()}
+$('sc-panorama-close').onclick=closePanoramaDialog;
+$('sc-panorama-dialog').onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();closePanoramaDialog()}};
 let previewViewer=null,previewMapRenderer=null,previewDocument=null,previewLastFocus=null,previewMode='2d';
-async function renderAdminBuyerPreview2D(){const existing=$('sc-preview-canvas');if(!existing||!previewDocument)return;if(previewMapRenderer){previewMapRenderer.destroy();previewMapRenderer=null}const canvas=document.createElement('canvas');canvas.id='sc-preview-canvas';canvas.className=existing.className;canvas.tabIndex=0;canvas.setAttribute('aria-label','Read-only 2D buyer venue map. Drag to pan and scroll to zoom.');existing.replaceWith(canvas);$('sc-preview-status').textContent='Rendering buyer map…';try{const base=String(cfg.buyerAssetsUrl||'');if(!base)throw new Error('Buyer preview assets URL is not configured.');const [core,buyer]=await Promise.all([import(base+'seatcanvas-buyer-core.js'),import(base+'seatcanvas-buyer.js')]);if($('sc-preview-dialog').hidden||previewMode!=='2d'||!previewDocument)return;const snapshot=copy(previewDocument);snapshot.categories=Array.isArray(snapshot.categories)?snapshot.categories:(Array.isArray(snapshot.metadata?.categories)?snapshot.metadata.categories:[]);const model=core.buildBuyerModel(snapshot);previewMapRenderer=buyer.createBuyerMapPreview(canvas,model);previewMapRenderer.setFloor(S.floor||'');previewMapRenderer.setZone('');const floorName=model.floors.find(item=>String(item.id)===String(S.floor||''))?.name||'All floors';$('sc-preview-status').textContent='2D buyer map · '+floorName+' · '+model.seats.length+' seats · Drag to pan, scroll to zoom'}catch(error){$('sc-preview-status').textContent='The 2D buyer renderer could not load: '+String(error?.message||'Unknown error')}} 
-function closeAdminBuyerPreview(){const overlay=$('sc-preview-dialog');if(!overlay||overlay.hidden)return;overlay.hidden=true;if(previewViewer){previewViewer.destroy();previewViewer=null}if(previewMapRenderer){previewMapRenderer.destroy();previewMapRenderer=null}$('sc-preview-3d-badges').replaceChildren();previewDocument=null;if(previewLastFocus?.isConnected)previewLastFocus.focus();previewLastFocus=null}
-async function switchAdminBuyerPreview(mode){const overlay=$('sc-preview-dialog');if(!overlay||overlay.hidden)return;previewMode=mode==='3d'?'3d':'2d';const two=$('sc-preview-mode-2d'),three=$('sc-preview-mode-3d');two.classList.toggle('is-active',previewMode==='2d');two.setAttribute('aria-pressed',previewMode==='2d'?'true':'false');three.classList.toggle('is-active',previewMode==='3d');three.setAttribute('aria-pressed',previewMode==='3d'?'true':'false');$('sc-preview-2d-panel').hidden=previewMode!=='2d';$('sc-preview-3d-panel').hidden=previewMode!=='3d';if(previewMode==='2d'){if(previewViewer){previewViewer.destroy();previewViewer=null}$('sc-preview-status').textContent='Rendering buyer 2D map…';await renderAdminBuyerPreview2D();return}if(previewMapRenderer){previewMapRenderer.destroy();previewMapRenderer=null}if(previewViewer)return;$('sc-preview-status').textContent='Loading interactive 3D venue…';try{const base=String(cfg.buyerAssetsUrl||'');if(!base)throw new Error('Buyer preview assets URL is not configured.');const [core,renderer]=await Promise.all([import(base+'seatcanvas-buyer-core.js'),import(base+'seatcanvas-buyer-3d.js')]);if($('sc-preview-dialog').hidden||previewMode!=='3d')return;const snapshot=copy(previewDocument);snapshot.categories=Array.isArray(snapshot.categories)?snapshot.categories:(Array.isArray(snapshot.metadata?.categories)?snapshot.metadata.categories:[]);const model=core.buildBuyerModel(snapshot);previewViewer=renderer.createBuyer3DViewer($('sc-preview-3d-canvas'),$('sc-preview-3d-badges'),model,{onViewMode:view=>{$('sc-preview-status').textContent=view==='seat'?'3D seat view':view==='section'?'3D section view':'3D venue · Drag to orbit, scroll to zoom'}});previewViewer.setFloor(S.floor||'');$('sc-preview-status').textContent='3D venue · Drag to orbit, scroll to zoom'}catch(error){if(previewViewer){previewViewer.destroy();previewViewer=null}$('sc-preview-3d-panel').hidden=true;$('sc-preview-2d-panel').hidden=false;previewMode='2d';two.classList.add('is-active');two.setAttribute('aria-pressed','true');three.classList.remove('is-active');three.setAttribute('aria-pressed','false');$('sc-preview-status').textContent='3D preview is unavailable in this browser or device. Showing the 2D buyer map. '+String(error?.message||'');await renderAdminBuyerPreview2D()}}
-function openAdminBuyerPreview(mode='2d'){if(!S.doc){notice('Choose or create a chart before opening Preview.',true);return}const overlay=$('sc-preview-dialog');previewLastFocus=document.activeElement;previewDocument=copy(S.doc);previewDocument.categories=Array.isArray(previewDocument.categories)?previewDocument.categories:(Array.isArray(previewDocument.metadata?.categories)?previewDocument.metadata.categories:[]);overlay.hidden=false;$('sc-preview-close').focus();switchAdminBuyerPreview(mode)}
+let previewCard=null,previewModel=null,previewSelection=new Set(),previewPanorama=null,previewPanoRequest=0;
+function closePreviewPanorama(){previewPanoRequest++;previewPanorama?.destroy();previewPanorama=null}
+async function openPreviewSeatView(id){
+  if(previewMode!=='3d')await switchAdminBuyerPreview('3d');
+  closePreviewPanorama();const request=previewPanoRequest;
+  const seat=previewModel?.seatById.get(id);
+  if(!seat||!previewViewer)return;
+  const base=String(cfg.buyerAssetsUrl||'');
+  const core=await import(base+'seatcanvas-buyer-core.js');
+  const media=core.resolveSeatPanorama(previewModel,seat);
+  if(media){
+    try{
+      const module=await import(base+'seatcanvas-panorama.js');
+      if(request!==previewPanoRequest)return;
+      previewPanorama=module.createPanorama($('sc-preview-3d-panel'),media,()=>{closePreviewPanorama();previewViewer?.viewFromSeat(id)});
+      $('sc-preview-status').textContent='Seat panorama';return;
+    }catch(error){}
+  }
+  previewViewer?.viewFromSeat(id);
+}
+async function ensurePreviewCard(){
+  if(previewCard)return previewCard;
+  const base=String(cfg.buyerAssetsUrl||'');
+  const module=await import(base+'seatcanvas-buyer-card.js');
+  if(!previewDocument||$('sc-preview-dialog').hidden)return null;
+  if(previewCard)return previewCard;
+  previewCard=module.mountDraftBuyerCard($('sc-preview-buyer-hud'),previewModel,{
+    focus:id=>previewViewer?.setFocusedSeat(id),
+    selection:ids=>{previewSelection.clear();ids.forEach(id=>previewSelection.add(id));previewMapRenderer?.render();previewViewer?.setSelectedSeatIds(ids)},
+    view:id=>openPreviewSeatView(id),
+    back:()=>{closePreviewPanorama();previewViewer?.resetView()}
+  });
+  return previewCard;
+}
+async function renderAdminBuyerPreview2D(){
+  const existing=$('sc-preview-canvas');if(!existing||!previewDocument)return;
+  previewMapRenderer?.destroy();previewMapRenderer=null;
+  const canvas=document.createElement('canvas');canvas.id='sc-preview-canvas';canvas.className=existing.className;canvas.tabIndex=0;
+  canvas.setAttribute('aria-label','Interactive 2D buyer preview. Choose a seat to inspect it.');existing.replaceWith(canvas);
+  $('sc-preview-status').textContent='Rendering buyer 2D map…';
+  try{
+    const base=String(cfg.buyerAssetsUrl||'');
+    const [core,buyer]=await Promise.all([import(base+'seatcanvas-buyer-core.js'),import(base+'seatcanvas-buyer.js')]);
+    if($('sc-preview-dialog').hidden||previewMode!=='2d'||!previewDocument)return;
+    previewModel=core.buildBuyerModel(previewDocument);
+    await ensurePreviewCard();
+    previewMapRenderer=buyer.createBuyerMapPreview(canvas,previewModel,id=>previewCard?.open(id),previewSelection);
+    previewMapRenderer.setFloor(S.floor||'');previewMapRenderer.setZone('');
+    $('sc-preview-status').textContent='2D buyer map · '+previewModel.seats.length+' seats · Select a seat to inspect it';
+  }catch(error){$('sc-preview-status').textContent='The buyer map could not load: '+String(error?.message||'Unknown error')}
+}
+function closeAdminBuyerPreview(){
+  const overlay=$('sc-preview-dialog');if(!overlay||overlay.hidden)return;overlay.hidden=true;
+  closePreviewPanorama();previewViewer?.destroy();previewViewer=null;previewMapRenderer?.destroy();previewMapRenderer=null;
+  previewCard?.destroy();previewCard=null;previewModel=null;previewSelection.clear();
+  delete window.__SEATCANVAS_PREVIEW_TEST__;
+  $('sc-preview-3d-badges').replaceChildren();previewDocument=null;
+  if(previewLastFocus?.isConnected)previewLastFocus.focus();previewLastFocus=null;
+}
+async function switchAdminBuyerPreview(mode){
+  if($('sc-preview-dialog').hidden)return;
+  previewMode=mode==='3d'?'3d':'2d';
+  const two=$('sc-preview-mode-2d'),three=$('sc-preview-mode-3d');
+  for(const [button,active] of [[two,previewMode==='2d'],[three,previewMode==='3d']]){
+    button.classList.toggle('is-active',active);button.setAttribute('aria-pressed',String(active));
+  }
+  $('sc-preview-2d-panel').hidden=previewMode!=='2d';$('sc-preview-3d-panel').hidden=previewMode!=='3d';
+  closePreviewPanorama();previewCard?.close(false);
+  if(previewMode==='2d'){
+    previewViewer?.destroy();previewViewer=null;await renderAdminBuyerPreview2D();return;
+  }
+  previewMapRenderer?.destroy();previewMapRenderer=null;if(previewViewer)return;
+  $('sc-preview-status').textContent='Loading interactive 3D venue…';
+  try{
+    const base=String(cfg.buyerAssetsUrl||'');
+    const [core,renderer]=await Promise.all([import(base+'seatcanvas-buyer-core.js'),import(base+'seatcanvas-buyer-3d.js')]);
+    if($('sc-preview-dialog').hidden||previewMode!=='3d'||!previewDocument)return;
+    previewModel=core.buildBuyerModel(previewDocument);await ensurePreviewCard();
+    previewViewer=renderer.createBuyer3DViewer($('sc-preview-3d-canvas'),$('sc-preview-3d-badges'),previewModel,{
+      onSeatPick:(id,options)=>{if(options?.needsZoom){const seat=previewModel.seatById.get(id);previewViewer?.focusSection(seat?.sectionId);return}previewCard?.open(id)},
+      onViewMode:view=>{$('sc-preview-status').textContent=view==='seat'?'Procedural live 3D seat view':view==='section'?'3D section view':'3D venue · Select a seat to inspect it'}
+    });
+    previewViewer.setFloor(S.floor||'');previewViewer.setSelectedSeatIds([...previewSelection]);
+    if(window.__SEATCANVAS_E2E__===true){
+      window.__SEATCANVAS_PREVIEW_TEST__={
+        focusFirstSeat(){const id=previewModel.seats[0]?.id;previewViewer?.focusSeatDetail(id)},
+        firstSeatPoint(){return previewViewer?.getSeatScreenPoint(previewModel.seats[0]?.id)}
+      };
+    }
+    $('sc-preview-status').textContent='3D venue · Select a seat to inspect it';
+  }catch(error){
+    previewViewer?.destroy();previewViewer=null;
+    await switchAdminBuyerPreview('2d');
+    $('sc-preview-status').textContent='3D preview unavailable. Showing the 2D map.';
+  }
+}
+function openAdminBuyerPreview(mode='2d'){if(!S.doc){notice('Choose or create a chart before opening Preview.',true);return}const overlay=$('sc-preview-dialog');previewLastFocus=document.activeElement;previewDocument=copy(S.doc);previewDocument.categories=Array.isArray(previewDocument.categories)?previewDocument.categories:(Array.isArray(previewDocument.metadata?.categories)?previewDocument.metadata.categories:[]);previewDocument.categories=previewDocument.categories.map(c=>({...c,buyerPrice:typeof c.price==='number'?c.price:null,buyerCurrency:previewDocument.metadata?.currency||'USD'}));overlay.hidden=false;$('sc-preview-close').focus();switchAdminBuyerPreview(mode)}
 
-$('sc-preview-reset').onclick=()=>previewViewer?.resetView();
-$('sc-preview-zoom-in').onclick=()=>previewViewer?.zoomIn();
-$('sc-preview-zoom-out').onclick=()=>previewViewer?.zoomOut();
+$('sc-preview-reset').onclick=()=>{closePreviewPanorama();previewViewer?.resetView()};
+$('sc-preview-zoom-in').onclick=()=>previewPanorama?previewPanorama.zoomIn():previewViewer?.zoomIn();
+$('sc-preview-zoom-out').onclick=()=>previewPanorama?previewPanorama.zoomOut():previewViewer?.zoomOut();
 $('sc-preview-open').addEventListener('click',()=>openAdminBuyerPreview('2d'));$('sc-preview-2d-launch').addEventListener('click',closeStudioView);$('sc-preview-3d-launch').addEventListener('click',openStudioView);$('sc-preview-mode-2d').addEventListener('click',()=>switchAdminBuyerPreview('2d'));$('sc-preview-mode-3d').addEventListener('click',()=>switchAdminBuyerPreview('3d'));$('sc-preview-close').addEventListener('click',closeAdminBuyerPreview);$('sc-structure-toggle').onclick=()=>setStructureOpen(!S.structureOpen);$('sc-structure-close').onclick=()=>setStructureOpen(false);$('sc-validation-chip').onclick=()=>setValidationPanel($('sc-validation-panel').hidden);
 $('sc-validation-close').onclick=()=>setValidationPanel(false,true);
 $('sc-validation-panel').addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();setValidationPanel(false,true)}});

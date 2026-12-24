@@ -129,3 +129,37 @@ test("curved rows share stepped elevations and follow their local tangent", asyn
   assert.equal(core.seatWorldPoint(model.seats[0],model).y,core.seatWorldPoint(model.seats[1],model).y);
   assert.ok(Math.abs(core.rowSeatRotation(model.seats[0],model)) > 1);
 });
+
+
+test("published buyer prices and contiguous suggestions use explicit buyer data", async () => {
+  const core = await import("../../assets/buyer/seatcanvas-buyer-core.js");
+  const doc=structuredClone(fixture);
+  doc.categories[0].buyerPrice=95;
+  doc.categories[0].buyerCurrency="USD";
+  doc.objects[0].seat_ids=["seat-uuid-1","seat-uuid-2"];
+  const model=core.buildBuyerModel(doc);
+  assert.equal(model.seats[0].price,95);
+  assert.match(core.formatBuyerPrice(95,"USD"),/95/);
+  assert.equal(core.formatBuyerPrice(null),"Price not configured");
+  assert.deepEqual(core.findBestSeats(model,2).map(s=>s.id),["seat-uuid-1","seat-uuid-2"]);
+  assert.deepEqual(core.findBestSeats(model,2,{accessibleOnly:true}),[]);
+});
+
+
+test("seat panorama resolution prefers the closest authored location", async () => {
+  const core=await import("../../assets/buyer/seatcanvas-buyer-core.js");
+  const doc=structuredClone(fixture);
+  doc.metadata={panoramas:[
+    {scope:"venue",id:"venue",viewFromSeatUrl:"venue.jpg"},
+    {scope:"floor",id:"floor-1",viewFromSeatUrl:"floor.jpg"},
+    {scope:"section",id:"section-1",viewFromSeatUrl:"section.jpg"},
+    {scope:"row",id:"row-1",viewFromSeatUrl:"row.jpg"},
+    {scope:"seat",id:"seat-uuid-1",viewFromSeatUrl:"seat.jpg"}
+  ]};
+  const model=core.buildBuyerModel(doc);
+  assert.equal(core.resolveSeatPanorama(model,model.seats[0]).viewFromSeatUrl,"seat.jpg");
+  assert.equal(core.resolveSeatPanorama(model,model.seats[1]).viewFromSeatUrl,"row.jpg");
+  model.panoramas=model.panoramas.filter(p=>p.scope!=="row"&&p.scope!=="section");
+  assert.equal(core.resolveSeatPanorama(model,model.seats[1]).viewFromSeatUrl,"floor.jpg");
+  assert.equal(core.resolveSeatPanorama(model,{id:"other"}).viewFromSeatUrl,"venue.jpg");
+});

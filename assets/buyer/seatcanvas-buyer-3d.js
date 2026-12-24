@@ -124,10 +124,11 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   let pitch = 0.78;
   let distance = homeDistance;
   let viewSeatId = null;
-  const seatEyeHeight = 1.28;
+  const seatEyeHeight = 1.15;
   let seatViewLookDistance = 20;
   let activeFloorId = null;
   let activeZoneId = null;
+  let activeCategoryId = null;
   let accessibleOnly = false;
   let animationFrame = 0;
   let cameraAnimationToken = 0;
@@ -142,6 +143,13 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   const badgeElements = [];
   const pointerPositions = new Map();
   const selected = new Set();
+  let focusedSeatId = null;
+  const seatPin = badgeLayer ? document.createElement("span") : null;
+  if (seatPin) {
+    seatPin.className = "scb-seat-pin";
+    seatPin.hidden = true;
+    badgeLayer.appendChild(seatPin);
+  }
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches || false;
 
   function sectionElevation(section) {
@@ -895,6 +903,54 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     seatMeshGroups.set(categoryId, { cushion, back, legs, arms, ids, baseMatrices, baseColor: model.categoryColors.get(categoryId) });
   });
 
+  let crowdGroup = null, crowdRecords = [];
+  function updateCrowd() {
+    if (!crowdGroup) return;
+    const invisible = new THREE.Matrix4().makeScale(0,0,0);
+    crowdRecords.forEach((record,index) => {
+      const seat = record.seat;
+      const visible = !selected.has(seat.id) && focusedSeatId !== seat.id &&
+        (!accessibleOnly || seat.accessible) && (!activeFloorId || seat.floorId === activeFloorId) &&
+        (!activeZoneId || seat.zoneId === activeZoneId) && (!activeCategoryId || seat.categoryId === activeCategoryId);
+      crowdGroup.children.forEach((mesh,i) => mesh.setMatrixAt(index, visible ? record.matrices[i] : invisible));
+    });
+    crowdGroup.children.forEach(mesh => { mesh.instanceMatrix.needsUpdate = true; });
+    sceneDirty = true;
+  }
+  function setCrowdEnabled(enabled) {
+    if (!enabled) {
+      if (crowdGroup) crowdGroup.visible = false;
+      sceneDirty = true; return;
+    }
+    if (!crowdGroup) {
+      const limit = matchMedia("(max-width: 700px)").matches ? 2000 : 6000;
+      const focus = model.focalPoint ? new THREE.Vector3((model.focalPoint.x-centerX)*scale,0,-(model.focalPoint.y-centerY)*scale) : null;
+      const candidates = model.seats.filter((seat,index) => {
+        const world=seatWorld.get(seat.id);
+        return world && index%3!==0 && (!focus || Math.hypot(world.position.x-focus.x,world.position.z-focus.z)>=6);
+      });
+      const stride=Math.max(1,Math.ceil(candidates.length/limit));
+      crowdRecords=candidates.filter((_,index)=>index%stride===0).slice(0,limit).map(seat=>{
+        const world=seatWorld.get(seat.id), dummy=new THREE.Object3D(), matrices=[];
+        dummy.rotation.y=world.rotation;
+        dummy.position.copy(world.position).add(new THREE.Vector3(0,.72,0));
+        dummy.scale.set(.29,.42,.19);dummy.updateMatrix();matrices.push(dummy.matrix.clone());
+        dummy.position.copy(world.position).add(new THREE.Vector3(0,1.17,0));
+        dummy.scale.set(.15,.19,.15);dummy.updateMatrix();matrices.push(dummy.matrix.clone());
+        return {seat,matrices};
+      });
+      crowdGroup=new THREE.Group();
+      const geometries=[new THREE.SphereGeometry(1,7,5),new THREE.SphereGeometry(1,7,5)];
+      const colors=["#344052","#987d70"];
+      geometries.forEach((geometry,i)=>{
+        const mesh=new THREE.InstancedMesh(geometry,new THREE.MeshStandardMaterial({color:colors[i],roughness:1}),crowdRecords.length);
+        crowdGroup.add(mesh);
+      });
+      scene.add(crowdGroup);updateCrowd();
+    }
+    crowdGroup.visible=true;sceneDirty=true;
+  }
+
   const seatSpotlight = new THREE.PointLight(0xffd28d, 2.8, 9);
   seatSpotlight.visible = false;
   scene.add(seatSpotlight);
@@ -969,6 +1025,25 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     if (callbacks.onViewMode) callbacks.onViewMode("section", sectionId);
   }
 
+  function getSeatScreenPoint(id) {
+    const world=seatWorld.get(String(id));
+    if (!world) return null;
+    camera.updateMatrixWorld();
+    const p=world.position.clone().addScaledVector(world.forward,world.seatDepth*.18);
+    p.y+=.39;p.project(camera);
+    if(p.z < -1 || p.z > 1 || Math.abs(p.x)>1 || Math.abs(p.y)>1)return null;
+    const r=renderer.domElement.getBoundingClientRect();
+    return {x:r.left+(p.x*.5+.5)*r.width,y:r.top+(-p.y*.5+.5)*r.height};
+  }
+
+  function focusSeatDetail(id) {
+    const world=seatWorld.get(String(id));
+    if (!world) return;
+    viewSeatId=null;ceilingGroup.visible=false;seatSpotlight.visible=false;
+    animateCamera(world.position.clone().add(new THREE.Vector3(0,.4,0)),6.5,yaw,.8);
+    callbacks.onViewMode?.("section",world.sectionId);
+  }
+
   function showRowDetail() {
     const candidates = model.seats.filter(seat =>
       (!activeFloorId || seat.floorId === activeFloorId) &&
@@ -1005,6 +1080,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     const seat = model.seats.find((item) => item.id === seatId);
     const world = seatWorld.get(seatId);
     if (!seat || !world) return;
+    setFocusedSeat(null);
     const preserveLook = options.preserveLook === true && Boolean(viewSeatId);
     viewSeatId = seatId;
     ceilingGroup.visible = true;
@@ -1058,7 +1134,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     look.y = Math.max(eye.y + 0.65, look.y);
     const fromEye = camera.position.clone();
     const fromLook = target.clone();
-    const duration = reducedMotion ? 1 : (preserveLook ? 420 : 620);
+    const duration = reducedMotion ? 1 : (preserveLook ? 300 : 350);
     const startedAt = performance.now();
     const token = ++cameraAnimationToken;
     const transition = (now) => {
@@ -1105,32 +1181,42 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     sceneDirty = true;
     if (viewSeatId) return;
     const selectedIds = [...selected];
-    const activeId = selectedIds.length ? selectedIds[selectedIds.length - 1] : null;
+    const activeId = focusedSeatId || (selectedIds.length ? selectedIds[selectedIds.length - 1] : null);
     const world = activeId ? seatWorld.get(activeId) : null;
     if (!world) {
       focusRing.visible = false;
+      seatSpotlight.visible = false;
       return;
     }
     const selectedSeat = seatById.get(activeId);
-    if ((accessibleOnly && !selectedSeat?.accessible) || (activeFloorId && selectedSeat?.floorId !== activeFloorId) || (activeZoneId && selectedSeat?.zoneId !== activeZoneId)) {
+    if ((activeCategoryId && selectedSeat?.categoryId !== activeCategoryId) || (accessibleOnly && !selectedSeat?.accessible) || (activeFloorId && selectedSeat?.floorId !== activeFloorId) || (activeZoneId && selectedSeat?.zoneId !== activeZoneId)) {
       focusRing.visible = false;
+      seatSpotlight.visible = false;
       return;
     }
     focusRing.visible = true;
     focusRing.position.copy(world.position).add(new THREE.Vector3(0, 0.12, 0));
     const radius = Math.max(0.36, Math.min(0.9, Math.max(world.seatWidth, world.seatDepth) * 0.78));
     focusRing.scale.setScalar(radius / 0.66);
+    if (focusedSeatId) {
+      seatSpotlight.visible = true;
+      seatSpotlight.position.copy(world.position).add(new THREE.Vector3(0, 3.5, 0));
+    } else {
+      seatSpotlight.visible = false;
+    }
   }
 
   function updateSeatVisibility() {
     sceneDirty = true;
+    updateCrowd();
     const invisible = new THREE.Matrix4().makeScale(0, 0, 0);
     seatMeshGroups.forEach((group) => {
       group.ids.forEach((id, index) => {
         const seat = seatById.get(id);
         const visible = (!accessibleOnly || Boolean(seat?.accessible)) &&
           (!activeFloorId || String(seat?.floorId || '') === activeFloorId) &&
-          (!activeZoneId || String(seat?.zoneId || '') === activeZoneId);
+          (!activeZoneId || String(seat?.zoneId || '') === activeZoneId) &&
+          (!activeCategoryId || seat?.categoryId === activeCategoryId);
         const matrix = (key) => visible ? group.baseMatrices[key][index] : invisible;
         group.cushion.setMatrixAt(index, matrix("cushion"));
         group.back.setMatrixAt(index, matrix("back"));
@@ -1161,6 +1247,17 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     });
   }
 
+  function setFocusedSeat(id) {
+    focusedSeatId = id && seatWorld.has(String(id)) ? String(id) : null;
+    updateCrowd();
+    if (seatPin) {
+      const seat = seatById.get(focusedSeatId);
+      seatPin.hidden = !seat;
+      seatPin.textContent = seat ? [seat.rowLabel, seat.seatNumber || seat.label].filter(Boolean).join("-") : "";
+    }
+    updateSelectionHalo();
+  }
+
   function setSelectedSeatIds(ids) {
     selected.clear();
     (ids || []).forEach((id) => selected.add(String(id)));
@@ -1176,11 +1273,12 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       apply(group.back);
     });
     updateSelectionHalo();
+    updateCrowd();
   }
 
   function setAccessibleOnly(enabled) {
     accessibleOnly = Boolean(enabled);
-    updateSeatVisibility();
+    updateSeatVisibility(); updateCrowd();
   }
 
   function focusFloor(floorId) {
@@ -1223,7 +1321,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     pointer.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     raycaster.setFromCamera(pointer, camera);
     const meshes = [];
-    seatMeshGroups.forEach((group) => meshes.push(group.cushion));
+    seatMeshGroups.forEach((group) => meshes.push(group.cushion, group.back));
     const hits = raycaster.intersectObjects([...meshes, ...sectionMeshes], false);
     if (!hits.length) return;
     // Seat cushions are the actionable targets. A section slab can be closer to
@@ -1244,7 +1342,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
         const projectedWidth = Math.abs(edgePoint.x - centerPoint.x) * rect.width * 0.5;
         callbacks.onSeatPick?.(id, {
           touch: lastPointerType === "touch",
-          needsZoom: lastPointerType === "touch" && projectedWidth < 20
+          needsZoom: lastPointerType === "touch" && projectedWidth < 28
         });
       }
       return;
@@ -1253,6 +1351,36 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       callbacks.onSectionPick?.(hit.object.userData.sectionId);
       focusSection(hit.object.userData.sectionId);
     }
+  }
+
+  function panPixels(dx, dy) {
+    const factor = distance * 0.0014;
+    const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+    const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+    target.addScaledVector(right, -dx * factor).addScaledVector(forward, dy * factor);
+    target.x = clamp(target.x, -worldWidth * .6, worldWidth * .6);
+    target.z = clamp(target.z, -worldDepth * .6, worldDepth * .6);
+    applyCamera();
+  }
+
+  function groundAt(clientX, clientY) {
+    const rect = renderer.domElement.getBoundingClientRect();
+    const ndc = new THREE.Vector2((clientX-rect.left)/rect.width*2-1, -(clientY-rect.top)/rect.height*2+1);
+    camera.updateMatrixWorld();
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(ndc, camera);
+    return ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0), -target.y), new THREE.Vector3());
+  }
+
+  function zoomAt(factor, x, y) {
+    const before = groundAt(x,y);
+    zoomBy(factor);
+    const after = groundAt(x,y);
+    if (!before || !after) return;
+    target.add(before.sub(after));
+    target.x=clamp(target.x,-worldWidth*.6,worldWidth*.6);
+    target.z=clamp(target.z,-worldDepth*.6,worldDepth*.6);
+    applyCamera();
   }
 
   let lastPointerType = "mouse";
@@ -1277,6 +1405,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       const points = [...pointerPositions.values()];
       pinchStart = {
         distance: Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y),
+        midpointX: (points[0].x + points[1].x) / 2,
         midpointY: (points[0].y + points[1].y) / 2,
         angle: Math.atan2(points[1].y - points[0].y, points[1].x - points[0].x),
         yaw,
@@ -1306,9 +1435,18 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
         pitch = clamp(pinchStart.pitch - (midpointY - pinchStart.midpointY) * 0.003, -1.05, 1.05);
         updateSeatViewCamera();
       } else {
+        const mx = (points[0].x + points[1].x) / 2;
+        const before = groundAt(mx, midpointY);
         distance = clamp(startDistance * (pinchStart.distance / Math.max(20, currentDistance)), 6, maxDimension * 3.3 + 25);
         pitch = clamp(startPitch + (midpointY - pinchStart.midpointY) * 0.003, 0.16, 1.42);
         applyCamera();
+        const after = groundAt(mx, midpointY);
+        if (before && after) {
+          target.add(before.sub(after));
+          target.x=clamp(target.x,-worldWidth*.6,worldWidth*.6);
+          target.z=clamp(target.z,-worldDepth*.6,worldDepth*.6);
+          applyCamera();
+        }
       }
       if (dragOrigin) dragOrigin.moved = true;
       return;
@@ -1325,13 +1463,8 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       yaw = nextYaw;
       pitch = nextPitch;
       updateSeatViewCamera();
-    } else if (dragOrigin.shift) {
-      const panScale = distance * 0.0014;
-      target.x -= (event.clientX - dragOrigin.lastX) * panScale;
-      target.z += (event.clientY - dragOrigin.lastY) * panScale;
-      target.x = clamp(target.x, -worldWidth * 0.6, worldWidth * 0.6);
-      target.z = clamp(target.z, -worldDepth * 0.6, worldDepth * 0.6);
-      applyCamera();
+    } else if (dragOrigin.shift || (lastPointerType === "touch" && callbacks.touchNavigation3D !== "classic")) {
+      panPixels(event.clientX-dragOrigin.lastX,event.clientY-dragOrigin.lastY);
     } else {
       const deltaX = event.clientX - dragOrigin.lastX;
       const deltaY = event.clientY - dragOrigin.lastY;
@@ -1393,7 +1526,8 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   renderer.domElement.addEventListener("wheel", (event) => {
     cameraAnimationToken += 1;
     event.preventDefault();
-    zoomBy(event.deltaY > 0 ? 1.08 : 0.92);
+    if (viewSeatId) zoomBy(event.deltaY > 0 ? 1.08 : 0.92);
+    else zoomAt(event.deltaY > 0 ? 1.08 : 0.92, event.clientX, event.clientY);
   }, { passive: false });
   renderer.domElement.addEventListener("keydown", (event) => {
     const key = event.key;
@@ -1441,8 +1575,15 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   applyCamera();
 
   function updateBadges() {
-    if (!badgeElements.length || !badgeLayer) return;
+    if (!badgeLayer) return;
     const rect = renderer.domElement.getBoundingClientRect();
+    if (seatPin && focusedSeatId) {
+      const point = seatWorld.get(focusedSeatId)?.position.clone().add(new THREE.Vector3(0, 1.35, 0)).project(camera);
+      const visible = point && point.z > -1 && point.z < 1 && Math.abs(point.x) < 1 && Math.abs(point.y) < 1;
+      seatPin.hidden = !visible;
+      if (visible) seatPin.style.transform = `translate(-50%, -100%) translate(${(point.x*.5+.5)*rect.width}px, ${(-point.y*.5+.5)*rect.height}px)`;
+    }
+    if (!badgeElements.length) return;
     const occupied = [];
     badgeElements.forEach((entry) => {
       // Overview labels describe tiers. Section and row labels appear as the
@@ -1524,11 +1665,16 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   return {
     resetView,
     focusSection,
+    focusSeatDetail,
+    getSeatScreenPoint,
     showRowDetail,
     viewFromSeat,
     zoomIn: () => zoomBy(0.86),
     zoomOut: () => zoomBy(1.16),
     setSelectedSeatIds,
+    setFocusedSeat,
+    setCrowdEnabled,
+    setCategory(id) { activeCategoryId = id ? String(id) : null; updateSeatVisibility(); updateSelectionHalo(); updateCrowd(); },
     setAccessibleOnly,
     setFloor,
     setZone,
@@ -1544,6 +1690,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       });
       renderer.dispose();
       badgeElements.forEach(({ element }) => element.remove());
+      seatPin?.remove();
       container.replaceChildren();
     }
   };
