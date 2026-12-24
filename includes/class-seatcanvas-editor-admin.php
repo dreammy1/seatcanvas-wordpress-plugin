@@ -30,6 +30,7 @@ final class Editor_Admin {
 			'apiRoot' => esc_url_raw( rest_url( 'seatcanvas/v1/' ) ),
 			'nonce' => wp_create_nonce( 'wp_rest' ),
 			'adminUrl' => admin_url( 'admin.php?page=seatcanvas' ),
+			'buyerAssetsVersion' => SEATCANVAS_VERSION,
 			'buyerAssetsUrl' => trailingslashit( SEATCANVAS_URL ) . 'assets/buyer/',
 			'canPublish' => current_user_can( 'publish_seatcanvas_charts' ),
 			'strings' => array(

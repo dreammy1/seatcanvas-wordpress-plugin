@@ -1,4 +1,4 @@
-import { formatBuyerPrice, getSeatLabel } from "./seatcanvas-buyer-core.js";
+import { formatBuyerPrice, getSeatLabel } from "./seatcanvas-buyer-core.js?v=0.1.17";
 
 // Interactive draft preview uses the same card language as the public picker.
 export function mountDraftBuyerCard(host, model, actions) {
