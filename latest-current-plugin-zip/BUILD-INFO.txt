@@ -1,5 +1,5 @@
-Milestone: Curved arena terraces and row detail
-Source commit: 4da280af9f32a2e9a1013ef482bc25ed61277b04
-Plugin version: 0.1.15
-Built UTC: 2026-12-23T23:23:40.304530+00:00
-SHA256: 08d6e17b8272d55dbe84153a6dc77900a12f6fedd8193ed7d70f7ca85ceec2ab
+Milestone: Interactive buyer preview
+Source commit: b3c78928fa23cc5df952ebdb55732589453bbf4f
+Plugin version: 0.1.16
+Built UTC: 2026-12-24T00:13:16.858147+00:00
+SHA256: d8de495b6caa6adf072ab554659af28a738cd97efe9356bb3caf39cd53eab8d1
