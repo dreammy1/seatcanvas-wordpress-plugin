@@ -663,3 +663,49 @@ test('precision alignment and overlap review preserve seat identities', async ({
   await expect(page.locator('#sc-save-state')).toHaveText('All changes saved',{timeout:60_000});
   expect((await getDraftDocument(page,chartId)).chart.title).toBe('Precision second edit');
 });
+
+test('smart guides and bowed seating generate editable rows', async ({page})=>{
+  test.setTimeout(240_000);
+  await page.setViewportSize({width:1600,height:1200});
+  await page.addInitScript(()=>{window.__SEATCANVAS_E2E__=true});
+  await page.goto(new URL('/wp-admin/admin.php?page=seatcanvas-editor',playground.serverUrl).href);
+  await page.waitForFunction(()=>Boolean(window.SeatCanvasEditorConfig?.nonce));
+  const id=await page.evaluate(async()=>{
+    const {apiRoot,nonce}=window.SeatCanvasEditorConfig;
+    const f='11111111-1111-4111-8111-111111111111',z='22222222-2222-4222-8222-222222222222';
+    const document={schema_version:1,chart:{title:'Studio test',unit:'px',width:1600,height:1000},
+      floors:[{id:f,name:'Ground'}],zones:[{id:z,name:'Main',floor_id:f}],
+      sections:[{id:'33333333-3333-4333-8333-333333333333',name:'Bowl',floor_id:f,zone_id:z,geometry:{x:100,y:100,width:800,height:500,rotation:0}}],
+      objects:[],metadata:{}};
+    const response=await fetch(apiRoot+'charts',{method:'POST',headers:{'Content-Type':'application/json','X-WP-Nonce':nonce},body:JSON.stringify({title:'Studio test',document})});
+    const body=await response.json();if(!response.ok)throw Error(body.message);return body.id;
+  });
+  await page.goto(new URL('/wp-admin/admin.php?page=seatcanvas-editor&chart_id='+id,playground.serverUrl).href);
+  await expect(page.locator('#sc-save-state')).toContainText('Draft loaded',{timeout:60_000});
+  await page.locator('#sc-guides-open').click();
+  await page.locator('#sc-guide-objects').uncheck();
+  await page.locator('#sc-guide-grid').check();
+  await page.locator('#sc-guide-size').fill('20');
+  await page.locator('#sc-guide-size').blur();
+  await page.locator('#sc-guide-close').click();
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('seatcanvas-guide-settings')).gridSize)).toBe(20);
+  await waitForCanvasLayout(page);
+  const mapping=await readCanvasMapping(page),start=chartPoint(mapping,500,130),end=chartPoint(mapping,517,130);
+  await page.mouse.move(start.x,start.y);await page.mouse.down();
+  await page.mouse.move(end.x,end.y,{steps:8});await page.mouse.up();
+  await expect(page.locator('#sc-selection-type')).toHaveText('Section');
+  await page.locator('#sc-inspector-fields').getByRole('button',{name:'Fill / plan seats…'}).click();
+  await page.locator('#sc-fill-layout').selectOption('bowed');
+  await page.locator('#sc-fill-bow').fill('30');
+  await page.locator('#sc-fill-target').fill('40');
+  await expect(page.locator('#sc-fill-submit')).toBeEnabled();
+  await page.locator('#sc-fill-submit').click();
+  await page.locator('#sc-save').click();
+  await expect(page.locator('#sc-save-state')).toHaveText('All changes saved',{timeout:60_000});
+  const doc=await getDraftDocument(page,id);
+  expect(doc.sections[0].geometry.x).toBeCloseTo(120,1);
+  const seats=doc.objects.filter(o=>o.type==='seat');
+  expect(seats).toHaveLength(40);
+  expect(seats.some(o=>Math.abs(o.geometry.rotation)>1)).toBe(true);
+  expect(doc.objects.some(o=>o.type==='row')).toBe(true);
+});
