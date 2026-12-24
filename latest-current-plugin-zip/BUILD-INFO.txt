@@ -1,5 +1,5 @@
-Milestone: Chart validation and 3D preview refinement
-Source commit: 478b2e532f0bba42ca0dd55c0a037f2fcc2c70e0
-Plugin version: 0.1.10
-Built UTC: 2026-12-23T20:42:37.058289+00:00
-SHA256: b46439bb053004e395d3a46a1bb3e14ca115f994c03b5d0c951f72fea6f7eef3
+Milestone: Buyer preview module cache correction
+Source commit: d5b8ccdb15c94f8ba2b4caccb8f31f7fe45e710a
+Plugin version: 0.1.17
+Built UTC: 2026-12-24T00:18:06.325378+00:00
+SHA256: 373acad1ef13dfbce65a7b3b701eaec1419cd45525b773ff3788b5295a1e9898

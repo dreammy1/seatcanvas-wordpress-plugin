@@ -123,7 +123,7 @@ Chart-authored stage objects now render as a small stage assembly rather than a 
 
 ### Eye-level buyer camera composition
 
-The view-from-seat camera now uses a slightly higher seated-eye position and a longer, eased transition. When chart-authored stage objects are present, the view direction blends the seat's authored forward vector with the direction toward the nearest stage center, improving stage framing without changing seat orientation or placement. If no stage is present, the authored seat direction remains the view basis. Stage elevation lookup is safe for stage objects that are not assigned to a section. This is a procedural composition aid; venue-specific sightline validation remains necessary.
+The view-from-seat camera starts at seated eye height with a small forward offset to clear the selected chair back and armrests. It aims at the chart-authored focal point in full 3D, so upper tiers look down toward the pitch, court or stage area. Chair facing and camera direction use the same world-space focal vector. If the chart has no focal point, the camera aims at the nearest chart-authored stage; without either target, it follows the seat's forward direction. The transition remains eased, and buyers can still look around after arrival. Venue-specific sightline validation remains necessary.
 
 
 The Arena Bowl stage also includes paired side-mounted line-array speaker towers. Each tower scales within bounded dimensions based on the chart-authored stage footprint and uses simple front-facing driver details. These are procedural visual elements, not acoustics simulation or venue-specific speaker placement.

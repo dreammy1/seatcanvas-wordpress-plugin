@@ -117,7 +117,7 @@ final class Hockey_Arena_Importer {
 			);
 		}
 		if ( strlen( $source_json ) > self::MAX_DOCUMENT_BYTES ) {
-			$issues[] = __( 'The source JSON itself exceeds the current 1 MB chart-document limit.', 'seatcanvas' );
+			$issues[] = __( 'The source JSON itself exceeds the 1 MB import limit.', 'seatcanvas' );
 		}
 		$warnings[] = __( 'Category prices are source display data only; checkout pricing requires a separate explicit pricing configuration.', 'seatcanvas' );
 

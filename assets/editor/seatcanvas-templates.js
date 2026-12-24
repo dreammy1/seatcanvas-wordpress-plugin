@@ -111,7 +111,92 @@
     return sectionId;
   }
 
+  // Build an original, editable bowl from canonical chart objects. The gaps
+  // between sectors remain open aisles at every tier.
+  function addArenaBowl(document, uuid) {
+    const width = document.chart.width;
+    const height = document.chart.height;
+    const cx = width / 2;
+    const cy = height / 2;
+    const floorId = uuid();
+    document.floors.push({ id: floorId, name: 'Arena level' });
+    const tiers = [
+      { name: 'Lower bowl', color: '#bc9982', inner: 0.225, outer: 0.278, rows: 5, elevation: 0, slope: 10 },
+      { name: 'Club level', color: '#79a89f', inner: 0.288, outer: 0.347, rows: 6, elevation: 2.4, slope: 14 },
+      { name: 'Upper tier', color: '#c2a080', inner: 0.357, outer: 0.42, rows: 7, elevation: 5.2, slope: 18 }
+    ];
+    document.metadata.buyer3DTemplate = 'arena-bowl';
+    document.metadata.categories = tiers.map(tier => ({
+      id: uuid(), name: tier.name, color: tier.color
+    }));
+    document.pluginExtensions = { focalPoint: { x: cx, y: cy, z: 0 }, sections3D: [] };
+    const point = (radius, angle) => ({
+      x: cx + Math.cos(angle) * width * radius,
+      y: cy + Math.sin(angle) * height * radius
+    });
+    const sectorCount = 12;
+    tiers.forEach((tier, tierIndex) => {
+      const zoneId = uuid();
+      const categoryId = document.metadata.categories[tierIndex].id;
+      document.zones.push({ id: zoneId, name: tier.name, floor_id: floorId });
+      for (let sector = 0; sector < sectorCount; sector += 1) {
+        const start = sector * Math.PI * 2 / sectorCount + 0.025;
+        const end = (sector + 1) * Math.PI * 2 / sectorCount - 0.025;
+        const points = [];
+        const segments = 12;
+        for (let n = 0; n <= segments; n += 1) points.push(point(tier.outer, start + (end - start) * n / segments));
+        for (let n = segments; n >= 0; n -= 1) points.push(point(tier.inner, start + (end - start) * n / segments));
+        const xs = points.map(p => p.x), ys = points.map(p => p.y);
+        const sectionId = uuid();
+        document.sections.push({
+          id: sectionId, name: String(100 * (tierIndex + 1) + sector + 1),
+          floor_id: floorId, zone_id: zoneId, category_id: categoryId,
+          geometry: { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys), points }
+        });
+        document.pluginExtensions.sections3D.push({
+          sectionId, zoneId, tier: tierIndex, slopeDegrees: tier.slope,
+          slopePreset: 'stadium', frontElevationM: tier.elevation
+        });
+        for (let rowIndex = 0; rowIndex < tier.rows; rowIndex += 1) {
+          const radius = tier.inner + (tier.outer - tier.inner) * (rowIndex + 0.5) / tier.rows;
+          // Estimate arc length before dividing it into equal angular steps.
+          let length = 0, previous = point(radius, start);
+          for (let n = 1; n <= segments; n += 1) {
+            const next = point(radius, start + (end - start) * n / segments);
+            length += Math.hypot(next.x - previous.x, next.y - previous.y);
+            previous = next;
+          }
+          const count = Math.max(2, Math.floor(length / 15));
+          const rowId = uuid(), seatIds = [];
+          for (let seatIndex = 0; seatIndex < count; seatIndex += 1) {
+            const angle = start + (end - start) * (seatIndex + 0.5) / count;
+            const center = point(radius, angle);
+            const id = uuid();
+            seatIds.push(id);
+            document.objects.push({
+              id, type: 'seat', label: String(seatIndex + 1), seat_number: seatIndex + 1,
+              row_id: rowId, section_id: sectionId, floor_id: floorId, zone_id: zoneId, category_id: categoryId,
+              geometry: { x: center.x - 5.5, y: center.y - 5.5, width: 11, height: 11, rotation: 0 }
+            });
+          }
+          const center = point(radius, (start + end) / 2);
+          document.objects.push({
+            id: rowId, type: 'row', label: String.fromCharCode(65 + rowIndex), seat_ids: seatIds,
+            section_id: sectionId, floor_id: floorId, zone_id: zoneId, category_id: categoryId,
+            geometry: { x: center.x, y: center.y, width: 0, height: 0 }
+          });
+        }
+      }
+    });
+    document.objects.push({
+      id: uuid(), type: 'shape', label: 'Rink', floor_id: floorId,
+      geometry: { x: cx - width * 0.1625, y: cy - height * 0.14, width: width * 0.325, height: height * 0.28 }
+    });
+    return document;
+  }
+
   const BUILDERS = {
+    'arena-bowl': addArenaBowl,
     blank: function (document, uuid) {
       addBaseFloor(document, uuid, 'Ground floor');
       return document;
@@ -166,6 +251,7 @@
   };
 
   const TEMPLATES = [
+    { id: 'arena-bowl', name: 'Hockey arena bowl', description: 'Three curved seating tiers, aisles and a central rink.' },
     { id: 'blank', name: 'Blank venue', description: 'One floor and zone, ready for you to draw.' },
     { id: 'cinema', name: 'Small cinema', description: 'A 4 x 10 seated section with a Standard category.' },
     { id: 'theatre', name: 'Theatre stage', description: 'A stage with empty stalls and balcony sections to fill.' },

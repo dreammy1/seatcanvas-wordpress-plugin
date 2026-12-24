@@ -88,3 +88,78 @@ test("buyer category legend uses safe names and colors without exposing base pri
   assert.equal(model.seats[0].color, "#248A5D");
   assert.equal(Object.hasOwn(model.categories[0], "price"), false);
 });
+
+test("arena section elevation rises radially and agrees with seat elevation", async () => {
+  const core = await import("../../assets/buyer/seatcanvas-buyer-core.js");
+  const doc = {
+    chart: { width: 1600, height: 1000, unit: "px" },
+    metadata: { buyer3DTemplate: "arena-bowl" },
+    floors: [{ id: "f" }], zones: [],
+    sections: [{ id: "s", floor_id: "f", geometry: { points: [
+      { x: 960, y: 500 }, { x: 1120, y: 500 }, { x: 800, y: 700 }, { x: 800, y: 600 }
+    ] } }],
+    objects: [{ id: "seat", type: "seat", section_id: "s", floor_id: "f", geometry: { x: 1115, y: 495, width: 10, height: 10 } }],
+    pluginExtensions: { focalPoint: { x: 800, y: 500, z: 0 }, sections3D: [{ sectionId: "s", slopeDegrees: 20 }] }
+  };
+  const model = core.buildBuyerModel(doc);
+  const section = model.sections[0];
+  const rise = core.sectionRiseAt(section, 1120, 500, model);
+  assert.ok(rise > 0);
+  assert.equal(rise, core.sectionRiseAt(section, 480, 500, model));
+  assert.equal(core.seatWorldPoint(model.seats[0], model).y, rise);
+});
+
+
+test("curved rows share stepped elevations and follow their local tangent", async () => {
+  const core = await import("../../assets/buyer/seatcanvas-buyer-core.js");
+  const doc = {
+    chart: {width:1000,height:1000,unit:"px"},
+    metadata:{buyer3DTemplate:"arena-bowl"}, floors:[{id:"f"}], zones:[],
+    sections:[{id:"s",geometry:{points:[{x:700,y:500},{x:800,y:500},{x:500,y:800},{x:500,y:700}]}}],
+    objects:[
+      {id:"r1",type:"row",section_id:"s",seat_ids:["a","b"]},
+      {id:"r2",type:"row",section_id:"s",seat_ids:[]},
+      {id:"a",type:"seat",section_id:"s",row_id:"r1",geometry:{x:755,y:495,width:10,height:10}},
+      {id:"b",type:"seat",section_id:"s",row_id:"r1",geometry:{x:748,y:555,width:10,height:10}}
+    ],
+    pluginExtensions:{focalPoint:{x:500,y:500},sections3D:[{sectionId:"s",slopeDegrees:20}]}
+  };
+  const model=core.buildBuyerModel(doc), section=model.sections[0];
+  assert.equal(core.terraceRadius(section,760,500,model),core.terraceRadius(section,753,560,model));
+  assert.equal(core.seatWorldPoint(model.seats[0],model).y,core.seatWorldPoint(model.seats[1],model).y);
+  assert.ok(Math.abs(core.rowSeatRotation(model.seats[0],model)) > 1);
+});
+
+
+test("published buyer prices and contiguous suggestions use explicit buyer data", async () => {
+  const core = await import("../../assets/buyer/seatcanvas-buyer-core.js");
+  const doc=structuredClone(fixture);
+  doc.categories[0].buyerPrice=95;
+  doc.categories[0].buyerCurrency="USD";
+  doc.objects[0].seat_ids=["seat-uuid-1","seat-uuid-2"];
+  const model=core.buildBuyerModel(doc);
+  assert.equal(model.seats[0].price,95);
+  assert.match(core.formatBuyerPrice(95,"USD"),/95/);
+  assert.equal(core.formatBuyerPrice(null),"Price not configured");
+  assert.deepEqual(core.findBestSeats(model,2).map(s=>s.id),["seat-uuid-1","seat-uuid-2"]);
+  assert.deepEqual(core.findBestSeats(model,2,{accessibleOnly:true}),[]);
+});
+
+
+test("seat panorama resolution prefers the closest authored location", async () => {
+  const core=await import("../../assets/buyer/seatcanvas-buyer-core.js");
+  const doc=structuredClone(fixture);
+  doc.metadata={panoramas:[
+    {scope:"venue",id:"venue",viewFromSeatUrl:"venue.jpg"},
+    {scope:"floor",id:"floor-1",viewFromSeatUrl:"floor.jpg"},
+    {scope:"section",id:"section-1",viewFromSeatUrl:"section.jpg"},
+    {scope:"row",id:"row-1",viewFromSeatUrl:"row.jpg"},
+    {scope:"seat",id:"seat-uuid-1",viewFromSeatUrl:"seat.jpg"}
+  ]};
+  const model=core.buildBuyerModel(doc);
+  assert.equal(core.resolveSeatPanorama(model,model.seats[0]).viewFromSeatUrl,"seat.jpg");
+  assert.equal(core.resolveSeatPanorama(model,model.seats[1]).viewFromSeatUrl,"row.jpg");
+  model.panoramas=model.panoramas.filter(p=>p.scope!=="row"&&p.scope!=="section");
+  assert.equal(core.resolveSeatPanorama(model,model.seats[1]).viewFromSeatUrl,"floor.jpg");
+  assert.equal(core.resolveSeatPanorama(model,{id:"other"}).viewFromSeatUrl,"venue.jpg");
+});
