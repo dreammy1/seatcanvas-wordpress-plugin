@@ -4,6 +4,7 @@
 		<testsuite name="SeatCanvas Foundation">
 			<file>tests/test-seatcanvas-foundation.php</file>
 			<file>tests/test-seatcanvas-seat-run.php</file>
+			<file>tests/test-seatcanvas-reservations.php</file>
 		</testsuite>
 	</testsuites>
 </phpunit>
