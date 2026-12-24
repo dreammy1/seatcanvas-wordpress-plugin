@@ -15,6 +15,27 @@ final class LatePoint_Bridge {
 		add_filter( 'latepoint_side_menu', array( __CLASS__, 'menu' ), 20, 2 );
 		add_action( 'latepoint_service_form_after', array( __CLASS__, 'service_panel' ) );
 		add_action( 'latepoint_event_form_after', array( __CLASS__, 'event_panel' ) );
+		add_filter( 'latepoint_service_edit_form_sticky_section_items', array( __CLASS__, 'sticky_item' ) );
+		add_filter( 'latepoint_event_edit_form_sticky_section_items', array( __CLASS__, 'sticky_item' ) );
+	}
+	/** Report the installed core version without loading or modifying provider files. */
+	public static function compatibility_status() {
+		if ( ! defined( 'LATEPOINT_VERSION' ) ) { return 'missing'; }
+		return '5.7.11' === (string) LATEPOINT_VERSION ? 'supported' : 'unverified';
+	}
+	/** Resolve the target through LatePoint models before saving a link draft. */
+	public static function target_exists( $type, $id ) {
+		if ( self::compatibility_status() !== 'supported' || $id < 1 ) { return false; }
+		$classes = array( 'service' => 'OsServiceModel', 'event' => 'OsEventModel' );
+		if ( ! isset( $classes[ $type ] ) || ! class_exists( $classes[ $type ] ) ) { return false; }
+		$class = $classes[ $type ];
+		$model = new $class( $id );
+		return ! $model->is_new_record() && (int) $model->id === (int) $id;
+	}
+	public static function sticky_item( $items ) {
+		if ( ! is_array( $items ) || ! current_user_can( 'manage_seatcanvas' ) ) { return $items; }
+		$items[] = array( 'href' => 'seatcanvas-link-setup', 'label' => __( 'SeatCanvas', 'seatcanvas' ) );
+		return $items;
 	}
 	public static function enabled() {
 		$settings = get_option( 'seatcanvas_settings', array() );
@@ -38,7 +59,7 @@ final class LatePoint_Bridge {
 	private static function panel( $type, $target ) {
 		if ( ! current_user_can( 'manage_seatcanvas' ) || ! is_object( $target ) || empty( $target->id ) ) { return; }
 		$url = add_query_arg( array( 'page' => 'seatcanvas-latepoint', 'target_type' => $type, 'target_id' => absint( $target->id ) ), admin_url( 'admin.php' ) );
-		echo '<p><a href="' . esc_url( $url ) . '">' . esc_html__( 'Configure SeatCanvas link draft', 'seatcanvas' ) . '</a></p>';
+		echo '<section id="seatcanvas-link-setup"><h3>' . esc_html__( 'SeatCanvas', 'seatcanvas' ) . '</h3><p><a href="' . esc_url( $url ) . '">' . esc_html__( 'Configure SeatCanvas link draft', 'seatcanvas' ) . '</a></p></section>';
 	}
 	private static function require_admin() {
 		if ( ! current_user_can( 'manage_seatcanvas' ) ) { wp_die( esc_html__( 'Permission denied.', 'seatcanvas' ), '', array( 'response' => 403 ) ); }
@@ -58,6 +79,7 @@ final class LatePoint_Bridge {
 		$prices = isset( $_POST['prices'] ) ? json_decode( wp_unslash( $_POST['prices'] ), true ) : null;
 		$minutes = isset( $_POST['minutes'] ) ? absint( $_POST['minutes'] ) : 10;
 		$maximum = isset( $_POST['max_seats'] ) ? absint( $_POST['max_seats'] ) : 8;
+		if ( ! self::target_exists( $type, $target ) ) { self::redirect( 'target_missing' ); }
 		if ( ! $chart || ! $chart->current_published_revision_id ) { self::redirect( 'invalid' ); }
 		// A draft link cannot affect LatePoint bookings until the adapter is verified.
 		$result = Reservation_Service::configure( 'latepoint', $type, $target, $chart_id, (int) $chart->current_published_revision_id, $prices, $minutes, $maximum, false );
@@ -87,7 +109,7 @@ final class LatePoint_Bridge {
 		<div class="wrap">
 			<h1><?php esc_html_e( 'LatePoint link setup', 'seatcanvas' ); ?></h1>
 			<?php if ( $notice ) : ?><div class="notice notice-info"><p><?php
-			$messages = array( 'saved' => __( 'Link draft saved.', 'seatcanvas' ), 'removed' => __( 'Link draft removed.', 'seatcanvas' ), 'disabled' => __( 'Enable integration setup in Settings first.', 'seatcanvas' ), 'invalid' => __( 'Could not save or remove the link. Check the chart, target and price configuration.', 'seatcanvas' ) );
+			$messages = array( 'saved' => __( 'Link draft saved.', 'seatcanvas' ), 'removed' => __( 'Link draft removed.', 'seatcanvas' ), 'disabled' => __( 'Enable integration setup in Settings first.', 'seatcanvas' ), 'target_missing' => __( 'The LatePoint target could not be verified. Check the installed version and target ID.', 'seatcanvas' ), 'invalid' => __( 'Could not save or remove the link. Check the chart, target and price configuration.', 'seatcanvas' ) );
 			echo esc_html( $messages[ $notice ] ?? '' ); ?></p></div><?php endif; ?>
 			<p><?php esc_html_e( 'Links are drafts. Booking selection and payment lifecycle enforcement are not active until the LatePoint adapter passes its compatibility tests.', 'seatcanvas' ); ?></p>
 			<?php if ( self::enabled() ) : ?>

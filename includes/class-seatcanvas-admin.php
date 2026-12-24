@@ -37,6 +37,12 @@ final class Admin {
 	}
 	public function render_latepoint_field() {
 		$options = get_option( 'seatcanvas_settings', array() );
+		$compatibility = LatePoint_Bridge::compatibility_status();
+		$messages = array(
+			'missing' => __( 'LatePoint core is not detected.', 'seatcanvas' ),
+			'supported' => __( 'LatePoint 5.7.11 detected. Source interfaces reviewed. Booking lifecycle still requires runtime verification.', 'seatcanvas' ),
+			'unverified' => __( 'A different LatePoint version is detected. Its booking interfaces have not been reviewed.', 'seatcanvas' ),
+		);
 		?>
 		<style>
 			.sc-setting-switch{display:inline-flex;align-items:center;gap:10px;font-weight:600}
@@ -50,6 +56,7 @@ final class Admin {
 		<label class="sc-setting-switch"><input type="checkbox" role="switch" name="seatcanvas_settings[latepoint_enabled]" value="1" <?php checked( ! empty( $options['latepoint_enabled'] ) ); ?> />
 			<span class="sc-setting-switch-track" aria-hidden="true"></span><?php esc_html_e( 'Enable LatePoint integration setup', 'seatcanvas' ); ?></label>
 		<p class="description"><?php esc_html_e( 'Shows the Seat Charts menu and link configuration when LatePoint is active. Booking enforcement remains unavailable until the LatePoint lifecycle adapter is verified.', 'seatcanvas' ); ?></p>
+		<p class="description"><?php echo esc_html( $messages[ $compatibility ] ); ?></p>
 		<p><a href="<?php echo esc_url( admin_url( 'admin.php?page=seatcanvas-latepoint' ) ); ?>"><?php esc_html_e( 'Manage LatePoint link drafts', 'seatcanvas' ); ?></a></p>
 		<?php
 	}
