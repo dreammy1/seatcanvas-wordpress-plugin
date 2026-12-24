@@ -2,8 +2,8 @@
 
 - Date: 2026-12-24
 - Branch: `feature/arena-reference-experience`
-- Source commit: Pending
-- Pull request: Pending update
+- Source commit: `78d941a870869efa2a54c6b4942cb2b6aae9f6b4` (camera implementation)
+- Pull request: [#25](https://github.com/dreammy1/seatcanvas-wordpress-plugin/pull/25)
 - Plugin version: 0.1.18
 - Environment: Local source review and JavaScript/PHP syntax checks. Staging currently has SeatCanvas 0.1.17; 0.1.18 has not yet been installed.
 
