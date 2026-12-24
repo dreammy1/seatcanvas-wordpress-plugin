@@ -29,6 +29,12 @@ Disabling setup hides its LatePoint menu and form links; it does not delete data
 - Prices are administrator configured integer minor units per category, with
   an optional explicit default. The hold snapshots each price and currency.
   Chart category prices are not exposed as authoritative public prices.
+- Administrative seat blocks use the same occurrence overlap rules as holds.
+  Blocks cannot replace an existing hold or confirmed reservation. Remove
+  blocks before changing or deleting the link.
+- Best available suggestions use contiguous seats in authored row order and
+  exclude blocked and reserved seats. A suggestion must be submitted to `hold`
+  to acquire inventory because availability can change.
 - Revalidate the hold against the server resolved occurrence before continuing.
   Only a verified provider outcome may call confirm. A booking-created hook
   alone is not proof of payment. Cancellation requires a verified reference.

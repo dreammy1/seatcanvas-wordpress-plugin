@@ -52,4 +52,22 @@ class SeatCanvas_Reservations_Test extends WP_UnitTestCase {
 		$this->assertWPError( SeatCanvas\Seat_Pricing::quote( array( 'currency' => 'USD', 'categories' => array() ),
 			array( 'objects' => array( array( 'id' => 'seat', 'type' => 'seat', 'category_id' => 'vip' ) ) ), array( 'seat' ) ) );
 	}
+	public function test_blocks_follow_service_overlap_and_do_not_replace_holds() {
+		list( $binding, $seat ) = $this->setup_binding( 'service' );
+		$slot = array( 'start_utc' => '2030-01-01 10:00:00', 'end_utc' => '2030-01-01 11:00:00' );
+		$overlap = array( 'start_utc' => '2030-01-01 10:30:00', 'end_utc' => '2030-01-01 11:30:00' );
+		$block = SeatCanvas\Reservation_Service::block_seat( $binding, $slot, $seat, 'Maintenance' );
+		$this->assertIsInt( $block );
+		$this->assertSame( array( $seat ), SeatCanvas\Reservation_Service::availability( $binding, $overlap ) );
+		$this->assertWPError( SeatCanvas\Reservation_Service::hold( $binding, $overlap, array( $seat ), 'random-owner-aaaaaaaa', 'request-key-aaaaaaaa' ) );
+		$this->assertTrue( SeatCanvas\Reservation_Service::unblock_seat( $binding, $block ) );
+		$this->assertIsArray( SeatCanvas\Reservation_Service::hold( $binding, $overlap, array( $seat ), 'random-owner-aaaaaaaa', 'request-key-aaaaaaaa' ) );
+		$this->assertWPError( SeatCanvas\Reservation_Service::block_seat( $binding, $slot, $seat, 'Maintenance' ) );
+	}
+	public function test_event_blocks_are_scoped_to_date() {
+		list( $binding, $seat ) = $this->setup_binding( 'event' );
+		$block = SeatCanvas\Reservation_Service::block_seat( $binding, array( 'date' => '2030-02-01' ), $seat, '' );
+		$this->assertIsInt( $block );
+		$this->assertSame( array(), SeatCanvas\Reservation_Service::availability( $binding, array( 'date' => '2030-02-02' ) ) );
+	}
 }
