@@ -2,6 +2,7 @@
 
 - Date 2026-12-24
 - Branch `feature/editor-precision-audit`
+- Draft PR [#31](https://github.com/dreammy1/seatcanvas-wordpress-plugin/pull/31)
 - Implementation commit `4d512cd383230b61b5125ed8f0349bfa54345173`
 - Task ID ED-PRECISION
 - Environment Windows, PHP 8.3, Node test runner, Chromium and WordPress Playground with PHP 8.3 and WordPress latest. Playground uses its local database. LatePoint was not installed or required.
