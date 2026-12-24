@@ -1,6 +1,6 @@
 
 import * as THREE from "./vendor/three.module.js";
-import { seatWorldPoint, sectionRiseAt, terraceRiseAt, rowSeatRotation } from "./seatcanvas-buyer-core.js?v=0.1.17";
+import { seatWorldPoint, sectionRiseAt, terraceRiseAt, rowSeatRotation } from "./seatcanvas-buyer-core.js?v=0.1.18";
 
 const SELECTED_COLOR = "#ffc247";
 const SEAT_DARK = "#343c4c";
@@ -794,7 +794,10 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     if (model.focalPoint && Number.isFinite(Number(model.focalPoint.x)) && Number.isFinite(Number(model.focalPoint.y))) {
       const focusX = (Number(model.focalPoint.x) - centerX) * scale;
       const focusZ = -(Number(model.focalPoint.y) - centerY) * scale;
-      rotation = Math.atan2(-(focusX - point.x), focusZ - point.z);
+      // The chair's local +Z axis is its back; local -Z is the viewing
+      // direction. Convert the world-space focal vector into that convention
+      // so chair fronts and the eye-level camera both face the venue focus.
+      rotation = Math.atan2(-(focusX - point.x), -(focusZ - point.z));
     }
     const seatWidth = clamp(seat.width * scale * 0.74, 0.32, 0.94);
     const seatDepth = clamp(seat.height * scale * 0.68, 0.28, 0.82);
@@ -1089,16 +1092,20 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     focusRing.visible = true;
     focusRing.position.copy(world.position).add(new THREE.Vector3(0, 0.1, 0));
 
-    const eye = world.position.clone().add(new THREE.Vector3(0, seatEyeHeight, 0));
+    // Seat pivots sit near the middle of the cushion. Move the camera slightly
+    // forward so it starts just clear of its own chair back and armrests.
+    const eye = world.position.clone()
+      .addScaledVector(world.forward, clamp(world.seatDepth * 0.48, 0.16, 0.38))
+      .add(new THREE.Vector3(0, seatEyeHeight, 0));
     if (!preserveLook) seatViewLookDistance = 20;
     const seatDirection = world.forward.clone();
     seatDirection.y = 0;
     if (seatDirection.lengthSq() < 0.0001) seatDirection.set(0, 0, -1);
     seatDirection.normalize();
 
-    // When a stage exists, bias the buyer's eye-level composition toward it.
-    // Keep a portion of the seat's authored forward vector so unusual layouts
-    // and side-facing seats retain their intended orientation.
+    // Aim at the chart focal point when available. This is the venue-authored
+    // sightline target (pitch/field/court), and using its full 3D direction
+    // keeps elevated seats looking down toward the playing surface.
     let viewDirection = seatDirection.clone();
     const stageTargets = (model.stageObjects || [])
       .filter((item) => item.type === "stage")
@@ -1112,26 +1119,36 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
           -(Number(geometry.y || 0) + depth / 2 - centerY) * scale
         );
       });
-    if (!preserveLook && stageTargets.length) {
+    if (!preserveLook && model.focalPoint &&
+        Number.isFinite(Number(model.focalPoint.x)) && Number.isFinite(Number(model.focalPoint.y))) {
+      const focus = new THREE.Vector3(
+        (Number(model.focalPoint.x) - centerX) * scale,
+        0,
+        -(Number(model.focalPoint.y) - centerY) * scale
+      );
+      const toFocus = focus.sub(eye);
+      if (toFocus.lengthSq() > 0.0001) {
+        seatViewLookDistance = clamp(toFocus.length(), 5, 42);
+        viewDirection = toFocus.normalize();
+      }
+    } else if (!preserveLook && stageTargets.length) {
       const stageTarget = stageTargets.reduce((nearest, candidate) =>
         candidate.distanceToSquared(eye) < nearest.distanceToSquared(eye) ? candidate : nearest
       );
       const stageDirection = stageTarget.clone().sub(eye);
-      stageDirection.y = 0.12;
       if (stageDirection.lengthSq() > 0.0001) {
+        seatViewLookDistance = clamp(stageDirection.length(), 5, 42);
         stageDirection.normalize();
-        viewDirection = seatDirection.multiplyScalar(0.42)
-          .add(stageDirection.multiplyScalar(0.58)).normalize();
+        viewDirection = stageDirection;
       }
     }
 
     if (!preserveLook) {
       yaw = Math.atan2(-viewDirection.x, -viewDirection.z);
-      pitch = 0;
+      pitch = clamp(Math.asin(clamp(viewDirection.y, -1, 1)), -Math.PI / 3, Math.PI / 3);
     }
     const lookDirection = new THREE.Vector3(-Math.sin(yaw), Math.sin(pitch), -Math.cos(yaw)).normalize();
     const look = eye.clone().add(lookDirection.multiplyScalar(seatViewLookDistance));
-    look.y = Math.max(eye.y + 0.65, look.y);
     const fromEye = camera.position.clone();
     const fromLook = target.clone();
     const duration = reducedMotion ? 1 : (preserveLook ? 300 : 350);
@@ -1159,7 +1176,9 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     if (!viewSeatId) return;
     const seat = seatWorld.get(viewSeatId);
     if (!seat) return;
-    const eye = seat.position.clone().add(new THREE.Vector3(0, seatEyeHeight, 0));
+    const eye = seat.position.clone()
+      .addScaledVector(seat.forward, clamp(seat.seatDepth * 0.48, 0.16, 0.38))
+      .add(new THREE.Vector3(0, seatEyeHeight, 0));
     const direction = new THREE.Vector3(-Math.sin(yaw), Math.sin(pitch), -Math.cos(yaw)).normalize();
     const look = eye.clone().add(direction.multiplyScalar(seatViewLookDistance));
     camera.position.copy(eye);

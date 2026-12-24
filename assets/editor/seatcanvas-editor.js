@@ -1131,7 +1131,7 @@ $('sc-studio-floors').textContent=snapshot.floors.length.toLocaleString();
 snapshot.categories=Array.isArray(snapshot.metadata?.categories)?snapshot.metadata.categories:[];
 try{
 const base=String(cfg.buyerAssetsUrl||'');if(!base)throw new Error('3D assets are unavailable.');
-const [core,renderer]=await Promise.all([import(base+'seatcanvas-buyer-core.js?v='+encodeURIComponent(cfg.buyerAssetsVersion||'0.1.17')),import(base+'seatcanvas-buyer-3d.js?v='+encodeURIComponent(cfg.buyerAssetsVersion||'0.1.17'))]);
+const [core,renderer]=await Promise.all([import(base+'seatcanvas-buyer-core.js?v='+encodeURIComponent(cfg.buyerAssetsVersion||'0.1.18')),import(base+'seatcanvas-buyer-3d.js?v='+encodeURIComponent(cfg.buyerAssetsVersion||'0.1.18'))]);
 if(!studioOpen||request!==studioRequest)return;
 studioViewer=renderer.createBuyer3DViewer($('sc-studio-canvas'),$('sc-studio-badges'),core.buildBuyerModel(snapshot),{onContextLost:()=>{closeStudioView();notice('3D became unavailable. Returned to 2D editing.',true)}});
 studioViewer.setFloor(S.floor||'');
@@ -1200,11 +1200,11 @@ async function openPreviewSeatView(id){
   const seat=previewModel?.seatById.get(id);
   if(!seat||!previewViewer)return;
   const base=String(cfg.buyerAssetsUrl||'');
-  const core=await import(base+'seatcanvas-buyer-core.js?v='+encodeURIComponent(cfg.buyerAssetsVersion||'0.1.17'));
+  const core=await import(base+'seatcanvas-buyer-core.js?v='+encodeURIComponent(cfg.buyerAssetsVersion||'0.1.18'));
   const media=core.resolveSeatPanorama(previewModel,seat);
   if(media){
     try{
-      const module=await import(base+'seatcanvas-panorama.js?v='+encodeURIComponent(cfg.buyerAssetsVersion||'0.1.17'));
+      const module=await import(base+'seatcanvas-panorama.js?v='+encodeURIComponent(cfg.buyerAssetsVersion||'0.1.18'));
       if(request!==previewPanoRequest)return;
       previewPanorama=module.createPanorama($('sc-preview-3d-panel'),media,()=>{closePreviewPanorama();previewViewer?.viewFromSeat(id)});
       $('sc-preview-status').textContent='Seat panorama';return;
@@ -1215,7 +1215,7 @@ async function openPreviewSeatView(id){
 async function ensurePreviewCard(){
   if(previewCard)return previewCard;
   const base=String(cfg.buyerAssetsUrl||'');
-  const module=await import(base+'seatcanvas-buyer-card.js?v='+encodeURIComponent(cfg.buyerAssetsVersion||'0.1.17'));
+  const module=await import(base+'seatcanvas-buyer-card.js?v='+encodeURIComponent(cfg.buyerAssetsVersion||'0.1.18'));
   if(!previewDocument||$('sc-preview-dialog').hidden)return null;
   if(previewCard)return previewCard;
   previewCard=module.mountDraftBuyerCard($('sc-preview-buyer-hud'),previewModel,{
@@ -1234,7 +1234,7 @@ async function renderAdminBuyerPreview2D(){
   $('sc-preview-status').textContent='Rendering buyer 2D map…';
   try{
     const base=String(cfg.buyerAssetsUrl||'');
-    const [core,buyer]=await Promise.all([import(base+'seatcanvas-buyer-core.js?v='+encodeURIComponent(cfg.buyerAssetsVersion||'0.1.17')),import(base+'seatcanvas-buyer.js?v='+encodeURIComponent(cfg.buyerAssetsVersion||'0.1.17'))]);
+    const [core,buyer]=await Promise.all([import(base+'seatcanvas-buyer-core.js?v='+encodeURIComponent(cfg.buyerAssetsVersion||'0.1.18')),import(base+'seatcanvas-buyer.js?v='+encodeURIComponent(cfg.buyerAssetsVersion||'0.1.18'))]);
     if($('sc-preview-dialog').hidden||previewMode!=='2d'||!previewDocument)return;
     previewModel=core.buildBuyerModel(previewDocument);
     await ensurePreviewCard();
@@ -1267,7 +1267,7 @@ async function switchAdminBuyerPreview(mode){
   $('sc-preview-status').textContent='Loading interactive 3D venue…';
   try{
     const base=String(cfg.buyerAssetsUrl||'');
-    const [core,renderer]=await Promise.all([import(base+'seatcanvas-buyer-core.js?v='+encodeURIComponent(cfg.buyerAssetsVersion||'0.1.17')),import(base+'seatcanvas-buyer-3d.js?v='+encodeURIComponent(cfg.buyerAssetsVersion||'0.1.17'))]);
+    const [core,renderer]=await Promise.all([import(base+'seatcanvas-buyer-core.js?v='+encodeURIComponent(cfg.buyerAssetsVersion||'0.1.18')),import(base+'seatcanvas-buyer-3d.js?v='+encodeURIComponent(cfg.buyerAssetsVersion||'0.1.18'))]);
     if($('sc-preview-dialog').hidden||previewMode!=='3d'||!previewDocument)return;
     previewModel=core.buildBuyerModel(previewDocument);await ensurePreviewCard();
     previewViewer=renderer.createBuyer3DViewer($('sc-preview-3d-canvas'),$('sc-preview-3d-badges'),previewModel,{
