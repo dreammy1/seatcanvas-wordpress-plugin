@@ -1,8 +1,8 @@
 # Standalone-first roadmap amendment
 
-For the proposed commercial SDK and hosted platform program, see
-[SeatCanvas platform and SDK development roadmap](seatcanvas-platform-roadmap.md).
-The proposal preserves standalone WordPress operation.
+For the focused SeatCanvas product plan, see
+[SeatCanvas core product development roadmap](seatcanvas-core-roadmap.md).
+The existing commercial platform owns subscriptions, billing and tenant management.
 
 > **2026-12-24 owner update:** LatePoint is now the first integration target.
 > The standalone editor and preview remain independent. The reservation
