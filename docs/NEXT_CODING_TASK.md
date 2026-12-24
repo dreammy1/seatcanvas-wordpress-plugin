@@ -13,9 +13,10 @@ enables setup and navigation only. No LatePoint booking step is active yet.
 
 ## Next work
 
-1. Obtain an authorized copy of LatePoint 5.7.11 core and its Events component
-   in an isolated WordPress staging environment. Verify hook argument shapes,
-   step ordering, AJAX field persistence and the actual payment/order lifecycle.
+1. The owner supplied LatePoint 5.7.11 core with Events. Source findings are
+   recorded in [the source review](latepoint-5.7.11-source-review.md). Verify
+   AJAX field persistence and the payment and order lifecycle in an isolated
+   WordPress installation using the authorized package.
 2. Implement the version guarded service and event step, server side session
    ownership, availability endpoint, hold validation on every subsequent step,
    and attendee/ticket quantity synchronization. Fail closed on a linked target.

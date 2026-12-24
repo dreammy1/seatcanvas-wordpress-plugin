@@ -6,7 +6,9 @@ SeatCanvas owns charts, links, reservation records and price configuration.
 LatePoint is the first adapter target. The Settings → Integrations switch
 enables the LatePoint admin menu and link setup. Saved links are **drafts**:
 the booking step, payment correlation and automatic confirmation are not active.
-The adapter must pass the 5.7.11 core and Events lifecycle spike before activation.
+The supplied 5.7.11 core and Events source has been reviewed. See
+[the source review](latepoint-5.7.11-source-review.md). Runtime lifecycle tests
+and adapter implementation remain necessary before activation.
 Disabling setup hides its LatePoint menu and form links; it does not delete data.
 
 ## Reservation contract
@@ -46,6 +48,6 @@ Keep provider references in SeatCanvas storage and avoid writing provider
 tables. Record unresolved outcomes for reconciliation rather than releasing
 or confirming seats on an ambiguous event.
 
-The local latepoint-seat-charts.zip is a separate reference add-on, not the
-LatePoint core distribution. Its code is not included in SeatCanvas. A supported
-version must be established with the authorized core package and real tests.
+The local latepoint-seat-charts.zip is a separate reference add-on. The owner
+supplied the core package for source review. Provider code is not included in
+SeatCanvas. Runtime compatibility requires testing with the installed core.
