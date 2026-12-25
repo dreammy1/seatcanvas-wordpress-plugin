@@ -6,7 +6,9 @@ SeatCanvas owns charts, links, reservation records and price configuration.
 LatePoint is the first adapter target. The Settings → Integrations switch
 enables the LatePoint admin menu and link setup. Saved links are **drafts**:
 the booking step, payment correlation and automatic confirmation are not active.
-The adapter must pass the 5.7.11 core and Events lifecycle spike before activation.
+The supplied 5.7.11 core and Events source has been reviewed. See
+[the source review](latepoint-5.7.11-source-review.md). Runtime lifecycle tests
+and adapter implementation remain necessary before activation.
 Disabling setup hides its LatePoint menu and form links; it does not delete data.
 
 ## Reservation contract
@@ -27,6 +29,12 @@ Disabling setup hides its LatePoint menu and form links; it does not delete data
 - Prices are administrator configured integer minor units per category, with
   an optional explicit default. The hold snapshots each price and currency.
   Chart category prices are not exposed as authoritative public prices.
+- Administrative seat blocks use the same occurrence overlap rules as holds.
+  Blocks cannot replace an existing hold or confirmed reservation. Remove
+  blocks before changing or deleting the link.
+- Best available suggestions use contiguous seats in authored row order and
+  exclude blocked and reserved seats. A suggestion must be submitted to `hold`
+  to acquire inventory because availability can change.
 - Revalidate the hold against the server resolved occurrence before continuing.
   Only a verified provider outcome may call confirm. A booking-created hook
   alone is not proof of payment. Cancellation requires a verified reference.
@@ -46,6 +54,6 @@ Keep provider references in SeatCanvas storage and avoid writing provider
 tables. Record unresolved outcomes for reconciliation rather than releasing
 or confirming seats on an ambiguous event.
 
-The local latepoint-seat-charts.zip is a separate reference add-on, not the
-LatePoint core distribution. Its code is not included in SeatCanvas. A supported
-version must be established with the authorized core package and real tests.
+The local latepoint-seat-charts.zip is a separate reference add-on. The owner
+supplied the core package for source review. Provider code is not included in
+SeatCanvas. Runtime compatibility requires testing with the installed core.

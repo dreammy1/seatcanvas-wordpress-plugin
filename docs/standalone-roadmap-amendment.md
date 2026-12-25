@@ -1,5 +1,9 @@
 # Standalone-first roadmap amendment
 
+For the focused SeatCanvas product plan, see
+[SeatCanvas core product development roadmap](seatcanvas-core-roadmap.md).
+The existing commercial platform owns subscriptions, billing and tenant management.
+
 > **2026-12-24 owner update:** LatePoint is now the first integration target.
 > The standalone editor and preview remain independent. The reservation
 > contract, link setup and import work can proceed before the remaining
