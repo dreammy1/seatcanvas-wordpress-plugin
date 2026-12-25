@@ -19,6 +19,7 @@ final class Editor_Admin {
 		wp_enqueue_media();
 		wp_enqueue_style( 'seatcanvas-buyer-preview', SEATCANVAS_URL . 'assets/buyer/seatcanvas-buyer.css', array(), SEATCANVAS_VERSION );
 		wp_enqueue_style( 'seatcanvas-editor', SEATCANVAS_URL . 'assets/editor/seatcanvas-editor.css', array(), SEATCANVAS_VERSION );
+		wp_enqueue_style( 'seatcanvas-brand', SEATCANVAS_URL . 'assets/admin/seatcanvas-brand.css', array( 'seatcanvas-editor' ), SEATCANVAS_VERSION );
 		wp_enqueue_script( 'seatcanvas-geometry', SEATCANVAS_URL . 'assets/editor/seatcanvas-geometry.js', array(), SEATCANVAS_VERSION, true );
 		wp_enqueue_script( 'seatcanvas-interaction', SEATCANVAS_URL . 'assets/editor/seatcanvas-interaction.js', array(), SEATCANVAS_VERSION, true );
 		wp_enqueue_script( 'seatcanvas-structure', SEATCANVAS_URL . 'assets/editor/seatcanvas-structure.js', array(), SEATCANVAS_VERSION, true );
@@ -57,7 +58,7 @@ final class Editor_Admin {
 				<header class="sc-topbar">
 					<div class="sc-topbar-start">
 						<button type="button" class="sc-icon-button" id="sc-toggle-rail" aria-pressed="false" aria-controls="sc-leftbar" title="<?php esc_attr_e( 'Show or hide the tools panel', 'seatcanvas' ); ?>"><span class="sc-glyph" aria-hidden="true">☰</span><span class="screen-reader-text"><?php esc_html_e( 'Toggle tools panel', 'seatcanvas' ); ?></span></button>
-						<div class="sc-brand"><span class="sc-brand-mark" aria-hidden="true">S</span><span class="sc-separator" aria-hidden="true">/</span><input id="sc-chart-title" type="text" maxlength="190" value="" aria-label="<?php esc_attr_e( 'Chart title', 'seatcanvas' ); ?>" placeholder="<?php esc_attr_e( 'Untitled venue', 'seatcanvas' ); ?>" /></div>
+						<div class="sc-brand"><img class="sc-brand-logo" src="<?php echo esc_url( SEATCANVAS_URL . 'assets/admin/seatcanvas-brand-mark.png' ); ?>" alt="<?php esc_attr_e( 'SeatCanvas', 'seatcanvas' ); ?>" width="34" height="34" /><span class="sc-separator" aria-hidden="true">/</span><input id="sc-chart-title" type="text" maxlength="190" value="" aria-label="<?php esc_attr_e( 'Chart title', 'seatcanvas' ); ?>" placeholder="<?php esc_attr_e( 'Untitled venue', 'seatcanvas' ); ?>" /></div>
 					</div>
 					<button type="button" class="sc-command-launch" id="sc-top-search" aria-keyshortcuts="Control+K" aria-label="<?php esc_attr_e( 'Find or run an action', 'seatcanvas' ); ?>"><span class="sc-glyph" aria-hidden="true">⌕</span><span class="sc-command-launch-text"><?php esc_html_e( 'Find or do anything…', 'seatcanvas' ); ?></span><kbd>Ctrl K</kbd></button>
 					<div class="sc-top-actions">

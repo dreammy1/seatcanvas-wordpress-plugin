@@ -6,6 +6,7 @@ final class Admin {
 		add_action( 'admin_menu', array( $this, 'register_menu' ) );
 		add_action( 'admin_init', array( $this, 'register_settings' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_styles' ) );
+		add_action( 'admin_footer', array( $this, 'render_brand_footer' ) );
 		add_action( 'admin_post_seatcanvas_create_chart', array( $this, 'handle_create_chart' ) );
 		add_action( 'admin_post_seatcanvas_reassign', array( $this, 'handle_reassign' ) );
 		add_action( 'admin_post_seatcanvas_reschedule', array( $this, 'handle_reschedule' ) );
@@ -15,6 +16,7 @@ final class Admin {
 		$page = isset( $_GET['page'] ) && is_string( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
 		if ( ! in_array( $page, array( 'seatcanvas', 'seatcanvas-settings', 'seatcanvas-reservations', 'seatcanvas-latepoint', 'seatcanvas-latepoint-reservations' ), true ) ) { return; }
 		wp_enqueue_style( 'seatcanvas-admin', SEATCANVAS_URL . 'assets/admin/seatcanvas-admin.css', array(), SEATCANVAS_VERSION );
+		wp_enqueue_style( 'seatcanvas-brand', SEATCANVAS_URL . 'assets/admin/seatcanvas-brand.css', array( 'seatcanvas-admin' ), SEATCANVAS_VERSION );
 		if ( 'seatcanvas-latepoint' === $page ) {
 			wp_enqueue_script( 'seatcanvas-latepoint-setup', SEATCANVAS_URL . 'assets/admin/latepoint-setup.js', array(), SEATCANVAS_VERSION, true );
 			wp_localize_script( 'seatcanvas-latepoint-setup', 'scLatePointLabels', array(
@@ -30,13 +32,23 @@ final class Admin {
 		return 'manage_seatcanvas';
 	}
 	public function register_menu() {
-		add_menu_page( __( 'SeatCanvas', 'seatcanvas' ), __( 'SeatCanvas', 'seatcanvas' ), 'manage_seatcanvas', 'seatcanvas', array( $this, 'render_dashboard' ), 'dashicons-layout', 58 );
+		add_menu_page( __( 'SeatCanvas', 'seatcanvas' ), __( 'SeatCanvas', 'seatcanvas' ), 'manage_seatcanvas', 'seatcanvas', array( $this, 'render_dashboard' ), SEATCANVAS_URL . 'assets/admin/seatcanvas-brand-mark.png', 58 );
 		add_submenu_page( 'seatcanvas', __( 'Settings', 'seatcanvas' ), __( 'Settings', 'seatcanvas' ), 'manage_seatcanvas', 'seatcanvas-settings', array( $this, 'render_settings' ) );
 		add_submenu_page( 'seatcanvas', __( 'Reservations', 'seatcanvas' ), __( 'Reservations', 'seatcanvas' ), 'manage_seatcanvas', 'seatcanvas-reservations', array( $this, 'render_reservations' ) );
 		if ( LatePoint_Bridge::enabled() ) {
 			add_submenu_page( 'seatcanvas', __( 'LatePoint link setup', 'seatcanvas' ), __( 'LatePoint link setup', 'seatcanvas' ), 'manage_seatcanvas', 'seatcanvas-latepoint', array( 'SeatCanvas\LatePoint_Bridge', 'render_links' ) );
 			add_submenu_page( 'seatcanvas', __( 'LatePoint reservations', 'seatcanvas' ), __( 'LatePoint reservations', 'seatcanvas' ), 'manage_seatcanvas', 'seatcanvas-latepoint-reservations', array( $this, 'render_latepoint_reservations' ) );
 		}
+	}
+	public function render_brand_footer() {
+		$page = isset( $_GET['page'] ) && is_string( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+		if ( ! in_array( $page, array( 'seatcanvas', 'seatcanvas-settings', 'seatcanvas-reservations', 'seatcanvas-latepoint', 'seatcanvas-latepoint-reservations', 'seatcanvas-editor' ), true ) || ( ! current_user_can( 'manage_seatcanvas' ) && ! current_user_can( 'edit_seatcanvas_charts' ) ) ) { return; }
+		?>
+		<div class="sc-brand-footer" role="contentinfo">
+			<img src="<?php echo esc_url( SEATCANVAS_URL . 'assets/admin/seatcanvas-brand-mark.png' ); ?>" alt="" width="25" height="25" />
+			<span><strong><?php esc_html_e( 'SeatCanvas Studio', 'seatcanvas' ); ?></strong> · <?php echo esc_html( sprintf( __( '© %s SeatCanvas', 'seatcanvas' ), wp_date( 'Y' ) ) ); ?></span>
+		</div>
+		<?php
 	}
 	public function handle_reassign() {
 		if ( ! current_user_can( 'manage_seatcanvas' ) ) { wp_die( esc_html__( 'Permission denied.', 'seatcanvas' ), '', array( 'response' => 403 ) ); }
