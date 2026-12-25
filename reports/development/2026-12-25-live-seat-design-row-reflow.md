@@ -1,7 +1,7 @@
 # Development report: Live 3D seat designs and row reflow
 
 - Date: 2026-12-25
-- Branch / commit / pull request: `fix/live-3d-seat-design-and-row-reflow` (commit to be recorded after implementation)
+- Branch / commit / pull request: `fix/live-3d-seat-design-and-row-reflow` (implementation commit `1f4abe6`; this report is recorded in the follow-up documentation commit)
 - Task ID: Live seat design preview and inherited inspector settings
 - Environment: SeatCanvas WordPress plugin 0.1.29; JavaScript unit tests on Node.js 24.19.0; PHP 8.3.33 CLI. No staging browser session used.
 
@@ -35,8 +35,7 @@
 | `node --check assets/editor/seatcanvas-editor.js` | Pass | Syntax only. |
 | `node --check assets/editor/seatcanvas-categories.js` | Pass | Syntax only. |
 | `npm.cmd run test:unit` | Pass | 110 passed, 0 failed. |
-| `php -l includes/class-seatcanvas-editor-admin.php` | Pass | No syntax errors. |
-| `php -l seatcanvas.php` | Pass | No syntax errors. |
+| `php -l` on all `includes/*.php` and `seatcanvas.php` | Pass | All plugin PHP files reported no syntax errors. |
 | `npm.cmd run test:e2e -- --grep "WordPress editor supports section movement"` | Blocked | Playground reported ready at localhost, but the test did not begin/output within the available run and was interrupted. |
 
 ## Known gaps and risks
