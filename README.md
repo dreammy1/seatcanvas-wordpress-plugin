@@ -1,6 +1,6 @@
 # SeatCanvas — WordPress Seat Chart Builder
 
-![SeatCanvas premium 3D logo mark](assets/seatcanvas-logo-mark-3d.png)
+![SeatCanvas 3D brand mark](assets/admin/seatcanvas-brand-mark.png)
 
 SeatCanvas is a standalone-first WordPress plugin for creating reusable seating charts and delivering accessible buyer-facing 2D/3D seat previews and selection. The editor, chart lifecycle, buyer preview and SeatCanvas-owned inventory must work without any booking plugin. LatePoint integration is deferred to the final project phase.
 
@@ -48,10 +48,7 @@ The editor and buyer renderers share the versioned chart contract in [canonical 
 
 ## Brand assets
 
-- `assets/seatcanvas-logo-mark-3d.png` — primary transparent 3D symbol.
-- `assets/seatcanvas-logo-mark-compact.png` — compact transparent app/icon variant.
-
-Both are symbol marks without generated lettering. Render the exact `SeatCanvas` wordmark as normal text.
+- `assets/admin/seatcanvas-brand-mark.png` — optimized 192px admin symbol used in the WordPress menu, admin headers, editor loading state and product footer. The full-size source PNG files were removed from the distributable plugin to keep the installer lean. Render the `SeatCanvas` wordmark as normal text.
 
 ## Working agreement
 
