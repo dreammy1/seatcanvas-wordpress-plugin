@@ -10,6 +10,12 @@ use WP_REST_Response;
 defined( 'ABSPATH' ) || exit;
 final class REST_Controller {
 	public function register_routes() {
+		register_rest_route( 'seatcanvas/v1', '/imports/venue/preview', array(
+			'methods' => 'POST', 'callback' => array( $this, 'preview_venue_import' ), 'permission_callback' => array( $this, 'can_edit_charts' ),
+		) );
+		register_rest_route( 'seatcanvas/v1', '/imports/venue/commit', array(
+			'methods' => 'POST', 'callback' => array( $this, 'commit_venue_import' ), 'permission_callback' => array( $this, 'can_edit_charts' ),
+		) );
 		register_rest_route( 'seatcanvas/v1', '/public/charts/(?P<id>\\d+)', array(
 			'methods' => 'GET', 'callback' => array( $this, 'get_public_chart' ),
 			'permission_callback' => '__return_true',
@@ -22,6 +28,10 @@ final class REST_Controller {
 				'source' => array( 'required' => true, 'type' => 'object' ),
 				'floor_mapping' => array( 'required' => false, 'type' => 'object' ),
 			),
+		) );
+		register_rest_route( 'seatcanvas/v1', '/template-library', array(
+			array( 'methods' => 'GET', 'callback' => array( $this, 'get_template_library' ), 'permission_callback' => array( $this, 'can_edit_charts' ) ),
+			array( 'methods' => 'POST', 'callback' => array( $this, 'save_template_library' ), 'permission_callback' => array( $this, 'can_edit_charts' ) ),
 		) );
 		register_rest_route( 'seatcanvas/v1', '/charts', array(
 			array( 'methods' => 'GET', 'callback' => array( $this, 'list_charts' ), 'permission_callback' => array( $this, 'can_edit_charts' ) ),
@@ -59,6 +69,78 @@ final class REST_Controller {
 			'args' => array( 'id' => array( 'required' => true, 'sanitize_callback' => 'absint' ), 'title' => array( 'required' => false, 'type' => 'string', 'sanitize_callback' => 'sanitize_text_field' ) ),
 		) );
 	}
+	private function venue_import_request( WP_REST_Request $request ) {
+		$source = $request->get_param( 'source' );
+		$mapping = $request->get_param( 'floor_mapping' );
+		$approximate = true === $request->get_param( 'approximate_curves' );
+		$omit_decor = true === $request->get_param( 'omit_decor' );
+		if ( ! is_array( $mapping ) ) { $mapping = array(); }
+		$payload = wp_json_encode( array( get_current_user_id(), $source, $mapping, $approximate, $omit_decor ) );
+		if ( false === $payload || strlen( $payload ) > Venue_Import::MAX_SOURCE_BYTES + 65536 ) {
+			return new WP_Error( 'seatcanvas_import_too_large', __( 'Import exceeds the supported size.', 'seatcanvas' ), array( 'status' => 400 ) );
+		}
+		return array( $source, $mapping, $approximate, hash_hmac( 'sha256', $payload, wp_salt( 'nonce' ) ), $omit_decor );
+	}
+	public function preview_venue_import( WP_REST_Request $request ) {
+		$args = $this->venue_import_request( $request );
+		if ( is_wp_error( $args ) ) { return $args; }
+		list( $source, $mapping, $approximate, $signature, $omit_decor ) = $args;
+		$result = Venue_Import::prepare( $source, $mapping, $approximate, $omit_decor );
+		if ( is_wp_error( $result ) ) { return $result; }
+		return rest_ensure_response( array( 'report' => $result['report'], 'preview_signature' => $signature ) );
+	}
+	public function commit_venue_import( WP_REST_Request $request ) {
+		$args = $this->venue_import_request( $request );
+		if ( is_wp_error( $args ) ) { return $args; }
+		list( $source, $mapping, $approximate, $signature, $omit_decor ) = $args;
+		$provided = $request->get_param( 'preview_signature' );
+		if ( ! is_string( $provided ) || ! hash_equals( $signature, $provided ) ) {
+			return new WP_Error( 'seatcanvas_preview_required', __( 'Preview these exact import settings before creating a chart.', 'seatcanvas' ), array( 'status' => 409 ) );
+		}
+		$result = Venue_Import::prepare( $source, $mapping, $approximate, $omit_decor );
+		if ( is_wp_error( $result ) ) { return $result; }
+		$title = sanitize_text_field( (string) $request->get_param( 'title' ) );
+		$id = Chart_Repository::create_draft( $title ?: 'Imported venue', $result['document'], get_current_user_id() );
+		return is_wp_error( $id ) ? $id : new WP_REST_Response( array( 'id' => $id, 'report' => $result['report'] ), 201 );
+	}
+	public function get_template_library() {
+		return rest_ensure_response( array( 'templates' => array_values( (array) get_option( 'seatcanvas_template_library', array() ) ) ) );
+	}
+
+	public function save_template_library( WP_REST_Request $request ) {
+		$library = $request->get_param( 'templates' );
+		if ( ! is_array( $library ) || count( $library ) > 100 ) {
+			return new WP_Error( 'seatcanvas_invalid_library', __( 'A library can contain at most 100 templates.', 'seatcanvas' ), array( 'status' => 400 ) );
+		}
+		$stored = (array) get_option( 'seatcanvas_template_library', array() );
+		foreach ( $library as $template ) {
+			if ( ! is_array( $template ) || empty( $template['id'] ) || ! is_string( $template['id'] ) || ! preg_match( '/^[-a-zA-Z0-9_]{1,80}$/', $template['id'] ) ||
+				empty( $template['name'] ) || ! is_string( $template['name'] ) || strlen( $template['name'] ) > 100 ||
+				empty( $template['category'] ) || ! is_string( $template['category'] ) || strlen( $template['category'] ) > 80 ||
+				empty( $template['document'] ) || ! is_array( $template['document'] ) ) {
+				return new WP_Error( 'seatcanvas_invalid_library', __( 'A template has invalid details.', 'seatcanvas' ), array( 'status' => 400 ) );
+			}
+			$name = sanitize_text_field( $template['name'] );
+			$document = Chart_Validator::validate( $template['document'], $name );
+			if ( is_wp_error( $document ) ) { return $document; }
+			if ( empty( $document['floors'] ) || empty( $document['zones'] ) || count( $document['objects'] ) > 2500 ) {
+				return new WP_Error( 'seatcanvas_invalid_library', __( 'Each template needs a floor and zone and may contain up to 2,500 objects.', 'seatcanvas' ), array( 'status' => 400 ) );
+			}
+			$stored[ $template['id'] ] = array(
+				'id' => $template['id'], 'name' => $name,
+				'category' => sanitize_text_field( $template['category'] ),
+				'description' => isset( $template['description'] ) && is_string( $template['description'] ) ? substr( sanitize_text_field( $template['description'] ), 0, 250 ) : '',
+				'document' => $document,
+			);
+		}
+		$encoded = wp_json_encode( $stored );
+		if ( count( $stored ) > 100 || false === $encoded || strlen( $encoded ) > 8388608 ) {
+			return new WP_Error( 'seatcanvas_library_too_large', __( 'The shared library exceeds 100 templates or 8 MB.', 'seatcanvas' ), array( 'status' => 400 ) );
+		}
+		update_option( 'seatcanvas_template_library', $stored, false );
+		return rest_ensure_response( array( 'templates' => array_values( $stored ) ) );
+	}
+
 	public function preview_hockey_arena_import( WP_REST_Request $request ) {
 		$source = $request->get_param( 'source' );
 		$floor_mapping = $request->get_param( 'floor_mapping' );
@@ -91,8 +173,8 @@ final class REST_Controller {
 		$published = $chart->current_published_revision_id ? Chart_Repository::get_revision( $chart->current_published_revision_id ) : null;
 		return rest_ensure_response( array(
 			'chart' => $chart,
-			'draft' => $draft ? array( 'revision_id' => (int) $draft->id, 'revision_number' => (int) $draft->revision_number, 'document' => json_decode( $draft->document, true ) ) : null,
-			'published' => $published ? array( 'revision_id' => (int) $published->id, 'revision_number' => (int) $published->revision_number, 'document' => json_decode( $published->document, true ) ) : null,
+			'draft' => $draft ? array( 'revision_id' => (int) $draft->id, 'revision_number' => (int) $draft->revision_number, 'document' => Chart_Repository::document_for_json( json_decode( $draft->document, true ) ) ) : null,
+			'published' => $published ? array( 'revision_id' => (int) $published->id, 'revision_number' => (int) $published->revision_number, 'document' => Chart_Repository::document_for_json( json_decode( $published->document, true ) ) ) : null,
 		) );
 	}
 	public function save_draft( WP_REST_Request $request ) {
@@ -192,6 +274,9 @@ final class REST_Controller {
 			}
 		}
 		$metadata = isset( $document['metadata'] ) && is_array( $document['metadata'] ) ? $document['metadata'] : array();
+		if ( isset( $metadata['buyer3DTemplate'] ) && is_string( $metadata['buyer3DTemplate'] ) && in_array( $metadata['buyer3DTemplate'], array( 'arena-bowl' ), true ) ) {
+			$output['metadata']['buyer3DTemplate'] = $metadata['buyer3DTemplate'];
+		}
 		if ( isset( $metadata['categories'] ) && is_array( $metadata['categories'] ) ) {
 			$output['categories'] = array();
 			foreach ( $metadata['categories'] as $category ) {
@@ -228,6 +313,18 @@ final class REST_Controller {
 					'type' => sanitize_key( $item['type'] ),
 					'geometry' => isset( $item['geometry'] ) && is_array( $item['geometry'] ) ? $this->buyer_safe_geometry( $item['geometry'] ) : array(),
 				);
+				if ( isset( $item['style'] ) && is_array( $item['style'] ) ) {
+					$style = array();
+					foreach ( array( 'fill', 'stroke' ) as $field ) {
+						if ( isset( $item['style'][ $field ] ) && is_string( $item['style'][ $field ] ) && preg_match( '/^#[0-9a-fA-F]{6}$/', $item['style'][ $field ] ) ) {
+							$style[ $field ] = $item['style'][ $field ];
+						}
+					}
+					if ( isset( $item['style']['heightM'] ) && is_numeric( $item['style']['heightM'] ) && (float) $item['style']['heightM'] >= 0.02 && (float) $item['style']['heightM'] <= 20 ) {
+						$style['heightM'] = (float) $item['style']['heightM'];
+					}
+					if ( $style ) { $record['style'] = $style; }
+				}
 				foreach ( array( 'floor_id', 'zone_id', 'section_id', 'row_id', 'category_id', 'label', 'seat_number', 'wayfinding_type' ) as $field ) {
 					if ( isset( $item[ $field ] ) && is_scalar( $item[ $field ] ) ) {
 						$record[ $field ] = 'wayfinding_type' === $field ? sanitize_key( $item[ $field ] ) : sanitize_text_field( (string) $item[ $field ] );
@@ -242,6 +339,26 @@ final class REST_Controller {
 					$record['seat_ids'] = array_values( array_map( 'sanitize_text_field', $item['seat_ids'] ) );
 				}
 				$output['objects'][] = $record;
+			}
+		}
+		// Resolve selected Media Library panoramas for the published chart.
+		if ( isset( $metadata['panoramas'] ) && is_array( $metadata['panoramas'] ) ) {
+			$output['metadata']['buyerPanoramas'] = array();
+			foreach ( $metadata['panoramas'] as $panorama ) {
+				if ( ! is_array( $panorama ) || ! isset( $panorama['scope'], $panorama['id'], $panorama['attachmentId'] ) ||
+					! in_array( $panorama['scope'], array( 'venue', 'floor', 'section', 'row', 'seat' ), true ) ) {
+					continue;
+				}
+				$attachment = absint( $panorama['attachmentId'] );
+				$full = wp_get_attachment_image_url( $attachment, 'full' );
+				$preview = wp_get_attachment_image_url( $attachment, 'medium_large' );
+				if ( ! $full ) { continue; }
+				$output['metadata']['buyerPanoramas'][] = array(
+					'scope' => $panorama['scope'],
+					'id' => sanitize_text_field( (string) $panorama['id'] ),
+					'previewUrl' => esc_url_raw( $preview ? $preview : $full ),
+					'viewFromSeatUrl' => esc_url_raw( $full ),
+				);
 			}
 		}
 		$extensions = isset( $document['pluginExtensions'] ) && is_array( $document['pluginExtensions'] ) ? $document['pluginExtensions'] : array();

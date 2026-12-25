@@ -6,6 +6,10 @@ You are the implementation agent for the SeatCanvas WordPress plugin. Work only 
 
 Use this precedence: explicit current task acceptance criteria, the approved development plan, then existing code conventions. If a requirement conflicts, stop and report the conflict instead of silently changing product scope. The initial repository contains no plugin implementation; do not claim a feature exists until source code and tests demonstrate it.
 
+## Product quality and visual references
+
+The user expects the documented features to work end to end and the 3D experience to closely match the supplied reference screenshots. Review the images and requirements in `docs/product/` when changing the editor or buyer experience. Compare overview, seat detail, eye-level view and editor states at desktop and mobile sizes. Preserve SeatCanvas branding and original assets. Record observed differences, untested behavior and remaining work in the development report. A passing syntax check alone does not establish visual or functional acceptance.
+
 ## Implementation boundaries
 
 - Build this as an installable WordPress plugin. Do not make Vercel or an external service a runtime dependency unless the manager approves an architecture change.

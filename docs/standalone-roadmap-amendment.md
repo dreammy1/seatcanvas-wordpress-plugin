@@ -1,5 +1,16 @@
 # Standalone-first roadmap amendment
 
+For the focused SeatCanvas product plan, see
+[SeatCanvas core product development roadmap](seatcanvas-core-roadmap.md).
+The existing commercial platform owns subscriptions, billing and tenant management.
+
+> **2026-12-24 owner update:** LatePoint is now the first integration target.
+> The standalone editor and preview remain independent. The reservation
+> contract, link setup and import work can proceed before the remaining
+> standalone release gates. See [LatePoint integration](latepoint-integration.md)
+> and [the current task](NEXT_CODING_TASK.md). The historical phases below
+> describe the earlier sequencing.
+
 **Approved product direction:** SeatCanvas is developed and released as a fully standalone WordPress plugin first. LatePoint integration is postponed to the final phase. LatePoint is not a dependency, activation requirement, blocker, or acceptance criterion for standalone development.
 
 ## Authoritative detailed specifications

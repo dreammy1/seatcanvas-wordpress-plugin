@@ -1,0 +1,67 @@
+/* SeatCanvas administration surfaces. Keep every rule inside the plugin page. */
+#wpbody-content .sc-admin {
+  --sc-ink:#19283c; --sc-muted:#51647b; --sc-line:#dce4ee; --sc-accent:#4259d6;
+  --sc-surface:#fff; --sc-soft:#f3f6fc; --sc-radius:14px;
+  box-sizing:border-box; max-width:1440px; margin:20px 20px 32px 0; padding:clamp(16px,3vw,36px);
+  color:var(--sc-ink); background:linear-gradient(160deg,#f1f4ff 0,#f7f9fc 260px,#f7f9fc 100%);
+  border:1px solid var(--sc-line); border-radius:20px; box-shadow:0 10px 35px #243c6310;
+  font-size:14px; line-height:1.55; overflow-wrap:anywhere;
+}
+.sc-admin *, .sc-admin *::before, .sc-admin *::after { box-sizing:border-box; }
+.sc-admin h1 { padding:0; margin:0 0 12px; color:var(--sc-ink); font-size:clamp(25px,3vw,38px); font-weight:700; letter-spacing:-.045em; line-height:1.16; }
+.sc-admin h2 { margin:26px 0 12px; color:var(--sc-ink); font-size:clamp(18px,2vw,23px); font-weight:650; letter-spacing:-.025em; line-height:1.3; }
+.sc-admin p { font-size:14px; line-height:1.55; }
+.sc-admin .sc-admin-intro, .sc-admin .description { color:var(--sc-muted); }
+.sc-admin .sc-admin-intro { margin:0 0 22px; }
+.sc-admin > form, .sc-admin > section, .sc-admin .form-table, .sc-admin .widefat {
+  background:var(--sc-surface); border:1px solid var(--sc-line); border-radius:var(--sc-radius);
+  box-shadow:0 3px 12px #263b5b0a;
+}
+.sc-admin > form, .sc-admin > section { padding:clamp(14px,2vw,24px); margin:12px 0; }
+.sc-admin .form-table { width:100%; border-collapse:separate; border-spacing:0; overflow:hidden; margin:8px 0 18px; }
+.sc-admin .form-table th, .sc-admin .form-table td { padding:16px; vertical-align:top; color:var(--sc-ink); }
+.sc-admin .form-table th { width:210px; font-weight:600; }
+.sc-admin .form-table tr + tr th, .sc-admin .form-table tr + tr td { border-top:1px solid var(--sc-line); }
+.sc-admin .widefat { width:100%; border-collapse:separate; border-spacing:0; overflow:hidden; }
+.sc-admin .widefat th, .sc-admin .widefat td { padding:13px 16px; color:var(--sc-ink); }
+.sc-admin .widefat thead th { background:var(--sc-soft); font-weight:650; }
+.sc-admin .widefat tr:last-child td { border-bottom:0; }
+.sc-admin input:not([type=checkbox]):not([type=hidden]):not([type=submit]), .sc-admin select, .sc-admin textarea {
+  max-width:100%; min-height:40px; padding:8px 11px; border:1px solid #b8c6d8; border-radius:8px;
+  color:var(--sc-ink); background:#fff; font-size:14px; box-shadow:0 1px 2px #243c6308;
+}
+.sc-admin textarea { width:min(100%,560px); line-height:1.5; }
+.sc-admin .button, .sc-admin .button-primary {
+  min-height:38px; padding:0 15px; border-radius:8px; font-weight:600; line-height:36px;
+  border-color:#b8c6d8; box-shadow:0 2px 4px #263b5b12;
+}
+.sc-admin .button-primary { background:var(--sc-accent); border-color:var(--sc-accent); color:#fff; }
+.sc-admin .button-primary:hover, .sc-admin .button-primary:focus { background:#3448bb; border-color:#3448bb; color:#fff; }
+.sc-admin :is(a,button,input,select,textarea):focus-visible { outline:2px solid var(--sc-accent); outline-offset:3px; }
+.sc-admin .notice { border-radius:8px; margin:12px 0; }
+.sc-admin .submit { margin:12px 0 0; padding:0; }
+.sc-admin section h2:first-child { margin-top:0; }
+.sc-admin .sc-setting-switch { min-height:40px; cursor:pointer; }
+@media (max-width:782px) {
+  #wpbody-content .sc-admin { margin:12px 12px 24px 0; padding:16px; border-radius:14px; }
+  .sc-admin .form-table, .sc-admin .form-table tbody, .sc-admin .form-table tr,
+  .sc-admin .form-table th, .sc-admin .form-table td { display:block; width:100%; }
+  .sc-admin .form-table th { padding:14px 14px 4px; }
+  .sc-admin .form-table td { padding:4px 14px 14px; }
+  .sc-admin .form-table tr + tr td { border-top:0; }
+  .sc-admin .widefat, .sc-admin .widefat tbody, .sc-admin .widefat tr, .sc-admin .widefat td { display:block; width:100%; }
+  .sc-admin .widefat thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .sc-admin .widefat tr { padding:10px 12px; border-bottom:1px solid var(--sc-line); }
+  .sc-admin .widefat td { padding:4px 0; border:0; }
+  .sc-admin .widefat td[data-label]::before { content:attr(data-label) " · "; font-weight:600; color:var(--sc-muted); }
+  .sc-admin .button, .sc-admin .button-primary { min-height:44px; line-height:42px; }
+  .sc-admin input:not([type=checkbox]):not([type=hidden]):not([type=submit]), .sc-admin select, .sc-admin textarea { min-height:44px; }
+  .sc-admin > form > .regular-text { display:block; width:100%; margin:6px 0 12px; }
+}
+@media (max-width:380px) {
+  #wpbody-content .sc-admin { padding:12px; margin-right:8px; }
+  .sc-admin .button, .sc-admin .button-primary { white-space:normal; height:auto; line-height:1.4; padding:10px 12px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .sc-admin *, .sc-admin *::before, .sc-admin *::after { animation-duration:.01ms!important; transition-duration:.01ms!important; }
+}

@@ -13,8 +13,8 @@ namespace SeatCanvas;
 defined( 'ABSPATH' ) || exit;
 
 final class Hockey_Arena_Importer {
-	const MAX_CANONICAL_OBJECTS = 10000;
-	const MAX_DOCUMENT_BYTES = 1048576;
+	const MAX_CANONICAL_OBJECTS = 20000;
+	const MAX_DOCUMENT_BYTES = 8388608;
 
 	/**
 	 * Inspect a source export without changing it or persisting a chart.
@@ -117,7 +117,7 @@ final class Hockey_Arena_Importer {
 			);
 		}
 		if ( strlen( $source_json ) > self::MAX_DOCUMENT_BYTES ) {
-			$issues[] = __( 'The source JSON itself exceeds the current 1 MB chart-document limit.', 'seatcanvas' );
+			$issues[] = __( 'The source JSON itself exceeds the 8 MB import limit.', 'seatcanvas' );
 		}
 		$warnings[] = __( 'Category prices are source display data only; checkout pricing requires a separate explicit pricing configuration.', 'seatcanvas' );
 

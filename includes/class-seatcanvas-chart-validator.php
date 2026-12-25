@@ -6,8 +6,8 @@
 namespace SeatCanvas;
 defined( 'ABSPATH' ) || exit;
 final class Chart_Validator {
-	const MAX_BYTES = 1048576;
-	const MAX_OBJECTS = 10000;
+	const MAX_BYTES = 8388608;
+	const MAX_OBJECTS = 20000;
 	const ID_PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i';
 	public static function validate( $document, $title ) {
 		if ( ! is_array( $document ) ) {
@@ -15,7 +15,7 @@ final class Chart_Validator {
 		}
 		$json = wp_json_encode( $document );
 		if ( false === $json || strlen( $json ) > self::MAX_BYTES ) {
-			return new \WP_Error( 'seatcanvas_document_too_large', __( 'Chart data is invalid or exceeds 1 MB.', 'seatcanvas' ) );
+			return new \WP_Error( 'seatcanvas_document_too_large', __( 'Chart data is invalid or exceeds 8 MB.', 'seatcanvas' ) );
 		}
 		$allowed_top_level = array( 'schema_version', 'chart', 'floors', 'zones', 'sections', 'objects', 'metadata', 'pluginExtensions' );
 		if ( array_diff( array_keys( $document ), $allowed_top_level ) ) {

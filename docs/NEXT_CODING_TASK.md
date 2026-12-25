@@ -1,42 +1,39 @@
-# Next coding task: SC-07 standalone 3D buyer experience
+# Next coding task: LatePoint 5.7.11 lifecycle verification
 
-**Status:** First implementation vertical slice is in [Draft PR #10](https://github.com/dreammy1/seatcanvas-wordpress-plugin/pull/10). Review and WordPress/browser QA remain open. Do not merge without explicit approval.  
-**Branch:** `feature/sc-07-buyer-3d-experience`  
-**Design source:** `docs/product/seatcanvas-3d-buyer-implementation.md` and `docs/product/frontend-3d-buyer-ux-requirements.md`.
+The owner has selected LatePoint as the first integration target. The standalone
+editor and buyer preview remain usable with the integration setup disabled.
+See [the integration contract](latepoint-integration.md) and
+[venue import](import/venue-conversion.md).
 
-## User reference examples
+## Current branch
 
-The buyer 3D view must follow the same interaction and visual type as:
-- `docs/product/Screenshot 2026-12-19 060048.png` — 3D arena overview.
-- `docs/product/Screenshot 2026-12-19 060132.png` — seat details and ticket/selection sidebar.
-- `docs/product/Screenshot 2026-12-19 060210.png` — eye-level view from a seat.
+The reservation ledger, independent price configuration, link drafts, settings
+switch, venue conversion and CLI scale benchmark are implemented. The switch
+enables setup and navigation only. No LatePoint booking step is active yet.
 
-## Implemented first slice
+## Next work
 
-- Public buyer shortcode: `[seatcanvas_buyer chart="123"]`.
-- Public read-only REST route returns a buyer-safe allow-list from the last published revision. Saving a new unpublished draft does not remove the previously published chart from the buyer view; archiving does.
-- Buyer starts in 2D; Three.js r188 is locally vendored and lazy-loaded only after 3D is selected.
-- 2D canvas and 3D renderer share canonical seat IDs and one selection Set.
-- 3D scene includes chart-derived section floors, instanced category-color chair meshes, stage/shape primitives, section/row labels, dark arena lighting, warm roof lights for seat-view mode and camera/seat-view controls.
-- Buyer HUD includes floor/zone filtering, accessible-seat filtering, seat details, selected-seat tray and a clearly disabled checkout placeholder.
-- Keyboard users have a searchable native seat-button list; WebGL failures fall back to the 2D view.
-- Initial buyer core Node tests cover canonical ID mapping, visibility, labels, categories, section bounds and floor/tier/slope geometry.
+1. The owner supplied LatePoint 5.7.11 core with Events. Source findings are
+   recorded in [the source review](latepoint-5.7.11-source-review.md). Verify
+   AJAX field persistence and the payment and order lifecycle in an isolated
+   WordPress installation using the authorized package.
+2. Implement the version guarded service and event step, server side session
+   ownership, availability endpoint, hold validation on every subsequent step,
+   and attendee/ticket quantity synchronization. Fail closed on a linked target.
+3. Verify durable correlation through order intent, booking and registration.
+   Confirm only at the verified provider outcome; handle cancellation, expiry,
+   failed payment, reschedule and oversold reconciliation.
+4. Run concurrent hold tests on InnoDB and the service/event matrix, including
+   time zones, back navigation, duplicate callbacks and unsupported versions.
+5. Complete pricing presentation and tier mapping against LatePoint's native
+   price calculation. Do not enable link drafts for live booking until verified.
+6. Verify venue import in WordPress and the editor with the large fixtures.
+   Validate the source curve formula against source coordinates before removing
+   the approximation consent. Add safe media ingestion and repeat-import updates.
 
-## Constraints and outstanding work
+## Delivery
 
-- Buyer selection is a local preview only. No server hold, reservation or purchase is made.
-- The current schema has no event-authoritative price or live sold/held inventory source. Do not invent prices, sold states or checkout functionality.
-- Visual fidelity still needs a dedicated pass for arena facade ribs, concrete risers, rails, rink/stage/tunnel details and the full reference camera composition.
-- Panorama/media hierarchy, best-seat suggestions, SDK/analytics, worker geometry and validated large-chart performance remain outstanding.
-- WordPress runtime, browser/touch and assistive-technology QA have not been run. PHPUnit requires a configured WordPress test suite.
-- Keep LatePoint and all other booking/payment providers out of scope until standalone SeatCanvas is complete and QA-approved.
-- Do not deploy to the user's live WordPress site. No staging site is configured.
-- PR #9 (SC-06 derived-key prototype) remains separate and open. Its row+ordinal derived keys are not canonical inventory IDs; this buyer implementation uses existing canonical schema-v1 seat IDs instead.
-
-## Next development priority
-
-Run the first WordPress/browser integration QA on a staging environment, then refine the 3D model against the three buyer references. Before any price, sold/held state or checkout UI is enabled, design a standalone server-authoritative inventory and pricing contract with idempotent holds and clear expiry semantics.
-
-## Validation
-
-The GitHub Actions code-check workflow is the static/Node baseline. Its latest result is recorded in the dated SC-07 development report. Do not describe these checks as WordPress runtime or browser QA.
+Use a task branch and draft PR. The current feature work depends on draft PR
+#25, which is itself stacked on #24. Review and merge dependencies in order,
+or prepare a separately reviewed consolidated PR to main. Do not merge or
+deploy to production without explicit approval.
