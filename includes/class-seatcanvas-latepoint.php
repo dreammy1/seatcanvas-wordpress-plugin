@@ -20,19 +20,25 @@ final class LatePoint_Bridge {
 		add_filter( 'latepoint_service_edit_form_sticky_section_items', array( __CLASS__, 'sticky_item' ) );
 		add_filter( 'latepoint_event_edit_form_sticky_section_items', array( __CLASS__, 'sticky_item' ) );
 	}
-	/** Report the installed core version without loading or modifying provider files. */
+	/** Detect plugin activation and the public model interfaces used by setup. */
 	public static function compatibility_status() {
-		if ( ! defined( 'LATEPOINT_VERSION' ) ) { return 'missing'; }
-		return '5.7.11' === (string) LATEPOINT_VERSION ? 'supported' : 'unverified';
+		if ( ! defined( 'LATEPOINT_VERSION' ) || '' === trim( (string) LATEPOINT_VERSION ) ) { return 'inactive'; }
+		if ( ! class_exists( 'OsServiceModel' ) ) { return 'active_missing_models'; }
+		return 'active';
 	}
 	/** Resolve the target through LatePoint models before saving a link draft. */
 	public static function target_exists( $type, $id ) {
-		if ( self::compatibility_status() !== 'supported' || $id < 1 ) { return false; }
+		if ( self::compatibility_status() !== 'active' || $id < 1 ) { return false; }
 		$classes = array( 'service' => 'OsServiceModel', 'event' => 'OsEventModel' );
 		if ( ! isset( $classes[ $type ] ) || ! class_exists( $classes[ $type ] ) ) { return false; }
 		$class = $classes[ $type ];
 		$model = new $class( $id );
-		return ! $model->is_new_record() && (int) $model->id === (int) $id;
+		if ( $model->is_new_record() || (int) $model->id !== (int) $id ) { return false; }
+		if ( 'service' === $type && method_exists( $model, 'is_active' ) ) { return (bool) $model->is_active(); }
+		if ( 'event' === $type && defined( 'LATEPOINT_EVENT_STATUS_PUBLISHED' ) ) {
+			return isset( $model->status ) && LATEPOINT_EVENT_STATUS_PUBLISHED === $model->status;
+		}
+		return false;
 	}
 	public static function sticky_item( $items ) {
 		if ( ! is_array( $items ) || ! current_user_can( 'manage_seatcanvas' ) ) { return $items; }

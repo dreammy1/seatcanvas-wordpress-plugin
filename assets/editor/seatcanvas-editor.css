@@ -564,3 +564,7 @@
 #seatcanvas-editor #sc-guides-dialog .sc-guide-check { display:flex; align-items:center; gap:9px; }
 #seatcanvas-editor #sc-guides-dialog .sc-guide-check input { width:18px; height:18px; min-height:0; margin:0; }
 #seatcanvas-editor .sc-fill-preview rect { fill:#83a8ff; stroke:#17283f; stroke-width:.7; }
+
+#seatcanvas-editor .sc-inspector-category{display:grid;gap:7px;padding:10px;border:1px solid #303b4b;border-radius:9px;background:#121923}
+#seatcanvas-editor .sc-inspector-category .sc-field{min-width:0}
+#seatcanvas-editor .sc-inspector-category>.button{width:100%;min-height:36px}

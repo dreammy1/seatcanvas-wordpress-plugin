@@ -39,7 +39,21 @@ Disabling setup hides its LatePoint menu and form links; it does not delete data
   Only a verified provider outcome may call confirm. A booking-created hook
   alone is not proof of payment. Cancellation requires a verified reference.
 
-## LatePoint 5.7.11 adapter gate
+## Runtime detection and adapter gate
+
+SeatCanvas detects whether LatePoint is active through its bootstrap version
+constant and whether the public service model is loaded. It does not require a
+specific LatePoint version. The Events model is checked separately when event
+targets are requested. Only active services or published events appear in link
+setup.
+
+The supplied LatePoint 5.7.11 source remains the initial reference for hook
+research. It does not define a supported-version ceiling. Unknown or changed
+public interfaces must fail closed with an empty target list. Booking lifecycle
+hooks still require verification against the installed runtime before linked
+charts can enforce seat selection.
+
+## Booking lifecycle gate
 
 Register the custom step after datepicker for services and after event tickets
 for events. Verify the actual step rule keys, JSON render contract, booking

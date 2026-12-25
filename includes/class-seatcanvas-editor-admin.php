@@ -22,12 +22,13 @@ final class Editor_Admin {
 		wp_enqueue_script( 'seatcanvas-geometry', SEATCANVAS_URL . 'assets/editor/seatcanvas-geometry.js', array(), SEATCANVAS_VERSION, true );
 		wp_enqueue_script( 'seatcanvas-interaction', SEATCANVAS_URL . 'assets/editor/seatcanvas-interaction.js', array(), SEATCANVAS_VERSION, true );
 		wp_enqueue_script( 'seatcanvas-structure', SEATCANVAS_URL . 'assets/editor/seatcanvas-structure.js', array(), SEATCANVAS_VERSION, true );
+		wp_enqueue_script( 'seatcanvas-categories', SEATCANVAS_URL . 'assets/editor/seatcanvas-categories.js', array(), SEATCANVAS_VERSION, true );
 		wp_enqueue_script( 'seatcanvas-templates', SEATCANVAS_URL . 'assets/editor/seatcanvas-templates.js', array(), SEATCANVAS_VERSION, true );
 		wp_enqueue_script( 'seatcanvas-library', SEATCANVAS_URL . 'assets/editor/seatcanvas-library.js', array(), SEATCANVAS_VERSION, true );
 		wp_enqueue_script( 'seatcanvas-seating', SEATCANVAS_URL . 'assets/editor/seatcanvas-seating.js', array(), SEATCANVAS_VERSION, true );
 		wp_enqueue_script( 'seatcanvas-precision', SEATCANVAS_URL . 'assets/editor/seatcanvas-precision.js', array( 'seatcanvas-interaction', 'seatcanvas-geometry' ), SEATCANVAS_VERSION, true );
 		wp_enqueue_script( 'seatcanvas-studio-layout', SEATCANVAS_URL . 'assets/editor/seatcanvas-studio-layout.js', array( 'seatcanvas-geometry' ), SEATCANVAS_VERSION, true );
-		wp_enqueue_script( 'seatcanvas-editor', SEATCANVAS_URL . 'assets/editor/seatcanvas-editor.js', array( 'seatcanvas-geometry', 'seatcanvas-interaction', 'seatcanvas-structure', 'seatcanvas-templates', 'seatcanvas-seating', 'seatcanvas-library', 'seatcanvas-precision', 'seatcanvas-studio-layout' ), SEATCANVAS_VERSION, true );
+		wp_enqueue_script( 'seatcanvas-editor', SEATCANVAS_URL . 'assets/editor/seatcanvas-editor.js', array( 'seatcanvas-geometry', 'seatcanvas-interaction', 'seatcanvas-structure', 'seatcanvas-categories', 'seatcanvas-templates', 'seatcanvas-seating', 'seatcanvas-library', 'seatcanvas-precision', 'seatcanvas-studio-layout' ), SEATCANVAS_VERSION, true );
 		wp_localize_script( 'seatcanvas-editor', 'SeatCanvasEditorConfig', array(
 			'apiRoot' => esc_url_raw( rest_url( 'seatcanvas/v1/' ) ),
 			'nonce' => wp_create_nonce( 'wp_rest' ),

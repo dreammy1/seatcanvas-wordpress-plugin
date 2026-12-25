@@ -43,10 +43,11 @@
 ## Known gaps and risks
 
 - The hardcoded activation code is for testing only. It provides no commercial license protection.
+- LatePoint availability is detected from its active bootstrap and public models without a fixed version check. This does not guarantee that every later version preserves the reviewed hooks.
 - A saved link remains a draft and cannot enforce seat selection or deliver confirmation mail until the provider lifecycle is verified.
 - Bulk saves validate all targets first. A database failure during subsequent per-target writes can leave a partial save, which the UI reports.
 - Real LatePoint service/event enumeration, WordPress admin rendering, mobile acceptance and live staging behavior need verification in an authenticated installation.
 
 ## Next suggested task
 
-Verify the LatePoint 5.7.11 lifecycle and pricing contract in an isolated WordPress installation, then connect confirmed reservations to idempotent email delivery and replace the development activation code with server verification.
+Verify the LatePoint lifecycle and pricing contract in the installed runtime, then connect confirmed reservations to idempotent email delivery and replace the development activation code with server verification.

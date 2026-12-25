@@ -34,4 +34,13 @@ check_catalog( null === Setup::price_config( array( 'default' => '0', 'rows' => 
 	array( 'categories' => array( 'unknown' ), 'amount' => '1' ),
 ) ), $categories, 'USD' ), 'Unknown categories rejected' );
 check_catalog( null === Setup::price_config( array( 'default' => '0' ), $categories, 'JPY' ), 'Unsupported currency rejected' );
+$zone = array( 'id' => 'zone', 'category_id' => 'standard' );
+$section = array( 'id' => 'section', 'zone_id' => 'zone' );
+$objects = array(
+	'seat' => array( 'id' => 'seat', 'type' => 'seat', 'section_id' => 'section', 'row_id' => 'row' ),
+	'row' => array( 'id' => 'row', 'type' => 'row', 'section_id' => 'section', 'category_id' => 'vip' ),
+);
+check_catalog( 'vip' === SeatCanvas\Seat_Pricing::category_for_seat( $objects['seat'], $objects, array( 'section' => $section ), array( 'zone' => $zone ) ), 'Row category outranks zone' );
+unset( $objects['row']['category_id'] );
+check_catalog( 'standard' === SeatCanvas\Seat_Pricing::category_for_seat( $objects['seat'], $objects, array( 'section' => $section ), array( 'zone' => $zone ) ), 'Zone fallback reaches seat' );
 echo "Integration catalog validation checks passed.\n";

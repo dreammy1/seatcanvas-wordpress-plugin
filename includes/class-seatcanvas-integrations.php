@@ -68,9 +68,9 @@ final class Integrations {
 					<p><?php esc_html_e( 'Configure published seat charts and category pricing for LatePoint services and events.', 'seatcanvas' ); ?></p>
 					<p class="description"><?php
 						$compatibility = LatePoint_Bridge::compatibility_status();
-						echo esc_html( 'supported' === $compatibility
-							? __( 'LatePoint 5.7.11 detected. Booking lifecycle verification is still required.', 'seatcanvas' )
-							: ( 'missing' === $compatibility ? __( 'LatePoint core was not detected.', 'seatcanvas' ) : __( 'The installed LatePoint version has not been verified.', 'seatcanvas' ) ) );
+						echo esc_html( 'active' === $compatibility
+							? sprintf( __( 'LatePoint is active (version %s). Booking lifecycle verification is still required.', 'seatcanvas' ), LATEPOINT_VERSION )
+							: ( 'active_missing_models' === $compatibility ? __( 'LatePoint is active, but its public service model is unavailable.', 'seatcanvas' ) : __( 'LatePoint is not active.', 'seatcanvas' ) ) );
 					?></p>
 					<p class="sc-integration-price">$10 <small><?php esc_html_e( 'Add-on', 'seatcanvas' ); ?></small></p>
 					<form class="sc-integration-action" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">

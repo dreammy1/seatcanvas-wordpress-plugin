@@ -89,6 +89,22 @@ test("buyer category legend uses safe names and colors without exposing base pri
   assert.equal(Object.hasOwn(model.categories[0], "price"), false);
 });
 
+test("zone category is inherited by seats and sections without overrides", async () => {
+  const core = await import("../../assets/buyer/seatcanvas-buyer-core.js");
+  const doc = structuredClone(fixture);
+  doc.categories.push({id:"standard",name:"Standard",color:"#1d8257"});
+  doc.zones[0].category_id="standard";
+  doc.sections[0].category_id="";
+  doc.objects[0].category_id="";
+  doc.objects[1].category_id="";
+  doc.objects[2].category_id="";
+  const model = core.buildBuyerModel(doc);
+  assert.equal(model.seats[0].categoryId,"standard");
+  assert.equal(model.seats[0].categoryName,"Standard");
+  assert.equal(model.seats[0].color,"#1D8257");
+  assert.equal(model.sections[0].categoryId,"standard");
+});
+
 test("arena section elevation rises radially and agrees with seat elevation", async () => {
   const core = await import("../../assets/buyer/seatcanvas-buyer-core.js");
   const doc = {

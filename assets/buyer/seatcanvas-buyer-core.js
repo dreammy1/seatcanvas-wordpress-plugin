@@ -40,6 +40,7 @@ export function buildBuyerModel(document) {
   const zones = Array.isArray(document.zones) ? document.zones : [];
   const objects = document.objects;
   const sectionById = new Map(sections.map((section) => [String(section.id), section]));
+  const zoneById = new Map(zones.map((zone) => [String(zone.id), zone]));
   const rows = objects.filter((item) => item.type === "row");
   const rowById = new Map(rows.map((row) => [String(row.id), row]));
   const sectionSettings = new Map(
@@ -59,7 +60,8 @@ export function buildBuyerModel(document) {
   const seats = visibleSeats.map((seat) => {
     const row = rowById.get(String(seat.row_id)) || null;
     const section = sectionById.get(String(seat.section_id)) || null;
-    const categoryId = String(seat.category_id || row?.category_id || section?.category_id || "general");
+    const zone = zoneById.get(String(seat.zone_id || section?.zone_id || row?.zone_id || "")) || null;
+    const categoryId = String(seat.category_id || row?.category_id || section?.category_id || zone?.category_id || "general");
     if (!categorySeen.has(categoryId)) { categorySeen.add(categoryId); categoryOrder.push(categoryId); }
     const geometry = seat.geometry || {};
     const x = safeNumber(geometry.x) + safeNumber(geometry.width, 20) / 2;
@@ -111,7 +113,7 @@ export function buildBuyerModel(document) {
   const sectionList = sections.map((section) => ({
     ...section,
     label: String(section.name || section.id),
-    categoryId: String(section.category_id || "general"),
+    categoryId: String(section.category_id || zoneById.get(String(section.zone_id))?.category_id || "general"),
     bounds: sectionBounds(section),
     settings3D: sectionSettings.get(String(section.id)) || {},
     radialRows: rows.filter(row => String(row.section_id) === String(section.id)).length,
@@ -127,7 +129,7 @@ export function buildBuyerModel(document) {
   return {
     chart: document.chart || { title: "Venue", unit: "px" },
     floors, zones, sections: sectionList, rows, seats, stageObjects,
-    categoryColors, categories, focalPoint,
+    categoryColors, categories, focalPoint, zoneById,
     buyerTemplate,
     panoramas: Array.isArray(document.metadata?.buyerPanoramas) ? document.metadata.buyerPanoramas : (Array.isArray(document.metadata?.panoramas) ? document.metadata.panoramas : []),
     rowById, seatById: new Map(seats.map(seat => [seat.id, seat])),

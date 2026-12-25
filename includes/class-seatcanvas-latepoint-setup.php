@@ -18,16 +18,18 @@ final class LatePoint_Setup {
 		return $minor <= 100000000 ? $minor : null;
 	}
 	public static function targets( $type ) {
-		if ( 'supported' !== LatePoint_Bridge::compatibility_status() ) { return array(); }
-		if ( 'service' === $type && class_exists( 'OsServiceModel' ) && defined( 'LATEPOINT_SERVICE_STATUS_ACTIVE' ) ) {
+		if ( 'active' !== LatePoint_Bridge::compatibility_status() ) { return array(); }
+		if ( 'service' === $type && class_exists( 'OsServiceModel' ) ) {
 			$model = new \OsServiceModel();
-			$status = LATEPOINT_SERVICE_STATUS_ACTIVE;
-		} elseif ( 'event' === $type && class_exists( 'OsEventModel' ) && defined( 'LATEPOINT_EVENT_STATUS_PUBLISHED' ) ) {
+			if ( ! method_exists( $model, 'should_be_active' ) ) { return array(); }
+			$model = $model->should_be_active();
+		} elseif ( 'event' === $type && class_exists( 'OsEventModel' ) ) {
 			$model = new \OsEventModel();
-			$status = LATEPOINT_EVENT_STATUS_PUBLISHED;
+			if ( ! method_exists( $model, 'should_be_published' ) ) { return array(); }
+			$model = $model->should_be_published();
 		} else { return array(); }
 		$result = array();
-		foreach ( (array) $model->where( array( 'status' => $status ) )->get_results() as $item ) {
+		foreach ( (array) $model->get_results() as $item ) {
 			if ( ! empty( $item->id ) ) { $result[ (int) $item->id ] = (string) $item->name; }
 		}
 		return $result;
@@ -134,7 +136,7 @@ final class LatePoint_Setup {
 			'removed' => __( 'Link draft removed.', 'seatcanvas' ),
 			'blocked' => __( 'Seat blocked.', 'seatcanvas' ), 'unblocked' => __( 'Seat unblocked.', 'seatcanvas' ),
 			'disabled' => __( 'Enable the LatePoint add-on in Settings first.', 'seatcanvas' ),
-			'target_missing' => __( 'A target is unavailable or the installed LatePoint version is unsupported.', 'seatcanvas' ),
+			'target_missing' => __( 'A target is unavailable or the installed LatePoint public model interface could not verify it.', 'seatcanvas' ),
 			'exists' => __( 'A selected target already has a link. Edit its existing link instead.', 'seatcanvas' ),
 			'price_invalid' => __( 'Check prices and category selections. Each category may appear once per target.', 'seatcanvas' ),
 			'partial' => __( 'Some links were saved before an error occurred. Review the list before retrying.', 'seatcanvas' ),
@@ -180,7 +182,7 @@ final class LatePoint_Setup {
 					<input type="hidden" name="binding_id" value="<?php echo esc_attr( $edit_id ); ?>">
 					<?php wp_nonce_field( 'seatcanvas_latepoint_save' ); ?>
 					<fieldset><legend><?php esc_html_e( 'Available services or events', 'seatcanvas' ); ?></legend>
-					<?php if ( ! $targets ) : ?><p><?php esc_html_e( 'No published targets found. Check that LatePoint 5.7.11 is active and has published targets.', 'seatcanvas' ); ?></p><?php endif; ?>
+					<?php if ( ! $targets ) : ?><p><?php esc_html_e( 'No active targets were found. Activate LatePoint, publish a service or event, or check that its public model interface is available.', 'seatcanvas' ); ?></p><?php endif; ?>
 					<div class="sc-lp-choices">
 					<?php foreach ( $targets as $id => $name ) : if ( $edit && (int) $edit->target_id !== $id ) { continue; } ?>
 						<label><input type="checkbox" name="target_ids[]" value="<?php echo esc_attr( $id ); ?>" <?php checked( $selected_target === $id ); ?>> <?php echo esc_html( $name . ' · #' . $id ); ?></label>
