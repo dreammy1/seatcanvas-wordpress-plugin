@@ -134,7 +134,7 @@ final class LatePoint_Bridge {
 		$target = isset( $_GET['target_id'] ) ? absint( $_GET['target_id'] ) : 0;
 		$notice = isset( $_GET['sc_notice'] ) ? sanitize_key( wp_unslash( $_GET['sc_notice'] ) ) : '';
 		?>
-		<div class="wrap">
+		<div class="wrap sc-admin">
 			<h1><?php esc_html_e( 'LatePoint link setup', 'seatcanvas' ); ?></h1>
 			<?php if ( $notice ) : ?><div class="notice notice-info"><p><?php
 			$messages = array( 'saved' => __( 'Link draft saved.', 'seatcanvas' ), 'removed' => __( 'Link draft removed.', 'seatcanvas' ), 'blocked' => __( 'Seat blocked.', 'seatcanvas' ), 'unblocked' => __( 'Seat unblocked.', 'seatcanvas' ), 'disabled' => __( 'Enable integration setup in Settings first.', 'seatcanvas' ), 'target_missing' => __( 'The LatePoint target could not be verified. Check the installed version and target ID.', 'seatcanvas' ), 'invalid' => __( 'Could not complete the operation. Check the link, seat, occurrence and existing reservations.', 'seatcanvas' ) );
@@ -162,7 +162,7 @@ final class LatePoint_Bridge {
 			<h2><?php esc_html_e( 'Saved links', 'seatcanvas' ); ?></h2>
 			<table class="widefat striped"><thead><tr><th>Target</th><th>Chart</th><th>Status</th><th></th></tr></thead><tbody>
 			<?php foreach ( $links as $link ) : ?>
-				<tr><td><?php echo esc_html( $link->target_type . ' #' . $link->target_id ); ?></td><td><?php echo esc_html( '#' . $link->chart_id . ' / revision #' . $link->revision_id ); ?></td><td><?php echo esc_html( $link->enabled ? 'Active' : 'Draft' ); ?></td>
+				<tr><td data-label="<?php esc_attr_e( 'Target', 'seatcanvas' ); ?>"><?php echo esc_html( $link->target_type . ' #' . $link->target_id ); ?></td><td data-label="<?php esc_attr_e( 'Chart', 'seatcanvas' ); ?>"><?php echo esc_html( '#' . $link->chart_id . ' / revision #' . $link->revision_id ); ?></td><td data-label="<?php esc_attr_e( 'Status', 'seatcanvas' ); ?>"><?php echo esc_html( $link->enabled ? 'Active' : 'Draft' ); ?></td>
 				<td><a class="button" href="<?php echo esc_url( add_query_arg( array( 'page' => 'seatcanvas-latepoint', 'block_binding' => $link->id ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Manage seat blocks', 'seatcanvas' ); ?></a><form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"><input type="hidden" name="action" value="seatcanvas_latepoint_remove" /><input type="hidden" name="binding_id" value="<?php echo esc_attr( $link->id ); ?>" /><?php wp_nonce_field( 'seatcanvas_latepoint_remove' ); ?><button class="button" type="submit"><?php esc_html_e( 'Remove draft', 'seatcanvas' ); ?></button></form></td></tr>
 			<?php endforeach; ?>
 			</tbody></table>
