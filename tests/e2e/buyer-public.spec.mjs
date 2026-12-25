@@ -57,7 +57,7 @@ test('published buyer shortcode exposes a safe 2D map and progressively loads 3D
         { id: '55555555-5555-4555-8555-555555555552', type: 'seat', label: '2', seat_number: '2', row_id: '44444444-4444-4444-8444-444444444444', section_id: id, category_id: 'standard', geometry: { x: 390, y: 365, width: 24, height: 24 } },
         { id: '55555555-5555-4555-8555-555555555553', type: 'seat', label: '3', seat_number: '3', row_id: '44444444-4444-4444-8444-444444444444', section_id: id, category_id: 'standard', geometry: { x: 460, y: 365, width: 24, height: 24 } },
       ],
-      metadata: { buyer3DTemplate: 'arena-bowl', categories: [{ id: 'standard', name: 'Standard', color: '#536DFE', price: 95, buyer_visible: true }] },
+      metadata: { buyer3DTemplate: 'arena-bowl', categories: [{ id: 'standard', name: 'Standard', color: '#536DFE', buyerPrice: 95, buyerCurrency: 'USD', buyer_visible: true }] },
     };
     const headers = { 'Content-Type': 'application/json', 'X-WP-Nonce': config.nonce };
     const createdResponse = await fetch(config.apiRoot + 'charts', {
