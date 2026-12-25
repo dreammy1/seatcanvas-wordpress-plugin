@@ -560,3 +560,7 @@
 #seatcanvas-editor #sc-spacing-results { max-height:240px; overflow:auto; margin:8px 0; padding:0; list-style:none; }
 #seatcanvas-editor #sc-spacing-results li { padding:4px 0; }
 #seatcanvas-editor #sc-spacing-results button { max-width:100%; height:auto; white-space:normal; text-align:left; }
+
+#seatcanvas-editor #sc-guides-dialog .sc-guide-check { display:flex; align-items:center; gap:9px; }
+#seatcanvas-editor #sc-guides-dialog .sc-guide-check input { width:18px; height:18px; min-height:0; margin:0; }
+#seatcanvas-editor .sc-fill-preview rect { fill:#83a8ff; stroke:#17283f; stroke-width:.7; }
