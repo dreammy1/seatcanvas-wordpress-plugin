@@ -61,8 +61,8 @@ export function buildBuyerModel(document) {
   const seats = visibleSeats.map((seat) => {
     const row = rowById.get(String(seat.row_id)) || null;
     const table = tables.find(item => String(item.id) === String(seat.table_id) || (item.seat_ids || []).some(id => String(id) === String(seat.id))) || null;
-    const section = sectionById.get(String(seat.section_id)) || null;
-    const zone = zoneById.get(String(seat.zone_id || section?.zone_id || row?.zone_id || "")) || null;
+    const section = sectionById.get(String(seat.section_id || row?.section_id || table?.section_id || "")) || null;
+    const zone = zoneById.get(String(seat.zone_id || section?.zone_id || row?.zone_id || table?.zone_id || "")) || null;
     const categoryId = String(seat.category_id || row?.category_id || table?.category_id || section?.category_id || zone?.category_id || "general");
     if (!categorySeen.has(categoryId)) { categorySeen.add(categoryId); categoryOrder.push(categoryId); }
     const geometry = seat.geometry || {};
@@ -75,10 +75,10 @@ export function buildBuyerModel(document) {
       seatNumber: String(seat.seat_number ?? seat.label ?? ""),
       rowId: seat.row_id ? String(seat.row_id) : "",
       rowLabel: String(row?.label || row?.name || ""),
-      sectionId: seat.section_id ? String(seat.section_id) : "",
+      sectionId: String(seat.section_id || row?.section_id || table?.section_id || ""),
       sectionName: String(section?.name || ""),
-      floorId: seat.floor_id ? String(seat.floor_id) : String(section?.floor_id || ""),
-      zoneId: seat.zone_id ? String(seat.zone_id) : String(section?.zone_id || ""),
+      floorId: String(seat.floor_id || section?.floor_id || row?.floor_id || table?.floor_id || ""),
+      zoneId: String(seat.zone_id || section?.zone_id || row?.zone_id || table?.zone_id || ""),
       categoryId,
       categoryName: String(categoryById.get(categoryId)?.name || displayName(categoryId, "General")),
       seatStyle: [seat.seat_style, row?.seat_style, table?.seat_style, section?.seat_style, zone?.seat_style, categoryById.get(categoryId)?.seat_style].find(value => ["standard", "theatre", "dining", "folding", "armchair", "recliner", "stool", "bench", "sofa-two"].includes(value)) || "theatre",
