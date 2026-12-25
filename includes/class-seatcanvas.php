@@ -12,6 +12,7 @@ final class Plugin {
 		Activator::migrate();
 		LatePoint_Bridge::register();
 		if ( is_admin() ) {
+			Integrations::register();
 			$admin = new Admin();
 			$admin->register_hooks();
 			$editor = new Editor_Admin();
