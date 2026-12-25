@@ -94,6 +94,7 @@ test("zone category is inherited by seats and sections without overrides", async
   const doc = structuredClone(fixture);
   doc.categories.push({id:"standard",name:"Standard",color:"#1d8257"});
   doc.zones[0].category_id="standard";
+  doc.categories.find(category=>category.id==="standard").seat_style="recliner";
   doc.sections[0].category_id="";
   doc.objects[0].category_id="";
   doc.objects[1].category_id="";
@@ -103,6 +104,9 @@ test("zone category is inherited by seats and sections without overrides", async
   assert.equal(model.seats[0].categoryName,"Standard");
   assert.equal(model.seats[0].color,"#1D8257");
   assert.equal(model.sections[0].categoryId,"standard");
+  assert.equal(model.seats[0].seatStyle,"recliner");
+  doc.objects[0].seat_style="folding";
+  assert.equal(core.buildBuyerModel(doc).seats[0].seatStyle,"folding");
 });
 
 test("arena section elevation rises radially and agrees with seat elevation", async () => {

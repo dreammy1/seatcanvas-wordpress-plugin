@@ -783,8 +783,9 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
 
   const categorySeats = new Map();
   model.seats.forEach((seat) => {
-    if (!categorySeats.has(seat.categoryId)) categorySeats.set(seat.categoryId, []);
-    categorySeats.get(seat.categoryId).push(seat);
+    const groupKey = `${seat.categoryId}::${seat.seatStyle || "theatre"}`;
+    if (!categorySeats.has(groupKey)) categorySeats.set(groupKey, { categoryId: seat.categoryId, style: seat.seatStyle || "theatre", seats: [] });
+    categorySeats.get(groupKey).seats.push(seat);
     const point = seatWorldPoint(seat, model);
     const section = model.sectionById?.get(String(seat.sectionId)) || null;
     const tierY = sectionElevation(section || { settings3D: {} });
@@ -829,7 +830,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   chairCushion.rotateX(-Math.PI / 2);
   const box = new THREE.BoxGeometry(1, 1, 1);
   const legMaterial = new THREE.MeshStandardMaterial({ color: "#414650", roughness: 0.84 });
-  categorySeats.forEach((seats, categoryId) => {
+  categorySeats.forEach(({ seats, categoryId, style }) => {
     const baseMaterial = new THREE.MeshStandardMaterial({ color: model.categoryColors.get(categoryId), roughness: 0.72 });
     const backMaterial = new THREE.MeshStandardMaterial({ color: model.categoryColors.get(categoryId), roughness: 0.76 });
     const cushion = new THREE.InstancedMesh(chairCushion, baseMaterial, seats.length);
@@ -845,19 +846,22 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     const dummy = new THREE.Object3D();
     seats.forEach((seat, index) => {
       const item = seatWorld.get(seat.id);
+      const backHeight = style === "recliner" ? 0.9 : style === "folding" ? 0.54 : ["stool", "bench"].includes(style) ? 0.015 : 0.72;
+      const hasArms = !["folding", "stool", "bench"].includes(style);
+      const seatWidthScale = style === "armchair" ? 1.08 : style === "sofa-two" ? 1.12 : 1;
       ids[index] = seat.id;
       const backOffset = new THREE.Vector3(0, 0, item.seatDepth * 0.37).applyAxisAngle(new THREE.Vector3(0, 1, 0), item.rotation);
       dummy.position.copy(item.position).add(new THREE.Vector3(0, 0.34, 0));
       dummy.rotation.set(0, item.rotation, 0);
-      dummy.scale.set(item.seatWidth, 0.19, item.seatDepth);
+      dummy.scale.set(item.seatWidth * seatWidthScale, style === "folding" ? 0.12 : style === "recliner" ? 0.24 : 0.19, item.seatDepth);
       dummy.updateMatrix();
       baseMatrices.cushion[index] = dummy.matrix.clone();
       cushion.setMatrixAt(index, dummy.matrix);
 
-      dummy.position.copy(item.position).add(new THREE.Vector3(0, 0.72, 0)).add(backOffset);
+      dummy.position.copy(item.position).add(new THREE.Vector3(0, 0.34 + backHeight * 0.52, 0)).add(backOffset);
       dummy.rotation.order = "YXZ";
       dummy.rotation.set(0.12, item.rotation, 0, "YXZ");
-      dummy.scale.set(item.seatWidth * 0.98, 0.72, 0.14);
+      dummy.scale.set(item.seatWidth * 0.98 * seatWidthScale, backHeight, style === "recliner" ? 0.2 : 0.14);
       dummy.updateMatrix();
       baseMatrices.back[index] = dummy.matrix.clone();
       back.setMatrixAt(index, dummy.matrix);
@@ -867,7 +871,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
           .applyAxisAngle(new THREE.Vector3(0, 1, 0), item.rotation);
         dummy.position.copy(item.position).add(offset).add(new THREE.Vector3(0, 0.51, 0));
         dummy.rotation.set(0, item.rotation, 0);
-        dummy.scale.set(0.085, 0.065, item.seatDepth * 0.86);
+        dummy.scale.set(hasArms ? 0.085 : 0, hasArms ? 0.065 : 0, item.seatDepth * 0.86);
         dummy.updateMatrix();
         const instanceIndex = index * 2 + armIndex;
         baseMatrices.arms[instanceIndex] = dummy.matrix.clone();
@@ -903,7 +907,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     back.userData.seatIds = ids;
     legs.userData.seatIds = ids;
     scene.add(cushion, back, legs, arms);
-    seatMeshGroups.set(categoryId, { cushion, back, legs, arms, ids, baseMatrices, baseColor: model.categoryColors.get(categoryId) });
+    seatMeshGroups.set(`${categoryId}::${style}`, { cushion, back, legs, arms, ids, baseMatrices, baseColor: model.categoryColors.get(categoryId) });
   });
 
   let crowdGroup = null, crowdRecords = [];

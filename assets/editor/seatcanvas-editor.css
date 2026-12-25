@@ -568,3 +568,10 @@
 #seatcanvas-editor .sc-inspector-category{display:grid;gap:7px;padding:10px;border:1px solid #303b4b;border-radius:9px;background:#121923}
 #seatcanvas-editor .sc-inspector-category .sc-field{min-width:0}
 #seatcanvas-editor .sc-inspector-category>.button{width:100%;min-height:36px}
+#seatcanvas-editor .sc-seat-quantity{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 10px;padding:10px;border:1px solid #303b4b;border-radius:9px;background:#121923}
+#seatcanvas-editor .sc-seat-quantity label,#seatcanvas-editor .sc-seat-quantity-count{font-size:12px;font-weight:650;color:#aebbd0}
+#seatcanvas-editor .sc-seat-quantity input{min-width:0;width:84px;min-height:36px;padding:5px 8px;border:1px solid #39475b;border-radius:7px;background:#0d131b;color:#f1f5fb}
+#seatcanvas-editor .sc-seat-quantity input:disabled{opacity:.8}
+#seatcanvas-editor .sc-seat-quantity strong{text-align:right;font-variant-numeric:tabular-nums;color:#f1f5fb}
+#seatcanvas-editor .sc-seat-quantity small{grid-column:1/-1;color:#8997aa;line-height:1.4}
+#seatcanvas-editor .sc-seat-quantity>.button{grid-column:1/-1;width:100%;min-height:36px}
