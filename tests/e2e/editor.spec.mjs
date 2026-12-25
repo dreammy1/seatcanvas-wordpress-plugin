@@ -602,3 +602,110 @@ test('template library inserts editable components and exchanges a shared librar
   await expect(page.locator('#sc-library-status')).toContainText('Imported 47 templates',{timeout:60_000});
   await page.locator('#sc-library-close').click();
 });
+
+test('precision alignment and overlap review preserve seat identities', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({width:1600,height:1200});
+  await page.goto(new URL('/wp-admin/admin.php?page=seatcanvas-editor',playground.serverUrl).href);
+  await page.waitForFunction(()=>Boolean(window.SeatCanvasEditorConfig?.nonce));
+  const chartId=await page.evaluate(async()=>{
+    const {apiRoot,nonce}=window.SeatCanvasEditorConfig;
+    const floor='11111111-1111-4111-8111-111111111111', zone='22222222-2222-4222-8222-222222222222';
+    const section='33333333-3333-4333-8333-333333333333';
+    const document={schema_version:1,chart:{title:'Precision test',unit:'px',width:1600,height:1000},
+      floors:[{id:floor,name:'Ground'}],zones:[{id:zone,name:'Main',floor_id:floor}],
+      sections:[{id:section,name:'A',floor_id:floor,zone_id:zone,geometry:{x:100,y:100,width:1000,height:700}}],
+      objects:[
+        {id:'44444444-4444-4444-8444-444444444444',type:'seat',label:'A',floor_id:floor,section_id:section,geometry:{x:400,y:300,width:20,height:20}},
+        {id:'55555555-5555-4555-8555-555555555555',type:'seat',label:'B',floor_id:floor,section_id:section,geometry:{x:460,y:310,width:20,height:20}}
+      ],metadata:{}};
+    const response=await fetch(apiRoot+'charts',{method:'POST',headers:{'Content-Type':'application/json','X-WP-Nonce':nonce},body:JSON.stringify({title:'Precision test',document})});
+    const body=await response.json();if(!response.ok||!body.id)throw Error(body.message||'Create failed');return body.id;
+  });
+  await page.goto(new URL('/wp-admin/admin.php?page=seatcanvas-editor&chart_id='+chartId,playground.serverUrl).href);
+  await expect(page.locator('#sc-save-state')).toContainText('Draft loaded',{timeout:60_000});
+  await waitForCanvasLayout(page);
+  const mapping=await readCanvasMapping(page),a=chartPoint(mapping,410,310),b=chartPoint(mapping,470,320);
+  await page.mouse.click(a.x,a.y);
+  await page.keyboard.down('Shift');await page.mouse.click(b.x,b.y);await page.keyboard.up('Shift');
+  await expect(page.locator('#sc-selection-type')).toContainText('2 items');
+  await page.locator('#sc-precision-open').click();
+  await expect(page.locator('#sc-precision-dialog')).toBeVisible();
+  await page.locator('#sc-precision-operation').selectOption('left');
+  await expect(page.locator('#sc-precision-apply')).toBeEnabled();
+  await page.locator('#sc-precision-apply').click();
+  await page.locator('#sc-save').click();
+  await expect(page.locator('#sc-save-state')).toHaveText('All changes saved',{timeout:60_000});
+  const saved=await getDraftDocument(page,chartId);
+  expect(saved.objects.map(o=>o.id)).toEqual(['44444444-4444-4444-8444-444444444444','55555555-5555-4555-8555-555555555555']);
+  expect(saved.objects.map(o=>o.geometry.x)).toEqual([400,400]);
+  await page.locator('#sc-spacing-open').click();
+  await expect(page.locator('#sc-spacing-summary')).toContainText('1 possible overlap');
+  await page.locator('#sc-spacing-results button').first().click();
+  await expect(page.locator('#sc-spacing-dialog')).toBeHidden();
+  // Hold the first save response while another edit is made.
+  let releaseSave,signalStarted;
+  const release=new Promise(resolve=>{releaseSave=resolve});
+  const started=new Promise(resolve=>{signalStarted=resolve});
+  let intercepted=false;
+  await page.route('**/charts/'+chartId+'/draft',async route=>{
+    if(intercepted){await route.continue();return}
+    intercepted=true;
+    const response=await route.fetch();signalStarted();
+    await release;await route.fulfill({response});
+  });
+  await page.locator('#sc-chart-title').fill('Precision first edit');
+  await page.locator('#sc-chart-title').blur();
+  await started;
+  await page.locator('#sc-chart-title').fill('Precision second edit');
+  await page.locator('#sc-chart-title').blur();
+  releaseSave();
+  await expect(page.locator('#sc-save-state')).toHaveText('All changes saved',{timeout:60_000});
+  expect((await getDraftDocument(page,chartId)).chart.title).toBe('Precision second edit');
+});
+
+test('smart guides and bowed seating generate editable rows', async ({page})=>{
+  test.setTimeout(240_000);
+  await page.setViewportSize({width:1600,height:1200});
+  await page.addInitScript(()=>{window.__SEATCANVAS_E2E__=true});
+  await page.goto(new URL('/wp-admin/admin.php?page=seatcanvas-editor',playground.serverUrl).href);
+  await page.waitForFunction(()=>Boolean(window.SeatCanvasEditorConfig?.nonce));
+  const id=await page.evaluate(async()=>{
+    const {apiRoot,nonce}=window.SeatCanvasEditorConfig;
+    const f='11111111-1111-4111-8111-111111111111',z='22222222-2222-4222-8222-222222222222';
+    const document={schema_version:1,chart:{title:'Studio test',unit:'px',width:1600,height:1000},
+      floors:[{id:f,name:'Ground'}],zones:[{id:z,name:'Main',floor_id:f}],
+      sections:[{id:'33333333-3333-4333-8333-333333333333',name:'Bowl',floor_id:f,zone_id:z,geometry:{x:100,y:100,width:800,height:500,rotation:0}}],
+      objects:[],metadata:{}};
+    const response=await fetch(apiRoot+'charts',{method:'POST',headers:{'Content-Type':'application/json','X-WP-Nonce':nonce},body:JSON.stringify({title:'Studio test',document})});
+    const body=await response.json();if(!response.ok)throw Error(body.message);return body.id;
+  });
+  await page.goto(new URL('/wp-admin/admin.php?page=seatcanvas-editor&chart_id='+id,playground.serverUrl).href);
+  await expect(page.locator('#sc-save-state')).toContainText('Draft loaded',{timeout:60_000});
+  await page.locator('#sc-guides-open').click();
+  await page.locator('#sc-guide-objects').uncheck();
+  await page.locator('#sc-guide-grid').check();
+  await page.locator('#sc-guide-size').fill('20');
+  await page.locator('#sc-guide-size').blur();
+  await page.locator('#sc-guide-close').click();
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('seatcanvas-guide-settings')).gridSize)).toBe(20);
+  await waitForCanvasLayout(page);
+  const mapping=await readCanvasMapping(page),start=chartPoint(mapping,500,130),end=chartPoint(mapping,517,130);
+  await page.mouse.move(start.x,start.y);await page.mouse.down();
+  await page.mouse.move(end.x,end.y,{steps:8});await page.mouse.up();
+  await expect(page.locator('#sc-selection-type')).toHaveText('Section');
+  await page.locator('#sc-inspector-fields').getByRole('button',{name:'Fill / plan seats…'}).click();
+  await page.locator('#sc-fill-layout').selectOption('bowed');
+  await page.locator('#sc-fill-bow').fill('30');
+  await page.locator('#sc-fill-target').fill('40');
+  await expect(page.locator('#sc-fill-submit')).toBeEnabled();
+  await page.locator('#sc-fill-submit').click();
+  await page.locator('#sc-save').click();
+  await expect(page.locator('#sc-save-state')).toHaveText('All changes saved',{timeout:60_000});
+  const doc=await getDraftDocument(page,id);
+  expect(doc.sections[0].geometry.x).toBeCloseTo(120,1);
+  const seats=doc.objects.filter(o=>o.type==='seat');
+  expect(seats).toHaveLength(40);
+  expect(seats.some(o=>Math.abs(o.geometry.rotation)>1)).toBe(true);
+  expect(doc.objects.some(o=>o.type==='row')).toBe(true);
+});

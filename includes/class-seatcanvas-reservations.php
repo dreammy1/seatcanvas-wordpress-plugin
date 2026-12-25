@@ -144,7 +144,7 @@ final class Reservation_Service {
 		return $start < $end ? array( 'key' => 'slots', 'start' => $start, 'end' => $end ) : false;
 	}
 	/** Read occupied and administratively blocked seats for a resolved occurrence. */
-	private static function busy_seats( $binding, $slot ) {
+	private static function busy_seats( $binding, $slot, $exclude_reservation = 0 ) {
 		global $wpdb;
 		list( , $reservations, $units ) = self::tables();
 		$blocks = $wpdb->prefix . 'seatcanvas_seat_blocks';
@@ -154,7 +154,10 @@ final class Reservation_Service {
 			$condition .= ' AND r.start_utc < %s AND r.end_utc > %s';
 			$args[] = $slot['end']; $args[] = $slot['start'];
 		}
-		$busy = $wpdb->get_col( $wpdb->prepare( "SELECT u.seat_id FROM {$units} u INNER JOIN {$reservations} r ON r.id = u.reservation_id WHERE r.binding_id = %d AND (r.state = 'confirmed' OR (r.state = 'held' AND r.expires_at > UTC_TIMESTAMP())) {$condition}", $args ) );
+		$reservation_args = $args;
+		$exclude = '';
+		if ( $exclude_reservation ) { $exclude = ' AND r.id <> %d'; $reservation_args[] = $exclude_reservation; }
+		$busy = $wpdb->get_col( $wpdb->prepare( "SELECT u.seat_id FROM {$units} u INNER JOIN {$reservations} r ON r.id = u.reservation_id WHERE r.binding_id = %d AND (r.state = 'confirmed' OR (r.state = 'held' AND r.expires_at > UTC_TIMESTAMP())) {$condition} {$exclude}", $reservation_args ) );
 		if ( $wpdb->last_error ) { throw new \RuntimeException( 'Reservation lookup failed' ); }
 		$block_sql = str_replace( 'r.', 'b.', $condition );
 		$blocked = $wpdb->get_col( $wpdb->prepare( "SELECT b.seat_id FROM {$blocks} b WHERE b.binding_id = %d {$block_sql}", $args ) );
@@ -214,6 +217,81 @@ final class Reservation_Service {
 			$result = $wpdb->delete( $wpdb->prefix . 'seatcanvas_seat_blocks', array( 'id' => $block_id, 'binding_id' => $binding_id ) );
 			if ( false === $result ) { throw new \RuntimeException( 'Block removal failed' ); }
 			return (bool) $result;
+		} );
+	}
+	/** Move a standalone confirmed reservation without changing its quantity or price. */
+	public static function reassign_confirmed( $binding_id, $reservation_id, $seat_ids, $reason ) {
+		if ( ! current_user_can( 'manage_seatcanvas' ) ) { return self::error( 'forbidden', __( 'Permission denied.', 'seatcanvas' ), 403 ); }
+		if ( ! is_array( $seat_ids ) || ! $seat_ids || count( $seat_ids ) > 100 || ! is_string( $reason ) || '' === trim( $reason ) ) {
+			return self::error( 'invalid_seat', __( 'Provide replacement seats and a reason.', 'seatcanvas' ), 400 );
+		}
+		$ids = array();
+		foreach ( $seat_ids as $id ) {
+			if ( ! is_string( $id ) || ! preg_match( Chart_Validator::ID_PATTERN, $id ) ) { return self::error( 'invalid_seat', __( 'Invalid seat ID.', 'seatcanvas' ), 400 ); }
+			$ids[] = strtolower( $id );
+		}
+		if ( count( array_unique( $ids ) ) !== count( $ids ) ) { return self::error( 'duplicate_seat', __( 'Duplicate seat IDs are not allowed.', 'seatcanvas' ), 400 ); }
+		sort( $ids, SORT_STRING );
+		return self::transaction( static function () use ( $binding_id, $reservation_id, $ids, $reason ) {
+			global $wpdb;
+			list( , $reservations, $units ) = self::tables();
+			$binding = self::lock_binding( $binding_id );
+			if ( ! $binding || 'standalone' !== $binding->provider ) {
+				return self::error( 'provider_sync_required', __( 'This booking requires its provider adapter to coordinate reassignment.', 'seatcanvas' ) );
+			}
+			$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$reservations} WHERE id = %d AND binding_id = %d AND state = 'confirmed' FOR UPDATE", $reservation_id, $binding_id ) );
+			if ( $wpdb->last_error ) { throw new \RuntimeException( 'Reservation lookup failed' ); }
+			if ( ! $row ) { return self::error( 'reservation_missing', __( 'Confirmed reservation not found.', 'seatcanvas' ), 404 ); }
+			$old = $wpdb->get_results( $wpdb->prepare( "SELECT seat_id, amount_minor, currency FROM {$units} WHERE reservation_id = %d ORDER BY seat_id", $reservation_id ), ARRAY_A );
+			if ( $wpdb->last_error ) { throw new \RuntimeException( 'Unit lookup failed' ); }
+			if ( count( $old ) !== count( $ids ) ) { return self::error( 'quantity_changed', __( 'Reassignment must preserve the seat count.', 'seatcanvas' ) ); }
+			$old_ids = array_column( $old, 'seat_id' );
+			if ( $old_ids === $ids ) { return true; }
+			$occurrence = 'event' === $binding->target_type ? array( 'date' => substr( $row->scope_key, 5 ) ) : array( 'start_utc' => $row->start_utc, 'end_utc' => $row->end_utc );
+			$slot = self::occurrence( $binding->target_type, $occurrence );
+			if ( ! $slot || (int) $row->revision_id !== (int) $binding->revision_id ) { return self::error( 'invalid_occurrence', __( 'Reservation occurrence or revision is invalid.', 'seatcanvas' ) ); }
+			if ( array_intersect( $ids, self::busy_seats( $binding, $slot, $reservation_id ) ) ) { return self::error( 'seat_unavailable', __( 'A replacement seat is reserved or blocked.', 'seatcanvas' ) ); }
+			$revision = Chart_Repository::get_revision( $row->revision_id );
+			$quotes = Seat_Pricing::quote( json_decode( $binding->price_config, true ), $revision ? json_decode( $revision->document, true ) : array(), $ids );
+			if ( is_wp_error( $quotes ) ) { return $quotes; }
+			$old_total = 0; $new_total = 0; $currency = $old[0]['currency'] ?? '';
+			foreach ( $old as $unit ) { if ( $unit['currency'] !== $currency ) { return self::error( 'price_changed', __( 'Reservation currency is inconsistent.', 'seatcanvas' ) ); } $old_total += (int) $unit['amount_minor']; }
+			foreach ( $quotes as $quote ) { if ( $quote['currency'] !== $currency ) { return self::error( 'price_changed', __( 'Reassignment would change the currency.', 'seatcanvas' ) ); } $new_total += (int) $quote['amount_minor']; }
+			if ( $old_total !== $new_total ) { return self::error( 'price_changed', __( 'Reassignment must preserve the paid total.', 'seatcanvas' ) ); }
+			if ( false === $wpdb->delete( $units, array( 'reservation_id' => $reservation_id ) ) ) { throw new \RuntimeException( 'Unit replacement failed' ); }
+			foreach ( $quotes as $seat_id => $quote ) {
+				if ( false === $wpdb->insert( $units, array_merge( array( 'reservation_id' => $reservation_id, 'seat_id' => $seat_id ), $quote ) ) ) { throw new \RuntimeException( 'Unit replacement failed' ); }
+			}
+			$audit = $wpdb->prefix . 'seatcanvas_audit';
+			$details = wp_json_encode( array( 'reservation_id' => (int) $reservation_id, 'binding_id' => (int) $binding_id, 'before' => $old_ids, 'after' => $ids, 'reason' => sanitize_text_field( $reason ) ) );
+			if ( false === $wpdb->insert( $audit, array( 'chart_id' => $binding->chart_id, 'actor_user_id' => get_current_user_id(), 'action' => 'reservation_reassigned', 'details' => $details, 'created_at' => gmdate( 'Y-m-d H:i:s' ) ) ) ) { throw new \RuntimeException( 'Audit write failed' ); }
+			return true;
+		} );
+	}
+	/** Move a standalone booking to another occurrence while retaining its seats. */
+	public static function reschedule_confirmed( $binding_id, $reservation_id, $occurrence, $reason ) {
+		if ( ! current_user_can( 'manage_seatcanvas' ) ) { return self::error( 'forbidden', __( 'Permission denied.', 'seatcanvas' ), 403 ); }
+		if ( ! is_string( $reason ) || '' === trim( $reason ) ) { return self::error( 'invalid_reason', __( 'Provide a reason for rescheduling.', 'seatcanvas' ), 400 ); }
+		return self::transaction( static function () use ( $binding_id, $reservation_id, $occurrence, $reason ) {
+			global $wpdb;
+			list( , $reservations, $units ) = self::tables();
+			$binding = self::lock_binding( $binding_id );
+			if ( ! $binding || 'standalone' !== $binding->provider ) { return self::error( 'provider_sync_required', __( 'This booking requires its provider adapter to coordinate rescheduling.', 'seatcanvas' ) ); }
+			$slot = self::occurrence( $binding->target_type, $occurrence );
+			if ( ! $slot ) { return self::error( 'invalid_occurrence', __( 'Invalid booking occurrence.', 'seatcanvas' ), 400 ); }
+			$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$reservations} WHERE id = %d AND binding_id = %d AND state = 'confirmed' FOR UPDATE", $reservation_id, $binding_id ) );
+			if ( $wpdb->last_error ) { throw new \RuntimeException( 'Reservation lookup failed' ); }
+			if ( ! $row || (int) $row->revision_id !== (int) $binding->revision_id ) { return self::error( 'reservation_missing', __( 'Confirmed reservation not found.', 'seatcanvas' ), 404 ); }
+			$seats = $wpdb->get_col( $wpdb->prepare( "SELECT seat_id FROM {$units} WHERE reservation_id = %d", $reservation_id ) );
+			if ( $wpdb->last_error || ! $seats ) { throw new \RuntimeException( 'Unit lookup failed' ); }
+			if ( array_intersect( $seats, self::busy_seats( $binding, $slot, $reservation_id ) ) ) { return self::error( 'seat_unavailable', __( 'A seat is unavailable at the new occurrence.', 'seatcanvas' ) ); }
+			$before = array( 'scope_key' => $row->scope_key, 'start_utc' => $row->start_utc, 'end_utc' => $row->end_utc );
+			$after = array( 'scope_key' => $slot['key'], 'start_utc' => $slot['start'], 'end_utc' => $slot['end'] );
+			if ( $before === $after ) { return true; }
+			if ( false === $wpdb->update( $reservations, array_merge( $after, array( 'updated_at' => gmdate( 'Y-m-d H:i:s' ) ) ), array( 'id' => $reservation_id ) ) ) { throw new \RuntimeException( 'Occurrence update failed' ); }
+			$details = wp_json_encode( array( 'reservation_id' => (int) $reservation_id, 'binding_id' => (int) $binding_id, 'before' => $before, 'after' => $after, 'reason' => sanitize_text_field( $reason ) ) );
+			if ( false === $wpdb->insert( $wpdb->prefix . 'seatcanvas_audit', array( 'chart_id' => $binding->chart_id, 'actor_user_id' => get_current_user_id(), 'action' => 'reservation_rescheduled', 'details' => $details, 'created_at' => gmdate( 'Y-m-d H:i:s' ) ) ) ) { throw new \RuntimeException( 'Audit write failed' ); }
+			return true;
 		} );
 	}
 
