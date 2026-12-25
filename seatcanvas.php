@@ -2,15 +2,15 @@
 /**
  * Plugin Name: SeatCanvas
  * Description: A standalone WordPress seat-chart builder foundation.
- * Version: 0.1.20
+ * Version: 0.1.24
  * Requires at least: 6.2
  * Requires PHP: 7.4
  * Text Domain: seatcanvas
  * @package SeatCanvas
  */
 defined( 'ABSPATH' ) || exit;
-define( 'SEATCANVAS_VERSION', '0.1.20' );
-define( 'SEATCANVAS_SCHEMA_VERSION', '1.2.0' );
+define( 'SEATCANVAS_VERSION', '0.1.24' );
+define( 'SEATCANVAS_SCHEMA_VERSION', '1.3.0' );
 define( 'SEATCANVAS_FILE', __FILE__ );
 define( 'SEATCANVAS_PATH', plugin_dir_path( __FILE__ ) );
 define( 'SEATCANVAS_URL', plugin_dir_url( __FILE__ ) );

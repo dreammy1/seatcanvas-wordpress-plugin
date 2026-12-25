@@ -33,6 +33,7 @@ final class Activator {
 		$bindings = $wpdb->prefix . 'seatcanvas_bindings';
 		$reservations = $wpdb->prefix . 'seatcanvas_reservations';
 		$units = $wpdb->prefix . 'seatcanvas_reservation_units';
+		$blocks = $wpdb->prefix . 'seatcanvas_seat_blocks';
 		dbDelta( "CREATE TABLE {$charts} (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			chart_uuid char(36) NOT NULL,
@@ -120,8 +121,22 @@ final class Activator {
 			UNIQUE KEY reservation_seat (reservation_id,seat_id),
 			KEY seat_id (seat_id)
 		) {$collate};" );
+		dbDelta( "CREATE TABLE {$blocks} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			binding_id bigint(20) unsigned NOT NULL,
+			scope_key varchar(100) NOT NULL,
+			start_utc datetime DEFAULT NULL,
+			end_utc datetime DEFAULT NULL,
+			seat_id char(36) NOT NULL,
+			reason varchar(190) NOT NULL,
+			created_by bigint(20) unsigned NOT NULL,
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY binding_scope (binding_id,scope_key),
+			KEY seat_id (seat_id)
+		) {$collate};" );
 		// Reservation and revision operations require transactional row locks.
-		foreach ( array( $charts, $revisions, $audit, $bindings, $reservations, $units ) as $table ) {
+		foreach ( array( $charts, $revisions, $audit, $bindings, $reservations, $units, $blocks ) as $table ) {
 			$status = $wpdb->get_row( $wpdb->prepare( "SHOW TABLE STATUS WHERE Name = %s", $table ) );
 			if ( ! $status ) {
 				return;

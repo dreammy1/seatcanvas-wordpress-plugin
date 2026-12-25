@@ -25,7 +25,9 @@ final class Editor_Admin {
 		wp_enqueue_script( 'seatcanvas-templates', SEATCANVAS_URL . 'assets/editor/seatcanvas-templates.js', array(), SEATCANVAS_VERSION, true );
 		wp_enqueue_script( 'seatcanvas-library', SEATCANVAS_URL . 'assets/editor/seatcanvas-library.js', array(), SEATCANVAS_VERSION, true );
 		wp_enqueue_script( 'seatcanvas-seating', SEATCANVAS_URL . 'assets/editor/seatcanvas-seating.js', array(), SEATCANVAS_VERSION, true );
-		wp_enqueue_script( 'seatcanvas-editor', SEATCANVAS_URL . 'assets/editor/seatcanvas-editor.js', array( 'seatcanvas-geometry', 'seatcanvas-interaction', 'seatcanvas-structure', 'seatcanvas-templates', 'seatcanvas-seating', 'seatcanvas-library' ), SEATCANVAS_VERSION, true );
+		wp_enqueue_script( 'seatcanvas-precision', SEATCANVAS_URL . 'assets/editor/seatcanvas-precision.js', array( 'seatcanvas-interaction', 'seatcanvas-geometry' ), SEATCANVAS_VERSION, true );
+		wp_enqueue_script( 'seatcanvas-studio-layout', SEATCANVAS_URL . 'assets/editor/seatcanvas-studio-layout.js', array( 'seatcanvas-geometry' ), SEATCANVAS_VERSION, true );
+		wp_enqueue_script( 'seatcanvas-editor', SEATCANVAS_URL . 'assets/editor/seatcanvas-editor.js', array( 'seatcanvas-geometry', 'seatcanvas-interaction', 'seatcanvas-structure', 'seatcanvas-templates', 'seatcanvas-seating', 'seatcanvas-library', 'seatcanvas-precision', 'seatcanvas-studio-layout' ), SEATCANVAS_VERSION, true );
 		wp_localize_script( 'seatcanvas-editor', 'SeatCanvasEditorConfig', array(
 			'apiRoot' => esc_url_raw( rest_url( 'seatcanvas/v1/' ) ),
 			'nonce' => wp_create_nonce( 'wp_rest' ),
@@ -119,7 +121,7 @@ final class Editor_Admin {
 							<button type="button" class="sc-tool" data-tool="paint_category" title="Paint category (P)" aria-pressed="false">◉ <small>P</small><b><?php esc_html_e( 'Paint category', 'seatcanvas' ); ?></b></button>
 							<button type="button" class="sc-tool" data-tool="paint_seat_type" title="Seat types (Y)" aria-pressed="false">♿ <small>Y</small><b><?php esc_html_e( 'Seat types', 'seatcanvas' ); ?></b></button>
 						</div>
-						<div class="sc-tool-group"><span><?php esc_html_e( 'VIEW & HELP', 'seatcanvas' ); ?></span><button type="button" class="button" id="sc-fit"><?php esc_html_e( 'Fit canvas', 'seatcanvas' ); ?></button><button type="button" class="button" id="sc-add-floor"><?php esc_html_e( '+ Floor & zone', 'seatcanvas' ); ?></button><button type="button" class="button" id="sc-manage-floor"><?php esc_html_e( 'Manage floor / zone', 'seatcanvas' ); ?></button><button type="button" class="button" id="sc-help-shortcuts"><?php esc_html_e( 'Help & shortcuts (?)', 'seatcanvas' ); ?></button><button type="button" class="button" id="sc-quick-search"><?php esc_html_e( 'Quick search (Ctrl+K)', 'seatcanvas' ); ?></button></div>
+						<div class="sc-tool-group"><span><?php esc_html_e( 'VIEW & HELP', 'seatcanvas' ); ?></span><button type="button" class="button" id="sc-fit"><?php esc_html_e( 'Fit canvas', 'seatcanvas' ); ?></button><button type="button" class="button" id="sc-guides-open"><?php esc_html_e( 'Smart guides', 'seatcanvas' ); ?></button><button type="button" class="button" id="sc-precision-open"><?php esc_html_e( 'Precision layout', 'seatcanvas' ); ?></button><button type="button" class="button" id="sc-spacing-open"><?php esc_html_e( 'Review seat overlaps', 'seatcanvas' ); ?></button><button type="button" class="button" id="sc-add-floor"><?php esc_html_e( '+ Floor & zone', 'seatcanvas' ); ?></button><button type="button" class="button" id="sc-manage-floor"><?php esc_html_e( 'Manage floor / zone', 'seatcanvas' ); ?></button><button type="button" class="button" id="sc-help-shortcuts"><?php esc_html_e( 'Help & shortcuts (?)', 'seatcanvas' ); ?></button><button type="button" class="button" id="sc-quick-search"><?php esc_html_e( 'Quick search (Ctrl+K)', 'seatcanvas' ); ?></button></div>
 					</aside>
 					<aside id="sc-structure-panel" class="sc-structure-panel" hidden aria-label="<?php esc_attr_e( 'Canonical canvas structure', 'seatcanvas' ); ?>">
 						<header class="sc-structure-head"><div><strong><?php esc_html_e( 'Structure', 'seatcanvas' ); ?></strong><small id="sc-structure-summary"><?php esc_html_e( 'Chart items', 'seatcanvas' ); ?></small></div><button type="button" class="button" id="sc-structure-close"><?php esc_html_e( 'Close', 'seatcanvas' ); ?></button></header>
@@ -233,6 +235,41 @@ final class Editor_Admin {
 						</div>
 					</div>
 				</section>
+				<dialog id="sc-guides-dialog" class="sc-precision-dialog" aria-labelledby="sc-guides-title">
+					<h2 id="sc-guides-title"><?php esc_html_e( 'Smart guides', 'seatcanvas' ); ?></h2>
+					<p><?php esc_html_e( 'Snap while dragging. Hold Alt to temporarily bypass snapping.', 'seatcanvas' ); ?></p>
+					<label class="sc-guide-check"><input type="checkbox" id="sc-guide-objects" checked /> <?php esc_html_e( 'Align to objects', 'seatcanvas' ); ?></label>
+					<label class="sc-guide-check"><input type="checkbox" id="sc-guide-grid" /> <?php esc_html_e( 'Snap to grid', 'seatcanvas' ); ?></label>
+					<label><?php esc_html_e( 'Grid size in chart units', 'seatcanvas' ); ?> <input id="sc-guide-size" type="number" min="0.01" max="10000" step="any" value="10" /></label>
+					<div class="sc-precision-actions"><button type="button" class="button" id="sc-guide-close"><?php esc_html_e( 'Done', 'seatcanvas' ); ?></button></div>
+				</dialog>
+				<dialog id="sc-spacing-dialog" class="sc-precision-dialog" aria-labelledby="sc-spacing-title">
+					<h2 id="sc-spacing-title"><?php esc_html_e( 'Seat overlap review', 'seatcanvas' ); ?></h2>
+					<p><?php esc_html_e( 'Checks seat bounding boxes on the active floor. Rotated seats can produce false positives. Review each pair before editing.', 'seatcanvas' ); ?></p>
+					<p id="sc-spacing-summary" role="status" aria-live="polite"></p>
+					<ul id="sc-spacing-results"></ul>
+					<div class="sc-precision-actions"><button type="button" class="button" id="sc-spacing-close"><?php esc_html_e( 'Close', 'seatcanvas' ); ?></button></div>
+				</dialog>
+				<dialog id="sc-precision-dialog" class="sc-precision-dialog" aria-labelledby="sc-precision-title">
+					<h2 id="sc-precision-title"><?php esc_html_e( 'Precision layout', 'seatcanvas' ); ?></h2>
+					<p><?php esc_html_e( 'Select items on the canvas. Align to the first selected item, distribute equal gaps, or snap bounds to a grid.', 'seatcanvas' ); ?></p>
+					<label><?php esc_html_e( 'Operation', 'seatcanvas' ); ?>
+					<select id="sc-precision-operation">
+						<option value="left"><?php esc_html_e( 'Align left edges', 'seatcanvas' ); ?></option>
+						<option value="center-x"><?php esc_html_e( 'Align horizontal centres', 'seatcanvas' ); ?></option>
+						<option value="right"><?php esc_html_e( 'Align right edges', 'seatcanvas' ); ?></option>
+						<option value="top"><?php esc_html_e( 'Align top edges', 'seatcanvas' ); ?></option>
+						<option value="center-y"><?php esc_html_e( 'Align vertical centres', 'seatcanvas' ); ?></option>
+						<option value="bottom"><?php esc_html_e( 'Align bottom edges', 'seatcanvas' ); ?></option>
+						<option value="space-x"><?php esc_html_e( 'Distribute horizontal gaps', 'seatcanvas' ); ?></option>
+						<option value="space-y"><?php esc_html_e( 'Distribute vertical gaps', 'seatcanvas' ); ?></option>
+						<option value="grid"><?php esc_html_e( 'Snap to grid', 'seatcanvas' ); ?></option>
+					</select></label>
+					<label id="sc-precision-grid-label" hidden><?php esc_html_e( 'Grid size in chart units', 'seatcanvas' ); ?> <input id="sc-precision-grid" type="number" min="0.01" max="10000" step="any" value="10" /></label>
+					<p id="sc-precision-summary" role="status" aria-live="polite"></p>
+					<ul id="sc-precision-moves"></ul>
+					<div class="sc-precision-actions"><button type="button" class="button" id="sc-precision-close"><?php esc_html_e( 'Cancel', 'seatcanvas' ); ?></button><button type="button" class="button button-primary" id="sc-precision-apply" disabled><?php esc_html_e( 'Apply layout', 'seatcanvas' ); ?></button></div>
+				</dialog>
 				<section id="sc-fill-dialog" class="sc-dialog-overlay" role="dialog" aria-modal="true" aria-labelledby="sc-fill-title" hidden>
 					<div class="sc-dialog-modal">
 						<header class="sc-dialog-head">
@@ -241,6 +278,10 @@ final class Editor_Admin {
 						</header>
 						<div class="sc-dialog-body">
 							<div class="sc-fill-preview" id="sc-fill-preview" aria-hidden="true"></div>
+							<div class="sc-fill-row">
+								<div class="sc-field"><label for="sc-fill-layout"><?php esc_html_e( 'Row layout', 'seatcanvas' ); ?></label><select id="sc-fill-layout"><option value="straight"><?php esc_html_e( 'Straight', 'seatcanvas' ); ?></option><option value="bowed"><?php esc_html_e( 'Bowed / fan', 'seatcanvas' ); ?></option></select></div>
+								<div class="sc-field"><label for="sc-fill-bow"><?php esc_html_e( 'Total bow angle (°)', 'seatcanvas' ); ?></label><input id="sc-fill-bow" type="number" min="-60" max="60" step="1" value="30" disabled /></div>
+							</div>
 							<div class="sc-field"><label for="sc-fill-target"><?php esc_html_e( 'Target seat count', 'seatcanvas' ); ?></label><input id="sc-fill-target" type="number" min="1" step="1" value="40" /></div>
 							<div class="sc-fill-row">
 								<div class="sc-field"><label for="sc-fill-rowmode"><?php esc_html_e( 'Row count', 'seatcanvas' ); ?></label><select id="sc-fill-rowmode"><option value="auto"><?php esc_html_e( 'Automatic', 'seatcanvas' ); ?></option><option value="exact"><?php esc_html_e( 'Exact', 'seatcanvas' ); ?></option></select></div>
