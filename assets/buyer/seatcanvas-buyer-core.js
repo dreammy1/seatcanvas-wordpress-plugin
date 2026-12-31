@@ -40,8 +40,10 @@ export function buildBuyerModel(document) {
   const zones = Array.isArray(document.zones) ? document.zones : [];
   const objects = document.objects;
   const sectionById = new Map(sections.map((section) => [String(section.id), section]));
+  const zoneById = new Map(zones.map((zone) => [String(zone.id), zone]));
   const rows = objects.filter((item) => item.type === "row");
   const rowById = new Map(rows.map((row) => [String(row.id), row]));
+  const tables = objects.filter((item) => item.type === "table");
   const sectionSettings = new Map(
     (document.pluginExtensions?.sections3D || []).map((entry) => [String(entry.sectionId), entry])
   );
@@ -58,8 +60,10 @@ export function buildBuyerModel(document) {
   });
   const seats = visibleSeats.map((seat) => {
     const row = rowById.get(String(seat.row_id)) || null;
-    const section = sectionById.get(String(seat.section_id)) || null;
-    const categoryId = String(seat.category_id || row?.category_id || section?.category_id || "general");
+    const table = tables.find(item => String(item.id) === String(seat.table_id) || (item.seat_ids || []).some(id => String(id) === String(seat.id))) || null;
+    const section = sectionById.get(String(seat.section_id || row?.section_id || table?.section_id || "")) || null;
+    const zone = zoneById.get(String(seat.zone_id || section?.zone_id || row?.zone_id || table?.zone_id || "")) || null;
+    const categoryId = String(seat.category_id || row?.category_id || table?.category_id || section?.category_id || zone?.category_id || "general");
     if (!categorySeen.has(categoryId)) { categorySeen.add(categoryId); categoryOrder.push(categoryId); }
     const geometry = seat.geometry || {};
     const x = safeNumber(geometry.x) + safeNumber(geometry.width, 20) / 2;
@@ -71,12 +75,13 @@ export function buildBuyerModel(document) {
       seatNumber: String(seat.seat_number ?? seat.label ?? ""),
       rowId: seat.row_id ? String(seat.row_id) : "",
       rowLabel: String(row?.label || row?.name || ""),
-      sectionId: seat.section_id ? String(seat.section_id) : "",
+      sectionId: String(seat.section_id || row?.section_id || table?.section_id || ""),
       sectionName: String(section?.name || ""),
-      floorId: seat.floor_id ? String(seat.floor_id) : String(section?.floor_id || ""),
-      zoneId: seat.zone_id ? String(seat.zone_id) : String(section?.zone_id || ""),
+      floorId: String(seat.floor_id || section?.floor_id || row?.floor_id || table?.floor_id || ""),
+      zoneId: String(seat.zone_id || section?.zone_id || row?.zone_id || table?.zone_id || ""),
       categoryId,
       categoryName: String(categoryById.get(categoryId)?.name || displayName(categoryId, "General")),
+      seatStyle: [seat.seat_style, row?.seat_style, table?.seat_style, section?.seat_style, zone?.seat_style, categoryById.get(categoryId)?.seat_style].find(value => ["standard", "theatre", "dining", "folding", "armchair", "recliner", "stool", "bench", "sofa-two"].includes(value)) || "theatre",
       accessible: Boolean(seat.accessible) || (Array.isArray(attributes.types) && attributes.types.some((type) => type === "wheelchair" || type === "companion" || type === "aisle_transfer")),
       seatTypes: Array.isArray(attributes.types) ? attributes.types.filter((type) => typeof type === "string") : [],
       aisle: Boolean(attributes.aisle),
@@ -111,7 +116,7 @@ export function buildBuyerModel(document) {
   const sectionList = sections.map((section) => ({
     ...section,
     label: String(section.name || section.id),
-    categoryId: String(section.category_id || "general"),
+    categoryId: String(section.category_id || zoneById.get(String(section.zone_id))?.category_id || "general"),
     bounds: sectionBounds(section),
     settings3D: sectionSettings.get(String(section.id)) || {},
     radialRows: rows.filter(row => String(row.section_id) === String(section.id)).length,
@@ -127,7 +132,7 @@ export function buildBuyerModel(document) {
   return {
     chart: document.chart || { title: "Venue", unit: "px" },
     floors, zones, sections: sectionList, rows, seats, stageObjects,
-    categoryColors, categories, focalPoint,
+    categoryColors, categories, focalPoint, zoneById,
     buyerTemplate,
     panoramas: Array.isArray(document.metadata?.buyerPanoramas) ? document.metadata.buyerPanoramas : (Array.isArray(document.metadata?.panoramas) ? document.metadata.panoramas : []),
     rowById, seatById: new Map(seats.map(seat => [seat.id, seat])),

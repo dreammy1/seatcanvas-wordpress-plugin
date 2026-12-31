@@ -58,7 +58,7 @@ jobs:
             mkdir -p "$destination/seatcanvas/assets"
             cp "$source/seatcanvas.php" "$destination/seatcanvas/"
             cp -R "$source/includes" "$destination/seatcanvas/"
-            cp -R "$source/assets/editor" "$source/assets/buyer" "$destination/seatcanvas/assets/"
+            cp -R "$source/assets/." "$destination/seatcanvas/assets/"
             test -s "$destination/seatcanvas/seatcanvas.php"
             test -s "$destination/seatcanvas/includes/class-seatcanvas.php"
             test -s "$destination/seatcanvas/includes/class-seatcanvas-editor-admin.php"

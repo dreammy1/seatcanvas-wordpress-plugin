@@ -1,0 +1,55 @@
+.sc-brand-logo {
+  display:inline-block; flex:none; width:44px; height:44px; object-fit:contain;
+  filter:drop-shadow(0 5px 9px rgba(23,48,91,.24));
+  transform-origin:50% 55%; animation:sc-brand-float 5.8s ease-in-out infinite;
+}
+@keyframes sc-brand-float {
+  0%,100% { transform:perspective(420px) rotateY(-8deg) rotateX(3deg) translateY(0); }
+  50% { transform:perspective(420px) rotateY(9deg) rotateX(-2deg) translateY(-2px); }
+}
+#wpbody-content .sc-admin h1 { display:flex; align-items:center; gap:12px; }
+#wpbody-content .sc-admin h1::before {
+  content:""; flex:none; width:52px; height:52px;
+  background:center / contain no-repeat url("seatcanvas-brand-mark.png");
+  filter:drop-shadow(0 7px 12px rgba(21,48,94,.18));
+  animation:sc-brand-float 5.8s ease-in-out infinite;
+}
+#adminmenu #toplevel_page_seatcanvas .wp-menu-image {
+  background:center / 25px 25px no-repeat url("seatcanvas-brand-mark.png")!important;
+  transform-origin:50% 50%; animation:sc-menu-brand 8s ease-in-out infinite;
+}
+#adminmenu #toplevel_page_seatcanvas .wp-menu-image::before { content:""; display:none; }
+@keyframes sc-menu-brand {
+  0%,88%,100% { transform:perspective(200px) rotateY(0); }
+  94% { transform:perspective(200px) rotateY(22deg); }
+}
+.sc-brand-footer {
+  display:flex; align-items:center; justify-content:center; gap:9px;
+  margin:18px 0 4px; padding:12px 10px; color:#718096;
+  font-size:12px; letter-spacing:.015em;
+}
+.sc-brand-footer img { width:25px; height:25px; object-fit:contain; filter:drop-shadow(0 3px 5px rgba(23,48,91,.2)); }
+.sc-brand-footer strong { color:#43536a; font-weight:650; }
+#seatcanvas-editor .sc-brand-logo { width:34px; height:34px; }
+#seatcanvas-editor .sc-save-state.is-loading,
+#seatcanvas-editor .sc-save-state.is-saving { display:inline-flex; align-items:center; gap:7px; }
+#seatcanvas-editor .sc-save-state.is-loading::before,
+#seatcanvas-editor .sc-save-state.is-saving::before {
+  content:""; width:21px; height:21px; flex:none; background:center / contain no-repeat url("seatcanvas-brand-mark.png");
+  animation:sc-brand-loader 1.45s linear infinite; filter:drop-shadow(0 2px 4px rgba(25,55,102,.22));
+}
+@keyframes sc-brand-loader {
+  0% { transform:perspective(120px) rotateY(0) rotateZ(0); }
+  50% { transform:perspective(120px) rotateY(180deg) rotateZ(18deg); }
+  100% { transform:perspective(120px) rotateY(360deg) rotateZ(0); }
+}
+@media (max-width:782px) {
+  #wpbody-content .sc-admin h1::before { width:42px; height:42px; }
+  .sc-brand-footer { margin-top:14px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .sc-brand-logo, #wpbody-content .sc-admin h1::before,
+  #adminmenu #toplevel_page_seatcanvas .wp-menu-image,
+  #seatcanvas-editor .sc-save-state.is-loading::before,
+  #seatcanvas-editor .sc-save-state.is-saving::before { animation:none!important; transform:none!important; }
+}

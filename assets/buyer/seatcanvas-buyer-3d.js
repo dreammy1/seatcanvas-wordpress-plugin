@@ -783,8 +783,9 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
 
   const categorySeats = new Map();
   model.seats.forEach((seat) => {
-    if (!categorySeats.has(seat.categoryId)) categorySeats.set(seat.categoryId, []);
-    categorySeats.get(seat.categoryId).push(seat);
+    const groupKey = `${seat.categoryId}::${seat.seatStyle || "theatre"}`;
+    if (!categorySeats.has(groupKey)) categorySeats.set(groupKey, { categoryId: seat.categoryId, style: seat.seatStyle || "theatre", seats: [] });
+    categorySeats.get(groupKey).seats.push(seat);
     const point = seatWorldPoint(seat, model);
     const section = model.sectionById?.get(String(seat.sectionId)) || null;
     const tierY = sectionElevation(section || { settings3D: {} });
@@ -827,13 +828,24 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
   chairBack.translate(0, 0, -0.39);
   const chairCushion = chairBack.clone();
   chairCushion.rotateX(-Math.PI / 2);
+  const chairStyleBack = (style) => {
+    const shape=new THREE.Shape();
+    if(style==='dining'){shape.moveTo(-.34,-.5);shape.lineTo(.34,-.5);shape.lineTo(.29,.28);shape.quadraticCurveTo(0,.58,-.29,.28);shape.closePath()}
+    else if(style==='folding'){shape.moveTo(-.42,-.5);shape.lineTo(.42,-.5);shape.lineTo(.42,.5);shape.lineTo(-.42,.5);shape.closePath()}
+    else if(style==='armchair'){shape.moveTo(-.48,-.5);shape.lineTo(.48,-.5);shape.lineTo(.5,.22);shape.quadraticCurveTo(.52,.5,.27,.48);shape.lineTo(-.27,.48);shape.quadraticCurveTo(-.52,.5,-.5,.22);shape.closePath()}
+    else if(style==='standard'||style==='recliner'){shape.moveTo(-.42,-.5);shape.lineTo(.42,-.5);shape.lineTo(.42,.27);shape.quadraticCurveTo(.4,.5,.2,.5);shape.lineTo(-.2,.5);shape.quadraticCurveTo(-.4,.5,-.42,.27);shape.closePath()}
+    else{shape.moveTo(-.38,-.5);shape.lineTo(.38,-.5);shape.quadraticCurveTo(.5,-.5,.5,-.36);shape.lineTo(.46,.3);shape.quadraticCurveTo(.44,.5,.28,.5);shape.lineTo(-.28,.5);shape.quadraticCurveTo(-.44,.5,-.46,.3);shape.lineTo(-.5,-.36);shape.quadraticCurveTo(-.5,-.5,-.38,-.5);shape.closePath()}
+    const geometry=new THREE.ExtrudeGeometry(shape,{depth:.78,bevelEnabled:style!=='folding',bevelSize:.045,bevelThickness:.11,bevelSegments:1,curveSegments:4,steps:1});geometry.translate(0,0,-.39);return geometry;
+  };
   const box = new THREE.BoxGeometry(1, 1, 1);
   const legMaterial = new THREE.MeshStandardMaterial({ color: "#414650", roughness: 0.84 });
-  categorySeats.forEach((seats, categoryId) => {
+  categorySeats.forEach(({ seats, categoryId, style }) => {
+    const profile={standard:{back:.54,width:.88,cushion:.16,arms:false,lean:.06},theatre:{back:.72,width:.98,cushion:.19,arms:true,arm:.085,lean:.12},dining:{back:.55,width:.72,cushion:.14,arms:false,lean:.1},folding:{back:.48,width:.84,cushion:.1,arms:false,lean:.03},armchair:{back:.76,width:1.12,cushion:.25,arms:true,arm:.14,lean:.1},recliner:{back:.94,width:1.14,cushion:.28,arms:true,arm:.16,lean:-.17},stool:{back:0,width:.82,cushion:.14,arms:false,lean:0,round:true},bench:{back:.1,width:1.5,cushion:.16,arms:false,lean:.08},'sofa-two':{back:.64,width:1.65,cushion:.28,arms:true,arm:.17,lean:.08}}[style]||{back:.72,width:.98,cushion:.19,arms:true,arm:.085,lean:.12};
+    const styleBack=chairStyleBack(style),styleCushion=profile.round?new THREE.CylinderGeometry(.5,.46,1,24):styleBack.clone();if(!profile.round)styleCushion.rotateX(-Math.PI/2);
     const baseMaterial = new THREE.MeshStandardMaterial({ color: model.categoryColors.get(categoryId), roughness: 0.72 });
     const backMaterial = new THREE.MeshStandardMaterial({ color: model.categoryColors.get(categoryId), roughness: 0.76 });
-    const cushion = new THREE.InstancedMesh(chairCushion, baseMaterial, seats.length);
-    const back = new THREE.InstancedMesh(chairBack, backMaterial, seats.length);
+    const cushion = new THREE.InstancedMesh(styleCushion, baseMaterial, seats.length);
+    const back = new THREE.InstancedMesh(styleBack, backMaterial, seats.length);
     const legs = new THREE.InstancedMesh(box, legMaterial, seats.length * 4);
     const arms = new THREE.InstancedMesh(box, legMaterial, seats.length * 2);
     cushion.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -845,19 +857,22 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     const dummy = new THREE.Object3D();
     seats.forEach((seat, index) => {
       const item = seatWorld.get(seat.id);
+      const backHeight = profile.back;
+      const hasArms = profile.arms;
+      const seatWidthScale = profile.width;
       ids[index] = seat.id;
       const backOffset = new THREE.Vector3(0, 0, item.seatDepth * 0.37).applyAxisAngle(new THREE.Vector3(0, 1, 0), item.rotation);
       dummy.position.copy(item.position).add(new THREE.Vector3(0, 0.34, 0));
       dummy.rotation.set(0, item.rotation, 0);
-      dummy.scale.set(item.seatWidth, 0.19, item.seatDepth);
+      dummy.scale.set(item.seatWidth * seatWidthScale, profile.cushion, item.seatDepth);
       dummy.updateMatrix();
       baseMatrices.cushion[index] = dummy.matrix.clone();
       cushion.setMatrixAt(index, dummy.matrix);
 
-      dummy.position.copy(item.position).add(new THREE.Vector3(0, 0.72, 0)).add(backOffset);
+      dummy.position.copy(item.position).add(new THREE.Vector3(0, 0.34 + backHeight * 0.52, 0)).add(backOffset);
       dummy.rotation.order = "YXZ";
-      dummy.rotation.set(0.12, item.rotation, 0, "YXZ");
-      dummy.scale.set(item.seatWidth * 0.98, 0.72, 0.14);
+      dummy.rotation.set(profile.lean, item.rotation, 0, "YXZ");
+      dummy.scale.set(item.seatWidth * seatWidthScale, Math.max(.01,backHeight), style === "recliner" ? 0.2 : 0.14);
       dummy.updateMatrix();
       baseMatrices.back[index] = dummy.matrix.clone();
       back.setMatrixAt(index, dummy.matrix);
@@ -867,7 +882,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
           .applyAxisAngle(new THREE.Vector3(0, 1, 0), item.rotation);
         dummy.position.copy(item.position).add(offset).add(new THREE.Vector3(0, 0.51, 0));
         dummy.rotation.set(0, item.rotation, 0);
-        dummy.scale.set(0.085, 0.065, item.seatDepth * 0.86);
+        dummy.scale.set(hasArms ? (profile.arm||.085) : 0, hasArms ? (style==='recliner'?.14:.065) : 0, item.seatDepth * 0.86);
         dummy.updateMatrix();
         const instanceIndex = index * 2 + armIndex;
         baseMatrices.arms[instanceIndex] = dummy.matrix.clone();
@@ -903,7 +918,7 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     back.userData.seatIds = ids;
     legs.userData.seatIds = ids;
     scene.add(cushion, back, legs, arms);
-    seatMeshGroups.set(categoryId, { cushion, back, legs, arms, ids, baseMatrices, baseColor: model.categoryColors.get(categoryId) });
+    seatMeshGroups.set(`${categoryId}::${style}`, { cushion, back, legs, arms, ids, baseMatrices, baseColor: model.categoryColors.get(categoryId) });
   });
 
   let crowdGroup = null, crowdRecords = [];
@@ -1697,6 +1712,8 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
     setAccessibleOnly,
     setFloor,
     setZone,
+    getViewState(){return{yaw,pitch,distance,viewSeatId}},
+    restoreViewState(state){if(!state)return;yaw=Number.isFinite(Number(state.yaw))?Number(state.yaw):yaw;pitch=clamp(Number(state.pitch)||pitch,.16,1.42);distance=clamp(Number(state.distance)||distance,2,maxDimension*3+60);viewSeatId=state.viewSeatId||null;applyCamera();sceneDirty=true},
     destroy() {
       disposed = true;
       cancelAnimationFrame(animationFrame);
@@ -1713,4 +1730,70 @@ export function createBuyer3DViewer(container, badgeLayer, model, callbacks = {}
       container.replaceChildren();
     }
   };
+}
+
+export function createSeatStylePreview(container, initialStyle = "theatre", initialColor = "#d55b78") {
+  const renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,powerPreference:"low-power"});
+  renderer.setPixelRatio(Math.min(1.5,window.devicePixelRatio||1));renderer.outputColorSpace=THREE.SRGBColorSpace;
+  container.replaceChildren(renderer.domElement);renderer.domElement.className="sc-seat-style-preview-canvas";renderer.domElement.setAttribute("role","img");
+  renderer.domElement.setAttribute("aria-label","Rotating three-dimensional seat design preview");
+  const scene=new THREE.Scene();scene.background=new THREE.Color("#171b24");
+  const camera=new THREE.PerspectiveCamera(36,1,.1,100);camera.position.set(3.2,2.55,4.2);camera.lookAt(0,.82,0);
+  scene.add(new THREE.HemisphereLight("#ffffff","#333845",2.1));
+  const key=new THREE.DirectionalLight("#fff4e6",3.2);key.position.set(3,5,3);scene.add(key);
+  const fill=new THREE.DirectionalLight("#93b8ff",1.15);fill.position.set(-3,2,-2);scene.add(fill);
+  const floor=new THREE.Mesh(new THREE.CircleGeometry(2,48),new THREE.MeshStandardMaterial({color:"#262b35",roughness:.86}));floor.rotation.x=-Math.PI/2;floor.position.y=-.04;scene.add(floor);
+  const model=new THREE.Group();scene.add(model);
+  const metal=new THREE.MeshStandardMaterial({color:"#3b424e",roughness:.63,metalness:.18});
+  const disposeModel=()=>{model.traverse(object=>{if(object.geometry)object.geometry.dispose();if(object.material&&!Array.isArray(object.material))object.material.dispose()});model.clear()};
+  const box=(parent,material,x,y,z,w,h,d,rotationX=0)=>{const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);mesh.position.set(x,y,z);mesh.rotation.x=rotationX;parent.add(mesh);return mesh};
+  const cylinder=(parent,material,x,y,z,rTop,rBottom,h)=>{const mesh=new THREE.Mesh(new THREE.CylinderGeometry(rTop,rBottom,h,24),material);mesh.position.set(x,y,z);parent.add(mesh);return mesh};
+  const roundedBack=(style,material,width,height,lean=0)=>{
+    const shape=new THREE.Shape();
+    if(style==="dining"){shape.moveTo(-.36,-.5);shape.lineTo(.36,-.5);shape.lineTo(.3,.24);shape.quadraticCurveTo(0,.58,-.3,.24);shape.closePath()}
+    else if(style==="folding"||style==="standard"){shape.moveTo(-.44,-.5);shape.lineTo(.44,-.5);shape.lineTo(.44,.5);shape.lineTo(-.44,.5);shape.closePath()}
+    else if(style==="armchair"){shape.moveTo(-.5,-.5);shape.lineTo(.5,-.5);shape.lineTo(.5,.25);shape.quadraticCurveTo(.52,.5,.24,.5);shape.lineTo(-.24,.5);shape.quadraticCurveTo(-.52,.5,-.5,.25);shape.closePath()}
+    else{shape.moveTo(-.4,-.5);shape.lineTo(.4,-.5);shape.quadraticCurveTo(.52,-.5,.5,-.3);shape.lineTo(.45,.34);shape.quadraticCurveTo(.43,.5,.25,.5);shape.lineTo(-.25,.5);shape.quadraticCurveTo(-.43,.5,-.45,.34);shape.lineTo(-.5,-.3);shape.quadraticCurveTo(-.52,-.5,-.4,-.5);shape.closePath()}
+    const mesh=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth:.22,bevelEnabled:true,bevelSize:.035,bevelThickness:.05,bevelSegments:2,curveSegments:8}),material);
+    mesh.position.set(0,.89,-.38);mesh.rotation.x=lean;mesh.scale.set(width,height,1);model.add(mesh);return mesh;
+  };
+  const build=(style,color)=>{
+    disposeModel();const upholstery=new THREE.MeshStandardMaterial({color:/^#[\da-f]{6}$/i.test(color)?color:"#d55b78",roughness:.52});
+    const lightUpholstery=new THREE.MeshStandardMaterial({color:/^#[\da-f]{6}$/i.test(color)?color:"#d55b78",roughness:.58});
+    if(style==="stool"){
+      cylinder(model,upholstery,0,.68,0,.48,.45,.2);cylinder(model,metal,0,.35,0,.13,.17,.52);
+      for(let i=0;i<4;i++){const angle=Math.PI/4+i*Math.PI/2;box(model,metal,Math.cos(angle)*.34,.12,Math.sin(angle)*.34,.055,.28,.055)}
+      return;
+    }
+    const widths={standard:.9,theatre:1,dining:.76,folding:.86,armchair:1.18,recliner:1.2,bench:1.85,"sofa-two":2.05};
+    const width=widths[style]||1,seatDepth=style==="recliner"?.82:.68,seatY=style==="folding"?.55:.62;
+    const seatHeight=style==="recliner"?.28:style==="armchair"||style==="sofa-two"?.25:style==="folding"?.11:.18;
+    box(model,upholstery,0,seatY,0,width,seatHeight,seatDepth);
+    const backHeight={standard:.72,theatre:.92,dining:.67,folding:.56,armchair:1.02,recliner:1.3,bench:.64,"sofa-two":.9}[style]||.92;
+    roundedBack(style,upholstery,width*.94,backHeight,style==="recliner"?-.2:.06);
+    if(style==="sofa-two"){
+      box(model,lightUpholstery,-.47,seatY+.13,.015,.82,.055,.52);box(model,lightUpholstery,.47,seatY+.13,.015,.82,.055,.52);
+      box(model,metal,0,seatY+.19,-.365,.055,.72,.06);
+    }
+    if(style==="bench"){
+      box(model,metal,-.68,.33,.22,.075,.48,.075);box(model,metal,.68,.33,.22,.075,.48,.075);
+      box(model,metal,-.68,.33,-.22,.075,.48,.075);box(model,metal,.68,.33,-.22,.075,.48,.075);return;
+    }
+    const arms=["theatre","armchair","recliner","sofa-two"].includes(style);
+    if(arms){const armWidth=style==="sofa-two"?.18:style==="recliner"?.16:style==="armchair"?.15:.085;
+      [-1,1].forEach(side=>{box(model,upholstery,side*(width*.5-armWidth*.5),seatY+.31,0,armWidth,.34,seatDepth*.92);box(model,metal,side*(width*.5-armWidth*.5),.29,0,armWidth*.58,.42,armWidth*.58)});
+    }
+    if(style==="recliner")box(model,upholstery,0,.43,.62,width*.86,.22,.38,-.16);
+    const legW=style==="folding"?.045:.075;
+    if(style==="folding"){
+      [-1,1].forEach(side=>{const leg=box(model,metal,side*.27,.3,0,legW,.64,legW);leg.rotation.z=side*.43;const brace=box(model,metal,side*.15,.3,0,legW,.54,legW);brace.rotation.z=-side*.43});
+    }else{
+      [-1,1].forEach(x=>[-1,1].forEach(z=>box(model,metal,x*width*.39,.3,z*seatDepth*.38,legW,.58,legW)));
+    }
+  };
+  const reduced=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches||false;let style=initialStyle,color=initialColor,frame=0,disposed=false,angle=0;
+  const animate=()=>{frame=0;if(disposed||!container.isConnected||container.clientWidth<=0||reduced)return;angle+=.0035;model.rotation.y=Math.sin(angle)*.26;renderer.render(scene,camera);frame=requestAnimationFrame(animate)};
+  const resize=()=>{const rect=container.getBoundingClientRect(),width=Math.max(1,Math.round(rect.width)),height=Math.max(1,Math.round(rect.height));renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();renderer.render(scene,camera);if(!disposed&&!reduced&&!frame)frame=requestAnimationFrame(animate)};
+  build(style,color);const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(resize):null;observer?.observe(container);resize();
+  return{setStyle(nextStyle,nextColor=color){style=nextStyle;color=nextColor;build(style,color);resize()},destroy(){disposed=true;cancelAnimationFrame(frame);observer?.disconnect();disposeModel();scene.traverse(object=>{if(object.geometry)object.geometry.dispose();if(object.material)object.material.dispose()});renderer.dispose();container.replaceChildren()}};
 }

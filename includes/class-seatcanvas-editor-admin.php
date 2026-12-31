@@ -19,15 +19,17 @@ final class Editor_Admin {
 		wp_enqueue_media();
 		wp_enqueue_style( 'seatcanvas-buyer-preview', SEATCANVAS_URL . 'assets/buyer/seatcanvas-buyer.css', array(), SEATCANVAS_VERSION );
 		wp_enqueue_style( 'seatcanvas-editor', SEATCANVAS_URL . 'assets/editor/seatcanvas-editor.css', array(), SEATCANVAS_VERSION );
+		wp_enqueue_style( 'seatcanvas-brand', SEATCANVAS_URL . 'assets/admin/seatcanvas-brand.css', array( 'seatcanvas-editor' ), SEATCANVAS_VERSION );
 		wp_enqueue_script( 'seatcanvas-geometry', SEATCANVAS_URL . 'assets/editor/seatcanvas-geometry.js', array(), SEATCANVAS_VERSION, true );
 		wp_enqueue_script( 'seatcanvas-interaction', SEATCANVAS_URL . 'assets/editor/seatcanvas-interaction.js', array(), SEATCANVAS_VERSION, true );
 		wp_enqueue_script( 'seatcanvas-structure', SEATCANVAS_URL . 'assets/editor/seatcanvas-structure.js', array(), SEATCANVAS_VERSION, true );
+		wp_enqueue_script( 'seatcanvas-categories', SEATCANVAS_URL . 'assets/editor/seatcanvas-categories.js', array(), SEATCANVAS_VERSION, true );
 		wp_enqueue_script( 'seatcanvas-templates', SEATCANVAS_URL . 'assets/editor/seatcanvas-templates.js', array(), SEATCANVAS_VERSION, true );
 		wp_enqueue_script( 'seatcanvas-library', SEATCANVAS_URL . 'assets/editor/seatcanvas-library.js', array(), SEATCANVAS_VERSION, true );
 		wp_enqueue_script( 'seatcanvas-seating', SEATCANVAS_URL . 'assets/editor/seatcanvas-seating.js', array(), SEATCANVAS_VERSION, true );
 		wp_enqueue_script( 'seatcanvas-precision', SEATCANVAS_URL . 'assets/editor/seatcanvas-precision.js', array( 'seatcanvas-interaction', 'seatcanvas-geometry' ), SEATCANVAS_VERSION, true );
 		wp_enqueue_script( 'seatcanvas-studio-layout', SEATCANVAS_URL . 'assets/editor/seatcanvas-studio-layout.js', array( 'seatcanvas-geometry' ), SEATCANVAS_VERSION, true );
-		wp_enqueue_script( 'seatcanvas-editor', SEATCANVAS_URL . 'assets/editor/seatcanvas-editor.js', array( 'seatcanvas-geometry', 'seatcanvas-interaction', 'seatcanvas-structure', 'seatcanvas-templates', 'seatcanvas-seating', 'seatcanvas-library', 'seatcanvas-precision', 'seatcanvas-studio-layout' ), SEATCANVAS_VERSION, true );
+		wp_enqueue_script( 'seatcanvas-editor', SEATCANVAS_URL . 'assets/editor/seatcanvas-editor.js', array( 'seatcanvas-geometry', 'seatcanvas-interaction', 'seatcanvas-structure', 'seatcanvas-categories', 'seatcanvas-templates', 'seatcanvas-seating', 'seatcanvas-library', 'seatcanvas-precision', 'seatcanvas-studio-layout' ), SEATCANVAS_VERSION, true );
 		wp_localize_script( 'seatcanvas-editor', 'SeatCanvasEditorConfig', array(
 			'apiRoot' => esc_url_raw( rest_url( 'seatcanvas/v1/' ) ),
 			'nonce' => wp_create_nonce( 'wp_rest' ),
@@ -56,7 +58,7 @@ final class Editor_Admin {
 				<header class="sc-topbar">
 					<div class="sc-topbar-start">
 						<button type="button" class="sc-icon-button" id="sc-toggle-rail" aria-pressed="false" aria-controls="sc-leftbar" title="<?php esc_attr_e( 'Show or hide the tools panel', 'seatcanvas' ); ?>"><span class="sc-glyph" aria-hidden="true">☰</span><span class="screen-reader-text"><?php esc_html_e( 'Toggle tools panel', 'seatcanvas' ); ?></span></button>
-						<div class="sc-brand"><span class="sc-brand-mark" aria-hidden="true">S</span><span class="sc-separator" aria-hidden="true">/</span><input id="sc-chart-title" type="text" maxlength="190" value="" aria-label="<?php esc_attr_e( 'Chart title', 'seatcanvas' ); ?>" placeholder="<?php esc_attr_e( 'Untitled venue', 'seatcanvas' ); ?>" /></div>
+						<div class="sc-brand"><img class="sc-brand-logo" src="<?php echo esc_url( SEATCANVAS_URL . 'assets/admin/seatcanvas-brand-mark.png' ); ?>" alt="<?php esc_attr_e( 'SeatCanvas', 'seatcanvas' ); ?>" width="34" height="34" /><span class="sc-separator" aria-hidden="true">/</span><input id="sc-chart-title" type="text" maxlength="190" value="" aria-label="<?php esc_attr_e( 'Chart title', 'seatcanvas' ); ?>" placeholder="<?php esc_attr_e( 'Untitled venue', 'seatcanvas' ); ?>" /></div>
 					</div>
 					<button type="button" class="sc-command-launch" id="sc-top-search" aria-keyshortcuts="Control+K" aria-label="<?php esc_attr_e( 'Find or run an action', 'seatcanvas' ); ?>"><span class="sc-glyph" aria-hidden="true">⌕</span><span class="sc-command-launch-text"><?php esc_html_e( 'Find or do anything…', 'seatcanvas' ); ?></span><kbd>Ctrl K</kbd></button>
 					<div class="sc-top-actions">
@@ -190,6 +192,8 @@ final class Editor_Admin {
 									<div class="sc-field"><label for="sc-category-color"><?php esc_html_e( 'Colour', 'seatcanvas' ); ?></label><input id="sc-category-color" type="color" value="#536dfe" /></div>
 									<div class="sc-field"><label for="sc-category-price"><?php esc_html_e( 'Default price', 'seatcanvas' ); ?></label><input id="sc-category-price" type="number" min="0" step="0.01" value="0" /></div>
 								</div>
+								<div class="sc-field"><label for="sc-category-seat-style"><?php esc_html_e( 'Default seat design', 'seatcanvas' ); ?></label><select id="sc-category-seat-style"><option value="theatre">Theatre</option><option value="standard">Standard</option><option value="dining">Dining</option><option value="folding">Folding</option><option value="armchair">Armchair</option><option value="recliner">Recliner</option><option value="stool">Stool</option><option value="bench">Bench</option><option value="sofa-two">Sofa for two</option></select></div>
+								<div id="sc-category-seat-preview" class="sc-category-seat-preview" aria-label="Live category seat preview"></div>
 								<div class="sc-field"><label for="sc-category-currency"><?php esc_html_e( 'Chart currency', 'seatcanvas' ); ?></label><select id="sc-category-currency"><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option><option value="INR">INR</option><option value="BDT">BDT</option><option value="CAD">CAD</option><option value="AUD">AUD</option><option value="JPY">JPY</option></select></div>
                                 <div class="sc-category-form-actions">
 									<button type="button" class="button" id="sc-category-reset" hidden><?php esc_html_e( 'Cancel edit', 'seatcanvas' ); ?></button>

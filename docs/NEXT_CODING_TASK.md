@@ -1,4 +1,4 @@
-# Next coding task: LatePoint 5.7.11 lifecycle verification
+# Next coding task: Runtime-version LatePoint lifecycle verification
 
 The owner has selected LatePoint as the first integration target. The standalone
 editor and buyer preview remain usable with the integration setup disabled.
@@ -13,21 +13,24 @@ enables setup and navigation only. No LatePoint booking step is active yet.
 
 ## Next work
 
-1. The owner supplied LatePoint 5.7.11 core with Events. Source findings are
-   recorded in [the source review](latepoint-5.7.11-source-review.md). Verify
-   AJAX field persistence and the payment and order lifecycle in an isolated
-   WordPress installation using the authorized package.
-2. Implement the version guarded service and event step, server side session
+1. LatePoint active detection is version-independent. The owner supplied
+   LatePoint 5.7.11 core with Events as a research reference. Verify public
+   service and optional event model interfaces against an installed runtime.
+   Source findings are recorded in
+   [the source review](latepoint-5.7.11-source-review.md).
+2. Verify AJAX field persistence and the payment and order lifecycle in an
+   isolated WordPress installation using the authorized package.
+3. Implement the service and event step with runtime interface checks, server side session
    ownership, availability endpoint, hold validation on every subsequent step,
    and attendee/ticket quantity synchronization. Fail closed on a linked target.
-3. Verify durable correlation through order intent, booking and registration.
+4. Verify durable correlation through order intent, booking and registration.
    Confirm only at the verified provider outcome; handle cancellation, expiry,
    failed payment, reschedule and oversold reconciliation.
-4. Run concurrent hold tests on InnoDB and the service/event matrix, including
+5. Run concurrent hold tests on InnoDB and the service/event matrix, including
    time zones, back navigation, duplicate callbacks and unsupported versions.
-5. Complete pricing presentation and tier mapping against LatePoint's native
+6. Complete pricing presentation and tier mapping against LatePoint's native
    price calculation. Do not enable link drafts for live booking until verified.
-6. Verify venue import in WordPress and the editor with the large fixtures.
+7. Verify venue import in WordPress and the editor with the large fixtures.
    Validate the source curve formula against source coordinates before removing
    the approximation consent. Add safe media ingestion and repeat-import updates.
 

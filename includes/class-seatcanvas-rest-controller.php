@@ -296,6 +296,12 @@ final class REST_Controller {
 				if ( isset( $category['sort_order'] ) && is_numeric( $category['sort_order'] ) && is_finite( (float) $category['sort_order'] ) ) {
 					$record['sort_order'] = (float) $category['sort_order'];
 				}
+				if ( isset( $category['buyerPrice'] ) && is_numeric( $category['buyerPrice'] ) && is_finite( (float) $category['buyerPrice'] ) && (float) $category['buyerPrice'] >= 0 && (float) $category['buyerPrice'] <= 100000000 ) {
+					$record['buyerPrice'] = (float) $category['buyerPrice'];
+				}
+				if ( isset( $category['buyerCurrency'] ) && is_string( $category['buyerCurrency'] ) && preg_match( '/^[A-Z]{3}$/', $category['buyerCurrency'] ) ) {
+					$record['buyerCurrency'] = $category['buyerCurrency'];
+				}
 				$output['categories'][] = $record;
 			}
 		}

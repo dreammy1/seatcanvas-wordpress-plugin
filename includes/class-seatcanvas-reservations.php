@@ -33,22 +33,36 @@ final class Seat_Pricing {
 		return $clean;
 	}
 
+	/** Resolve the most specific assigned category, including zone defaults. */
+	public static function category_for_seat( $seat, $objects, $sections, $zones ) {
+		$row = $objects[ strtolower( $seat['row_id'] ?? '' ) ] ?? array();
+		$table = $objects[ strtolower( $seat['table_id'] ?? '' ) ] ?? array();
+		$section_id = ! empty( $seat['section_id'] ) ? $seat['section_id'] : ( $row['section_id'] ?? ( $table['section_id'] ?? '' ) );
+		$section = $sections[ strtolower( $section_id ) ] ?? array();
+		$zone_id = ! empty( $seat['zone_id'] ) ? $seat['zone_id'] : ( ! empty( $section['zone_id'] ) ? $section['zone_id'] : ( $row['zone_id'] ?? '' ) );
+		$zone = $zones[ strtolower( $zone_id ) ] ?? array();
+		foreach ( array( $seat, $row, $table, $section, $zone ) as $item ) {
+			if ( ! empty( $item['category_id'] ) && is_string( $item['category_id'] ) ) { return $item['category_id']; }
+		}
+		return '';
+	}
+
 	public static function quote( $config, $document, $seat_ids ) {
 		$config = self::validate( $config );
 		if ( is_wp_error( $config ) ) { return $config; }
 		$objects = array();
 		$sections = array();
+		$zones = array();
 		foreach ( $document['objects'] ?? array() as $object ) { $objects[ strtolower( $object['id'] ) ] = $object; }
 		foreach ( $document['sections'] ?? array() as $section ) { $sections[ strtolower( $section['id'] ) ] = $section; }
+		foreach ( $document['zones'] ?? array() as $zone ) { $zones[ strtolower( $zone['id'] ) ] = $zone; }
 		$quotes = array();
 		foreach ( $seat_ids as $id ) {
 			$seat = $objects[ $id ] ?? null;
 			if ( ! $seat || 'seat' !== ( $seat['type'] ?? '' ) || ( isset( $seat['visible'] ) && ! $seat['visible'] ) ) {
 				return new \WP_Error( 'seatcanvas_invalid_seat', __( 'A selected seat is not available in this revision.', 'seatcanvas' ), array( 'status' => 400 ) );
 			}
-			$row = $objects[ strtolower( $seat['row_id'] ?? '' ) ] ?? array();
-			$section = $sections[ strtolower( $seat['section_id'] ?? '' ) ] ?? array();
-			$category = ! empty( $seat['category_id'] ) ? $seat['category_id'] : ( ! empty( $row['category_id'] ) ? $row['category_id'] : ( $section['category_id'] ?? '' ) );
+			$category = self::category_for_seat( $seat, $objects, $sections, $zones );
 			if ( ! array_key_exists( $category, $config['categories'] ) && ! array_key_exists( 'default_minor', $config ) ) {
 				return new \WP_Error( 'seatcanvas_price_missing', __( 'A selected seat has no configured price.', 'seatcanvas' ), array( 'status' => 409 ) );
 			}
@@ -64,6 +78,9 @@ final class Seat_Selection {
 		if ( ! is_array( $document ) || ! is_array( $busy ) || ! is_int( $count ) || $count < 1 || $count > 100 ) { return array(); }
 		$objects = array();
 		foreach ( $document['objects'] ?? array() as $object ) { if ( isset( $object['id'] ) ) { $objects[ strtolower( $object['id'] ) ] = $object; } }
+		$sections = array(); $zones = array();
+		foreach ( $document['sections'] ?? array() as $section ) { $sections[ strtolower( $section['id'] ) ] = $section; }
+		foreach ( $document['zones'] ?? array() as $zone ) { $zones[ strtolower( $zone['id'] ) ] = $zone; }
 		$unavailable = array_fill_keys( array_map( 'strtolower', $busy ), true );
 		$focus = $document['chart']['focal_point'] ?? array();
 		$fx = (float) ( $focus['x'] ?? ( $document['chart']['width'] ?? 0 ) / 2 );
@@ -74,7 +91,7 @@ final class Seat_Selection {
 			$run = array(); $score = 0; $category = null;
 			foreach ( $row['seat_ids'] as $raw_id ) {
 				$id = strtolower( $raw_id ); $seat = $objects[ $id ] ?? null;
-				$cat = $seat['category_id'] ?? ( $row['category_id'] ?? '' );
+				$cat = $seat ? Seat_Pricing::category_for_seat( $seat, $objects, $sections, $zones ) : '';
 				if ( ! $seat || 'seat' !== ( $seat['type'] ?? '' ) || isset( $unavailable[ $id ] ) || ( isset( $seat['visible'] ) && ! $seat['visible'] ) ) { $run = array(); $score = 0; $category = null; continue; }
 				if ( null !== $category && $category !== $cat ) { $run = array(); $score = 0; }
 				$category = $cat;
